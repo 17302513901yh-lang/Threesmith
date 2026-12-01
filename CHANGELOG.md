@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`check` refuses bad numbers instead of guessing:** `--width`, `--height`, `--wait` and `--tolerance` that are not a number, out of range or empty now stop with exit code 2 and a message that names the option (`--tolerance must be a number from 0 to 1 (got "abc")`) before a browser starts, so `--tolerance abc` can no longer turn the baseline gate off and `--width abc` no longer hangs. The same checks cover `inspect` (`--wait`, `--leak`, `--nodes`), `--width`/`--height` for `play`, `perf`, `leaks` and the other page commands, `ci --check --wait`, and `compare` (`--wait`, `--tolerance`). Valid values and the defaults are unchanged. Thanks to @Beehtrix! (#31, #117)
+
 ## 0.5.0
 
 - **New tool `three_model_library` (`threesmith model library`), 45 tools now:** 1000 ready-made base models in seven categories (furniture, street, storage, nature, buildings, vehicles, props), ported from Godotwright with identical geometry, names and materials. Search in English or Dutch ("oak chair", "eiken stoel"), see an asset's parts and parameters, print its spec, or build it by id with `three_model_build` / `model build <id> --param name=value`. Every asset passes the model lint and its archetype check at its defaults and at the ends of its parameter ranges; the catalogue is in LIBRARY.md. `model brief` names matching library assets. The site has a library page with every model rendered by three.js (`npm run site:library`). Builder: `ellipsoid` gets `cuts` (broken stone), new textures (granite, grain, fabric, leather, painted, plastic, brushed, rust) and 26 new archetypes.
