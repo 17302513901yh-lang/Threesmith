@@ -80,6 +80,38 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
     expect(goodAssetsLimit.status).toBe(0);
   });
 
+  it("rejects invalid check, inspect, page and ci numbers with exit code 2 before a browser starts", () => {
+    const dir = project({ "a.js": "import * as THREE from 'three';\n" });
+    const cases: Array<[string[], string]> = [
+      [["check", dir, "--width", "abc"], '--width must be a whole number of 1 or more (got "abc")'],
+      [["check", dir, "--width", "1.5"], '--width must be a whole number of 1 or more (got "1.5")'],
+      [["check", dir, "--height", "0"], '--height must be a whole number of 1 or more (got "0")'],
+      [["check", dir, "--wait", "abc"], '--wait must be a number of 0 or more (got "abc")'],
+      [["check", dir, "--wait", "-1"], '--wait must be a number of 0 or more (got "-1")'],
+      [["check", dir, "--wait", ""], '--wait must be a number of 0 or more (got "")'],
+      [["check", dir, "--wait", "Infinity"], '--wait must be a number of 0 or more (got "Infinity")'],
+      [["check", dir, "--tolerance", "abc"], '--tolerance must be a number from 0 to 1 (got "abc")'],
+      [["check", dir, "--tolerance", "2"], '--tolerance must be a number from 0 to 1 (got "2")'],
+      [["check", dir, "--tolerance", "-0.1"], '--tolerance must be a number from 0 to 1 (got "-0.1")'],
+      [["inspect", dir, "--wait", "abc"], '--wait must be a number of 0 or more (got "abc")'],
+      [["inspect", dir, "--leak", "abc"], '--leak must be a number of 0 or more (got "abc")'],
+      [["inspect", dir, "--nodes", "0"], '--nodes must be a whole number of 1 or more (got "0")'],
+      [["play", dir, "--width", "abc"], '--width must be a whole number of 1 or more (got "abc")'],
+      [["perf", dir, "--height", "0"], '--height must be a whole number of 1 or more (got "0")'],
+      [["leaks", dir, "--cycle", '{"type":"wait","ms":50}', "--width", "-5"], '--width must be a whole number of 1 or more (got "-5")'],
+      [["ci", dir, "--check", dir, "--wait", "abc"], '--wait must be a number of 0 or more (got "abc")'],
+    ];
+    for (const [args, message] of cases) {
+      const r = spawnSync("node", ["dist/cli.js", ...args], { timeout: 20_000 });
+      expect(r.status, args.join(" ")).toBe(2);
+      expect(r.stderr.toString(), args.join(" ")).toContain(`threesmith: ${message}`);
+    }
+
+    const help = spawnSync("node", ["dist/cli.js", "check", "--help"]).stdout.toString().replace(/\s+/g, " ");
+    expect(help).toContain('--wait <ms> let the scene run this long (default: "2000")');
+    expect(help).toContain('--tolerance <ratio> share of changed pixels that fails the baseline (default: "0.005")');
+  });
+
   it("rejects missing paths before scanning and preserves existing path behavior", () => {
     const missing = join(project({}), "no-such-folder");
     const commands: Array<[string, string[]]> = [
