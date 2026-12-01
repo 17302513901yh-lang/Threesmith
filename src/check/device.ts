@@ -110,13 +110,24 @@ export function deviceInit(p: DeviceProfile): string {
 })();`;
 }
 
+export interface DeviceBudget {
+  /** p95 frame interval under the CPU slow-down, ms. */
+  frameMs?: number;
+  /** Texture memory in MB. Default: the profile's. */
+  textureMb?: number;
+}
+
+/** The keys of DeviceBudget, in the order the CLI lists them. The type makes the compiler flag a key added to one and not the other. */
+const DEVICE_BUDGET_SHAPE: Record<keyof DeviceBudget, true> = { frameMs: true, textureMb: true };
+export const DEVICE_BUDGET_KEYS = Object.keys(DEVICE_BUDGET_SHAPE) as (keyof DeviceBudget)[];
+
 export interface DeviceOptions extends PageOptions {
   profile?: string;
   /** Milliseconds to let the scene start before measuring. Default 1500. */
   wait?: number;
   /** Seconds to measure frames. Default 3. */
   seconds?: number;
-  budget?: { frameMs?: number; textureMb?: number };
+  budget?: DeviceBudget;
   /** Lose the WebGL context (WEBGL_lose_context), restore it, and check that the scene comes back. */
   loseContext?: boolean;
   /** Share of changed pixels after the restore that still counts as recovered. Default 0.01. */

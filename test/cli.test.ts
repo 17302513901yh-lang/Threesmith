@@ -80,6 +80,34 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
     expect(goodAssetsLimit.status).toBe(0);
   });
 
+  it("rejects a bad --budget of perf, leaks and device with exit code 2 before a browser starts", () => {
+    const dir = project({ "a.js": "import * as THREE from 'three';\n" });
+    const cycle = '{"type":"wait","ms":50}';
+    const perfKeys = "frameMs, calls, triangles, textures, geometries, programs";
+    const leakKeys = "geometries, textures, programs, objects, scenes, undisposed, heapKb";
+    const cases: Array<[string[], string]> = [
+      [["perf", dir, "--budget", "framems=1"], `--budget: unknown key "framems" (${perfKeys}); did you mean frameMs?`],
+      [["perf", dir, "--budget", "calls=1,bogus=2"], `--budget: unknown key "bogus" (${perfKeys})`],
+      [["perf", dir, "--budget", "textureMb=1"], `--budget: unknown key "textureMb" (${perfKeys})`],
+      [["perf", dir, "--budget", "frameMs=abc,calls=0"], '--budget: "frameMs" must be a number of 0 or more (got "abc")'],
+      [["perf", dir, "--budget", "calls=-1"], '--budget: "calls" must be a number of 0 or more (got "-1")'],
+      [["perf", dir, "--budget", "calls"], '--budget: "calls" must be a number of 0 or more (got "")'],
+      [["perf", dir, "--budget", "calls="], '--budget: "calls" must be a number of 0 or more (got "")'],
+      [["perf", dir, "--budget", "calls=Infinity"], '--budget: "calls" must be a number of 0 or more (got "Infinity")'],
+      [["leaks", dir, "--cycle", cycle, "--budget", "geometrys=0"], `--budget: unknown key "geometrys" (${leakKeys}); did you mean geometries?`],
+      [["leaks", dir, "--cycle", cycle, "--budget", "calls=1"], `--budget: unknown key "calls" (${leakKeys})`],
+      [["leaks", dir, "--cycle", cycle, "--budget", "heapKb=abc"], '--budget: "heapKb" must be a number of 0 or more (got "abc")'],
+      [["leaks", dir, "--cycle", cycle, "--budget", "textures"], '--budget: "textures" must be a number of 0 or more (got "")'],
+      [["device", dir, "--budget", "textureMB=8"], '--budget: unknown key "textureMB" (frameMs, textureMb); did you mean textureMb?'],
+      [["device", dir, "--budget", "frameMs=-5"], '--budget: "frameMs" must be a number of 0 or more (got "-5")'],
+    ];
+    for (const [args, message] of cases) {
+      const r = spawnSync("node", ["dist/cli.js", ...args], { timeout: 20_000 });
+      expect(r.status, args.join(" ")).toBe(2);
+      expect(r.stderr.toString(), args.join(" ")).toContain(`threesmith: ${message}`);
+    }
+  });
+
   it("rejects missing paths before scanning and preserves existing path behavior", () => {
     const missing = join(project({}), "no-such-folder");
     const commands: Array<[string, string[]]> = [
