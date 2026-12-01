@@ -417,8 +417,8 @@ export function buildProgram(): Command {
     target,
     ...(o.entry ? { entry: o.entry } : {}),
     ...(o.root ? { root: o.root } : {}),
-    ...(o.width ? { width: positiveInt("--width", o.width) } : {}),
-    ...(o.height ? { height: positiveInt("--height", o.height) } : {}),
+    ...(o.width !== undefined ? { width: positiveInt("--width", o.width) } : {}),
+    ...(o.height !== undefined ? { height: positiveInt("--height", o.height) } : {}),
     ...(o.webgpu ? { webgpu: true } : {}),
   });
   const budgetFrom = (s: string | undefined): Record<string, number> | undefined =>
@@ -550,8 +550,8 @@ export function buildProgram(): Command {
       const steps = stepsFrom(o.step);
       const shared = {
         ...pageFrom(target, o as never),
-        wait: Number(o.wait),
-        tolerance: Number(o.tolerance),
+        wait: numberBetween("--wait", o.wait, 0),
+        tolerance: numberBetween("--tolerance", o.tolerance, 0, 1),
         ...(steps ? { steps } : {}),
         ...(o.seed !== undefined ? { seed: Number(o.seed) } : {}),
         ...(o.fixedDt !== undefined ? { fixedDt: Number(o.fixedDt) } : {}),
