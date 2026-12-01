@@ -80,6 +80,26 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
     expect(goodAssetsLimit.status).toBe(0);
   });
 
+  it("rejects perf --seconds and leaks --cycles outside their range with exit code 2 before a browser starts", () => {
+    const dir = project({ "a.js": "import * as THREE from 'three';\n" });
+    const cycle = '{"type":"wait","ms":50}';
+    const cases: Array<[string[], string]> = [
+      ...["abc", "0", "0.4", "121", "-1", "", "Infinity"].map((v): [string[], string] => [["perf", dir, "--seconds", v, "--no-save"], `--seconds must be a number from 0.5 to 120 (got "${v}")`]),
+      ...["abc", "0", "1", "1.5", "201", "-3", ""].map((v): [string[], string] => [["leaks", dir, "--cycle", cycle, "--cycles", v], `--cycles must be a whole number from 2 to 200 (got "${v}")`]),
+    ];
+    for (const [args, message] of cases) {
+      const r = spawnSync("node", ["dist/cli.js", ...args], { timeout: 20_000 });
+      expect(r.status, args.join(" ")).toBe(2);
+      expect(r.stderr.toString(), args.join(" ")).toContain(`threesmith: ${message}`);
+    }
+
+    // the ranges are named in the help text, and the defaults stay
+    const perfHelp = spawnSync("node", ["dist/cli.js", "perf", "--help"]).stdout.toString().replace(/\s+/g, " ");
+    expect(perfHelp).toContain('--seconds <n> how long to measure, 0.5 to 120 (default: "5")');
+    const leaksHelp = spawnSync("node", ["dist/cli.js", "leaks", "--help"]).stdout.toString().replace(/\s+/g, " ");
+    expect(leaksHelp).toContain('--cycles <n> how many cycles, 2 to 200 (default: "5")');
+  });
+
   it("rejects missing paths before scanning and preserves existing path behavior", () => {
     const missing = join(project({}), "no-such-folder");
     const commands: Array<[string, string[]]> = [

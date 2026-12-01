@@ -20,6 +20,9 @@ import { formatIssues, round, safeName, signed, type Writer } from "./util.js";
 export const TIMING_NOTE =
   "Frame times come from SwiftShader (WebGL rasterized on the CPU, headless): compare them before/after on the same machine, not with a real GPU. Draw calls, triangles, programs, geometries and textures are exact.";
 
+/** How long a run may measure, in seconds. `perf` clamps to this; the CLI refuses values outside it. */
+export const PERF_SECONDS = { min: 0.5, max: 120 } as const;
+
 export interface PerfBudget {
   /** p95 frame interval, ms. */
   frameMs?: number;
@@ -267,7 +270,7 @@ export function summarize(frames: FrameRecord[], o: { budget?: PerfBudget; previ
 
 export async function perf(opts: PerfOptions): Promise<PerfResult> {
   const name = opts.name ?? basename(opts.entry ?? "index.html").replace(/\.html?$/, "");
-  const seconds = Math.min(Math.max(opts.seconds ?? 5, 0.5), 120);
+  const seconds = Math.min(Math.max(opts.seconds ?? 5, PERF_SECONDS.min), PERF_SECONDS.max);
   const o = await openRunPage(opts);
   const file = perfFile(o.stateDir, name);
   let frames: FrameRecord[] = [];
