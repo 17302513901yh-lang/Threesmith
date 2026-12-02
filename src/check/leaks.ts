@@ -13,6 +13,9 @@ import { formatIssues, round, signed } from "./util.js";
  * cycle is the leak.
  */
 
+/** How many cycles a run may repeat. `leaks` clamps to this; the CLI refuses values outside it. */
+export const LEAK_CYCLES = { min: 2, max: 200 } as const;
+
 export interface LeakBudget {
   /** Allowed growth per cycle. Default 0 for all but the heap, which is only judged with a budget (it is noisy). */
   geometries?: number;
@@ -156,7 +159,7 @@ export function judgeLeaks(snapshots: MemorySnapshot[], o: { warmupCycles?: numb
 }
 
 export async function leaks(opts: LeakOptions): Promise<LeakResult> {
-  const cycles = Math.min(Math.max(Math.round(opts.cycles ?? 5), 2), 200);
+  const cycles = Math.min(Math.max(Math.round(opts.cycles ?? 5), LEAK_CYCLES.min), LEAK_CYCLES.max);
   const warmupCycles = Math.min(Math.max(Math.round(opts.warmupCycles ?? 1), 0), cycles - 2);
   if (!opts.cycle?.length) throw new Error("leaks needs the steps of one cycle");
   const o = await openRunPage(opts);
