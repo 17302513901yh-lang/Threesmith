@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { suggest } from "../api/lookup.js";
 import { blockAt } from "./source.js";
 import { buildExports, each, inLoops, legacy, loopBodies, ns } from "./parse.js";
+import { BUFFER_GEOMETRY_ALIAS_RELEASE, BUFFER_GEOMETRY_PREFIXES, REMOVED_CLASSES } from "./renames.js";
 import { SCENE_RULES } from "./scene-rules.js";
 import { SHADER_RULES } from "./shader-rules.js";
 import { TSL_RULES } from "./tsl-rules.js";
@@ -16,11 +17,11 @@ const HEAVY = "BufferGeometry|BoxGeometry|SphereGeometry|PlaneGeometry|CylinderG
 
 export const RULES: Rule[] = [
   // ---- api: outdated or removed code ----
-  legacy("geometry-class", "THREE.Geometry was removed", /\b(?:THREE\.)Geometry\b(?!\w)|new\s+Geometry\s*\(/, "`THREE.Geometry` no longer exists; every geometry is a BufferGeometry.", "Use BufferGeometry with setAttribute('position', new Float32BufferAttribute(...)) or setFromPoints().", { removedIn: 125 }),
-  legacy("face3", "THREE.Face3 was removed", /\bFace3\b/, "`Face3` was removed together with Geometry.", "Write indices with geometry.setIndex() and attributes with setAttribute().", { removedIn: 125 }),
+  legacy("geometry-class", "THREE.Geometry was removed", /\b(?:THREE\.)Geometry\b(?!\w)|new\s+Geometry\s*\(/, "`THREE.Geometry` no longer exists; every geometry is a BufferGeometry.", REMOVED_CLASSES.Geometry!.fix, { removedIn: REMOVED_CLASSES.Geometry!.removedIn }),
+  legacy("face3", "THREE.Face3 was removed", /\bFace3\b/, "`Face3` was removed together with Geometry.", REMOVED_CLASSES.Face3!.fix, { removedIn: REMOVED_CLASSES.Face3!.removedIn }),
   legacy("geometry-vertices", "geometry.vertices / geometry.faces do not exist", /\b(?:geometry|geo|geom)\.(?:vertices|faces)\b/, "BufferGeometry has no `vertices` or `faces` arrays.", "Read geometry.attributes.position (and geometry.index) instead.", { removedIn: 125 }),
   legacy("compute-face-normals", "computeFaceNormals was removed", /\.computeFaceNormals\s*\(/, "`computeFaceNormals()` belonged to Geometry.", "Call computeVertexNormals() on the BufferGeometry.", { removedIn: 125 }),
-  legacy("buffer-geometry-alias", "XBufferGeometry aliases were removed", /\b(?:Box|Sphere|Plane|Cylinder|Circle|Cone|Torus|TorusKnot|Ring|Lathe|Extrude|Shape|Tube|Icosahedron|Octahedron|Tetrahedron|Dodecahedron|Polyhedron|Parametric|Capsule|Edges|Wireframe)BufferGeometry\b/, "`BoxBufferGeometry` and friends were renamed; the plain name is the BufferGeometry now.", "Drop the 'Buffer': BoxBufferGeometry -> BoxGeometry, PlaneBufferGeometry -> PlaneGeometry, ...", { removedIn: 144 }),
+  legacy("buffer-geometry-alias", "XBufferGeometry aliases were removed", new RegExp(String.raw`\b(?:${BUFFER_GEOMETRY_PREFIXES})BufferGeometry\b`), "`BoxBufferGeometry` and friends were renamed; the plain name is the BufferGeometry now.", "Drop the 'Buffer': BoxBufferGeometry -> BoxGeometry, PlaneBufferGeometry -> PlaneGeometry, ...", { removedIn: BUFFER_GEOMETRY_ALIAS_RELEASE }),
   legacy("image-utils-load-texture", "ImageUtils.loadTexture was removed", /\bImageUtils\.loadTexture\b/, "`ImageUtils.loadTexture` is gone.", "Use new THREE.TextureLoader().load(url) (or loadAsync).", {}),
   legacy("three-math", "THREE.Math is now THREE.MathUtils", /\bTHREE\.Math\.(?!PI\b)\w+/, "`THREE.Math` was renamed.", "Use THREE.MathUtils (degToRad, clamp, lerp, ...).", { removedIn: 113, introducedIn: 113 }),
   legacy("output-encoding", "renderer.outputEncoding was replaced", /\boutputEncoding\b/, "`outputEncoding` was replaced by `outputColorSpace`.", "renderer.outputColorSpace = THREE.SRGBColorSpace (the default since r152, so usually delete the line).", { category: "color", removedIn: 162, introducedIn: 152 }),

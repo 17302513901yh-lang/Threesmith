@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiIndex } from "../api/index-builder.js";
-import { levenshtein, resolve, suggest } from "../api/lookup.js";
+import { levenshtein, renamed, resolve, suggest } from "../api/lookup.js";
 import { CHUNK_HISTORY, shaderChunks } from "../review/parse.js";
 
 /**
@@ -30,6 +30,8 @@ const where = (index: ApiIndex | undefined, name: string): string | undefined =>
   if (!index) return undefined;
   const ref = index.exports.get(name);
   if (ref) return `\`${name}\` exists in three r${index.install.release}: import { ${name} } from '${ref.importPath}';`;
+  const known = renamed(index, name);
+  if (known) return known.text;
   const s = suggest(index, name);
   return `\`${name}\` does not exist in three r${index.install.release}.${s.length ? ` Did you mean ${s.map((x) => "`" + x + "`").join(", ")}?` : ""}`;
 };

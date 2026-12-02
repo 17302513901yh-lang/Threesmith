@@ -48,6 +48,22 @@ describe("api index (needs three in node_modules)", () => {
     const r = lookup(index!, "Geometry");
     expect(r.found).toBe(false);
   });
+  it("answers a renamed or removed name with the current one, and a typo with spelling", () => {
+    const box = lookup(index!, "BoxBufferGeometry");
+    expect(box.found).toBe(false);
+    expect(box.text).toContain("was renamed to `BoxGeometry` (removed in r144)");
+    expect(box.text).toContain("import { BoxGeometry } from 'three';");
+    expect(box.text).not.toContain("`BufferGeometry`");
+    expect(box.renamedTo).toBe("BoxGeometry");
+    expect(lookup(index!, "PlaneBufferGeometry").renamedTo).toBe("PlaneGeometry");
+    const geo = lookup(index!, "Geometry");
+    expect(geo.text).toContain("was removed");
+    expect(geo.text).toContain("setAttribute('position'");
+    expect(geo.renamedTo).toBeUndefined();
+    const typo = lookup(index!, "Vector33");
+    expect(typo.text).toContain("Did you mean");
+    expect(typo.renamedTo).toBeUndefined();
+  });
   it("searches names and members", () => {
     expect(search(index!, "orbitcontrols")[0]?.name).toBe("OrbitControls");
     const hits = search(index!, "raycast", { members: true });

@@ -19,6 +19,16 @@ describe("explain", () => {
     expect(r[0]?.id).toBe("not-a-constructor");
     expect(r[0]?.detail).toContain("does not exist");
   });
+  it("names the new class for a renamed one and keeps spelling hints for a typo", () => {
+    const box = explain("TypeError: THREE.BoxBufferGeometry is not a constructor", index)[0];
+    expect(box?.id).toBe("not-a-constructor");
+    expect(box?.detail).toContain("was renamed to `BoxGeometry`");
+    expect(box?.detail).toContain("import { BoxGeometry } from 'three';");
+    expect(box?.detail).not.toContain("Did you mean");
+    expect(explain("TypeError: THREE.PlaneBufferGeometry is not a constructor", index)[0]?.detail).toContain("`PlaneGeometry`");
+    expect(explain("TypeError: THREE.Geometry is not a constructor", index)[0]?.detail).toContain("was removed");
+    expect(explain("TypeError: THREE.Vector33 is not a constructor", index)[0]?.detail).toContain("Did you mean");
+  });
   it("recognises the common runtime failures", () => {
     expect(ids("Failed to resolve module specifier \"three\". Relative references must start with")).toContain("bare-specifier");
     expect(ids("WARNING: Multiple instances of Three.js being imported.")).toContain("multiple-instances");
