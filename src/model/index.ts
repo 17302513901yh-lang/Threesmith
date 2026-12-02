@@ -36,6 +36,14 @@ export { SPEC_HELP, SPEC_CHEAT, EXAMPLE_SPEC } from "../build/spec-help.js";
 export { BuildError, type ParamDef } from "../build/params.js";
 export type { Heightmap } from "../build/glb.js";
 
+/**
+ * The one rule for a model build's output name, shared by the CLI and the MCP tool. A build always writes binary
+ * glTF, so the name must end in `.glb` (lower case, the same as the MCP tool has always checked).
+ */
+export function isGlbOut(file: string): boolean {
+  return file.endsWith(".glb");
+}
+
 /** Reads a model from a path, or from the bytes of a .glb (`name` is then used in messages). */
 export function inspectModel(source: string | Uint8Array, name?: string): ModelInfo {
   return inspect(source, name);

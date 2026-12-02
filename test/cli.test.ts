@@ -19,6 +19,22 @@ describe("ci receipt", () => {
 });
 
 describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
+  it("model build refuses an --out that is not .glb before writing anything (#52)", () => {
+    const dir = project({});
+    for (const name of ["x.txt", "x.gltf", "x", "x.GLB"]) {
+      const file = join(dir, name);
+      const bad = spawnSync("node", ["dist/cli.js", "model", "build", "car", "-o", file]);
+      expect(bad.status, name).toBe(2);
+      expect(bad.stderr.toString(), name).toContain("threesmith: --out must end in .glb");
+      expect(bad.stderr.toString(), name).toContain(name);
+      expect(existsSync(file), name).toBe(false);
+    }
+    const good = join(dir, "car.glb");
+    const ok = spawnSync("node", ["dist/cli.js", "model", "build", "car", "-o", good]);
+    expect(ok.status).toBe(0);
+    expect(readFileSync(good).subarray(0, 4).toString("latin1")).toBe("glTF");
+  }, 60_000);
+
   it("prints version and exit codes", () => {
     expect(execFileSync("node", ["dist/cli.js", "--version"]).toString().trim()).toMatch(/^\d+\.\d+\.\d+/);
     const dir = project({ "a.js": "import * as THREE from 'three';\nnew THREE.Geometry();\n" });
