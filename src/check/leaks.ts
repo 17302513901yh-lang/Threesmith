@@ -28,6 +28,10 @@ export interface LeakBudget {
   heapKb?: number;
 }
 
+/** The keys of LeakBudget, in the order the CLI lists them. The type makes the compiler flag a key added to one and not the other. */
+const LEAK_BUDGET_SHAPE: Record<keyof LeakBudget, true> = { geometries: true, textures: true, programs: true, objects: true, scenes: true, undisposed: true, heapKb: true };
+export const LEAK_BUDGET_KEYS = Object.keys(LEAK_BUDGET_SHAPE) as (keyof LeakBudget)[];
+
 export interface LeakOptions extends PageOptions {
   /** Milliseconds to let the scene start. Default 1000. */
   wait?: number;

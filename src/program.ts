@@ -48,9 +48,9 @@ import { parsePlaySteps, type PlayStep } from "./check/steps.js";
 import { clockSettings } from "./check/clock.js";
 import { formatPlay, play, type PlayOptions } from "./check/play.js";
 import { formatJunit, formatScenarios, loadScenarios, runScenarios, saveScenario } from "./check/scenario.js";
-import { formatPerf, PERF_SECONDS, perf } from "./check/perf.js";
-import { device, formatDevice, PROFILES } from "./check/device.js";
-import { formatLeaks, LEAK_CYCLES, leaks } from "./check/leaks.js";
+import { formatPerf, PERF_BUDGET_KEYS, PERF_SECONDS, perf } from "./check/perf.js";
+import { DEVICE_BUDGET_KEYS, device, formatDevice, PROFILES } from "./check/device.js";
+import { formatLeaks, LEAK_BUDGET_KEYS, LEAK_CYCLES, leaks } from "./check/leaks.js";
 import { compare, formatCompare } from "./compare/compare.js";
 import { bisect, formatBisect } from "./compare/bisect.js";
 import { buildCheck, formatBuild } from "./check/build.js";
@@ -105,6 +105,27 @@ function positiveInt(name: string, value: string): number {
     throw new Error(`${name} must be a whole number of 1 or more (got "${value}")`);
   }
   return n;
+}
+
+/** `--budget key=value,key=value` for a command whose budget has these keys; a typo is an error, not a budget that is not set. */
+function budgetFrom<K extends string>(list: string | undefined, keys: readonly K[]): Partial<Record<K, number>> | undefined {
+  if (!list?.trim()) return undefined;
+  const budget: Partial<Record<K, number>> = {};
+  for (const entry of list.split(",")) {
+    if (!entry.trim()) continue;
+    const eq = entry.indexOf("=");
+    const key = (eq < 0 ? entry : entry.slice(0, eq)).trim();
+    const value = eq < 0 ? "" : entry.slice(eq + 1).trim();
+    const match = keys.find((k) => k === key);
+    if (match === undefined) {
+      const close = keys.find((k) => levenshtein(key.toLowerCase(), k.toLowerCase(), 2) <= 2);
+      throw new Error(`--budget: unknown key "${key}" (${keys.join(", ")})${close ? `; did you mean ${close}?` : ""}`);
+    }
+    const n = value === "" ? NaN : Number(value);
+    if (!Number.isFinite(n) || n < 0) throw new Error(`--budget: "${key}" must be a number of 0 or more (got "${value}")`);
+    budget[match] = n;
+  }
+  return budget;
 }
 
 /** A finite number from `min` to `max` (no upper limit when `max` is left out). Blank text is refused: Number("") is 0. */
@@ -428,8 +449,6 @@ export function buildProgram(): Command {
     ...(o.height !== undefined ? { height: positiveInt("--height", o.height) } : {}),
     ...(o.webgpu ? { webgpu: true } : {}),
   });
-  const budgetFrom = (s: string | undefined): Record<string, number> | undefined =>
-    s ? Object.fromEntries(s.split(",").map((kv) => kv.split("=")).map(([k, v]) => [String(k).trim(), Number(v)])) : undefined;
   const pageOptions = (c: Command): Command =>
     c
       .option("--entry <file>", "HTML file inside the folder", "index.html")
@@ -513,7 +532,7 @@ export function buildProgram(): Command {
     .action(async (target: string, o: { step?: string[]; seconds: string; budget?: string; name?: string; save: boolean; json?: boolean } & Record<string, string | boolean | undefined>) => {
       const seconds = numberBetween("--seconds", o.seconds, PERF_SECONDS.min, PERF_SECONDS.max);
       const steps = stepsFrom(o.step);
-      const budget = budgetFrom(o.budget);
+      const budget = budgetFrom(o.budget, PERF_BUDGET_KEYS);
       const r = await perf({ ...pageFrom(target, o as never), seconds, ...(steps ? { steps } : {}), ...(budget ? { budget } : {}), ...(o.name ? { name: o.name } : {}), save: o.save });
       out(o.json ? JSON.stringify(r, null, 2) : formatPerf(r));
       if (!r.ok) process.exitCode = 1;
@@ -531,7 +550,7 @@ export function buildProgram(): Command {
     .option("--lose-context", "lose and restore the WebGL context, and check that the scene comes back")
     .option("--json", "JSON output")
     .action(async (target: string, o: { profile: string; seconds: string; budget?: string; loseContext?: boolean; json?: boolean } & Record<string, string | boolean | undefined>) => {
-      const budget = budgetFrom(o.budget) as { frameMs?: number; textureMb?: number } | undefined;
+      const budget = budgetFrom(o.budget, DEVICE_BUDGET_KEYS);
       const r = await device({ ...pageFrom(target, o as never), profile: o.profile, seconds: Number(o.seconds), ...(budget ? { budget } : {}), ...(o.loseContext ? { loseContext: true } : {}) });
       out(o.json ? JSON.stringify(r, null, 2) : formatDevice(r));
       if (!r.ok) process.exitCode = 1;
@@ -591,7 +610,7 @@ export function buildProgram(): Command {
     .action(async (target: string, o: { cycle: string[]; setup?: string[]; cycles: string; budget?: string; json?: boolean } & Record<string, string | boolean | undefined>) => {
       const cycles = wholeNumberBetween("--cycles", o.cycles, LEAK_CYCLES.min, LEAK_CYCLES.max);
       const setup = stepsFrom(o.setup);
-      const budget = budgetFrom(o.budget);
+      const budget = budgetFrom(o.budget, LEAK_BUDGET_KEYS);
       const r = await leaks({ ...pageFrom(target, o as never), cycle: stepsFrom(o.cycle) ?? [], ...(setup ? { setup } : {}), cycles, ...(budget ? { budget } : {}) });
       out(o.json ? JSON.stringify(r, null, 2) : formatLeaks(r));
       if (!r.ok) process.exitCode = 1;

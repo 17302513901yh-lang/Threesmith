@@ -36,6 +36,10 @@ export interface PerfBudget {
   programs?: number;
 }
 
+/** The keys of PerfBudget, in the order the CLI lists them. The type makes the compiler flag a key added to one and not the other. */
+const PERF_BUDGET_SHAPE: Record<keyof PerfBudget, true> = { frameMs: true, calls: true, triangles: true, textures: true, geometries: true, programs: true };
+export const PERF_BUDGET_KEYS = Object.keys(PERF_BUDGET_SHAPE) as (keyof PerfBudget)[];
+
 export interface PerfOptions extends PageOptions {
   /** Milliseconds to let the scene start before the steps. Default 1000. */
   wait?: number;
