@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **`check` refuses bad numbers instead of guessing:** `--width`, `--height`, `--wait` and `--tolerance` that are not a number, out of range or empty now stop with exit code 2 and a message that names the option (`--tolerance must be a number from 0 to 1 (got "abc")`) before a browser starts, so `--tolerance abc` can no longer turn the baseline gate off and `--width abc` no longer hangs. The same checks cover `inspect` (`--wait`, `--leak`, `--nodes`), `--width`/`--height` for `play`, `perf`, `leaks` and the other page commands, `ci --check --wait`, and `compare` (`--wait`, `--tolerance`). Valid values and the defaults are unchanged. Thanks to @Beehtrix! (#31, #117)
+- **`perf --seconds` and `leaks --cycles` refuse values outside their range:** a typo or an out-of-range value (`--seconds abc`, `--cycles 0`) now stops with exit code 2 and a message with the range (`--cycles must be a whole number from 2 to 200 (got "0")`) before a browser starts, instead of a `NaN` report or a silently clamped run. The help text names the ranges; valid values and the defaults are unchanged. Thanks to @Beehtrix! (#32, #118)
 
 ## 0.5.0
 
