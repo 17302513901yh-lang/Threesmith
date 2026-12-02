@@ -48,9 +48,9 @@ import { parsePlaySteps, type PlayStep } from "./check/steps.js";
 import { clockSettings } from "./check/clock.js";
 import { formatPlay, play, type PlayOptions } from "./check/play.js";
 import { formatJunit, formatScenarios, loadScenarios, runScenarios, saveScenario } from "./check/scenario.js";
-import { formatPerf, perf } from "./check/perf.js";
+import { formatPerf, PERF_SECONDS, perf } from "./check/perf.js";
 import { device, formatDevice, PROFILES } from "./check/device.js";
-import { formatLeaks, leaks } from "./check/leaks.js";
+import { formatLeaks, LEAK_CYCLES, leaks } from "./check/leaks.js";
 import { compare, formatCompare } from "./compare/compare.js";
 import { bisect, formatBisect } from "./compare/bisect.js";
 import { buildCheck, formatBuild } from "./check/build.js";
@@ -105,6 +105,23 @@ function positiveInt(name: string, value: string): number {
   if (!Number.isInteger(n) || n < 1) {
     throw new Error(`${name} must be a whole number of 1 or more (got "${value}")`);
   }
+  return n;
+}
+
+/** A finite number from `min` to `max` (no upper limit when `max` is left out). Blank text is refused: Number("") is 0. */
+function numberBetween(name: string, value: string, min: number, max = Infinity): number {
+  const n = value.trim() === "" ? NaN : Number(value);
+  if (!Number.isFinite(n) || n < min || n > max) {
+    const range = max === Infinity ? `of ${min} or more` : `from ${min} to ${max}`;
+    throw new Error(`${name} must be a number ${range} (got "${value}")`);
+  }
+  return n;
+}
+
+/** A whole number from `min` to `max`. */
+function wholeNumberBetween(name: string, value: string, min: number, max: number): number {
+  const n = value.trim() === "" ? NaN : Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${name} must be a whole number from ${min} to ${max} (got "${value}")`);
   return n;
 }
 
@@ -270,16 +287,20 @@ export function buildProgram(): Command {
     .option("--fixed-dt <ms>", "deterministic clock: ms per frame (default 16.67)")
     .option("--json", "JSON output")
     .action(async (target: string, o: { entry: string; root?: string; wait: string; width: string; height: string; baseline?: string; updateBaseline?: boolean; tolerance: string; webgpu?: boolean; inspect?: boolean; steps?: string; ignore?: string[]; seed?: string; fixedDt?: string; json?: boolean }) => {
+      const wait = numberBetween("--wait", o.wait, 0);
+      const width = positiveInt("--width", o.width);
+      const height = positiveInt("--height", o.height);
+      const tolerance = numberBetween("--tolerance", o.tolerance, 0, 1);
       const r = await check({
         ...(o.inspect ? { inspect: true } : {}),
         ...(o.steps ? { steps: parseSteps(o.steps.trim().startsWith("[") ? o.steps : readFileSync(o.steps, "utf8")) } : {}),
         target,
         entry: o.entry,
         ...(o.root ? { root: o.root } : {}),
-        wait: Number(o.wait),
-        width: Number(o.width),
-        height: Number(o.height),
-        tolerance: Number(o.tolerance),
+        wait,
+        width,
+        height,
+        tolerance,
         ...(o.baseline ? { baseline: o.baseline } : {}),
         ...(o.updateBaseline ? { updateBaseline: true } : {}),
         ...(o.webgpu ? { webgpu: true } : {}),
@@ -351,19 +372,22 @@ export function buildProgram(): Command {
     .option("--nodes <n>", "max scene nodes to print", "80")
     .option("--json", "JSON output")
     .action(async (target: string, o: { entry: string; root?: string; wait: string; leak: string; steps?: string; nodes: string; json?: boolean }) => {
+      const wait = numberBetween("--wait", o.wait, 0);
+      const leakMs = numberBetween("--leak", o.leak, 0);
+      const maxNodes = positiveInt("--nodes", o.nodes);
       const r = await check({
         target,
         entry: o.entry,
         ...(o.root ? { root: o.root } : {}),
-        wait: Number(o.wait),
+        wait,
         inspect: true,
-        leakMs: Number(o.leak),
+        leakMs,
         ...(o.steps ? { steps: parseSteps(o.steps.trim().startsWith("[") ? o.steps : readFileSync(o.steps, "utf8")) } : {}),
       });
       if (o.json) out(JSON.stringify(r, null, 2));
       else {
         const problems = r.issues.filter((i) => i.kind !== "scene");
-        out([formatScene(r.scene ?? { found: false, renderer: null, camera: null, counts: { objects: 0, meshes: 0, lights: 0, nodesShown: 0 }, nodes: [], diagnoses: [] }, { maxNodes: Number(o.nodes) }), ...(problems.length ? ["", formatCheck({ ...r, issues: problems, scene: undefined } as typeof r)] : [])].join("\n"));
+        out([formatScene(r.scene ?? { found: false, renderer: null, camera: null, counts: { objects: 0, meshes: 0, lights: 0, nodesShown: 0 }, nodes: [], diagnoses: [] }, { maxNodes }), ...(problems.length ? ["", formatCheck({ ...r, issues: problems, scene: undefined } as typeof r)] : [])].join("\n"));
       }
       if (!r.ok) process.exitCode = 1;
     });
@@ -401,8 +425,8 @@ export function buildProgram(): Command {
     target,
     ...(o.entry ? { entry: o.entry } : {}),
     ...(o.root ? { root: o.root } : {}),
-    ...(o.width ? { width: Number(o.width) } : {}),
-    ...(o.height ? { height: Number(o.height) } : {}),
+    ...(o.width !== undefined ? { width: positiveInt("--width", o.width) } : {}),
+    ...(o.height !== undefined ? { height: positiveInt("--height", o.height) } : {}),
     ...(o.webgpu ? { webgpu: true } : {}),
   });
   const budgetFrom = (s: string | undefined): Record<string, number> | undefined =>
@@ -482,15 +506,16 @@ export function buildProgram(): Command {
       .argument("<target>", "folder with the page, or an http(s) URL"),
   )
     .option("--step <json...>", "steps before measuring (see play)")
-    .option("--seconds <n>", "how long to measure", "5")
+    .option("--seconds <n>", `how long to measure, ${PERF_SECONDS.min} to ${PERF_SECONDS.max}`, "5")
     .option("--budget <list>", "limits, e.g. frameMs=20,calls=200,triangles=500000,textures=64")
     .option("--name <name>", "name for the comparison with the last run")
     .option("--no-save", "do not keep this run")
     .option("--json", "JSON output")
     .action(async (target: string, o: { step?: string[]; seconds: string; budget?: string; name?: string; save: boolean; json?: boolean } & Record<string, string | boolean | undefined>) => {
+      const seconds = numberBetween("--seconds", o.seconds, PERF_SECONDS.min, PERF_SECONDS.max);
       const steps = stepsFrom(o.step);
       const budget = budgetFrom(o.budget);
-      const r = await perf({ ...pageFrom(target, o as never), seconds: Number(o.seconds), ...(steps ? { steps } : {}), ...(budget ? { budget } : {}), ...(o.name ? { name: o.name } : {}), save: o.save });
+      const r = await perf({ ...pageFrom(target, o as never), seconds, ...(steps ? { steps } : {}), ...(budget ? { budget } : {}), ...(o.name ? { name: o.name } : {}), save: o.save });
       out(o.json ? JSON.stringify(r, null, 2) : formatPerf(r));
       if (!r.ok) process.exitCode = 1;
     });
@@ -534,8 +559,8 @@ export function buildProgram(): Command {
       const steps = stepsFrom(o.step);
       const shared = {
         ...pageFrom(target, o as never),
-        wait: Number(o.wait),
-        tolerance: Number(o.tolerance),
+        wait: numberBetween("--wait", o.wait, 0),
+        tolerance: numberBetween("--tolerance", o.tolerance, 0, 1),
         ...(steps ? { steps } : {}),
         ...(o.seed !== undefined ? { seed: Number(o.seed) } : {}),
         ...(o.fixedDt !== undefined ? { fixedDt: Number(o.fixedDt) } : {}),
@@ -561,13 +586,14 @@ export function buildProgram(): Command {
   )
     .requiredOption("--cycle <json...>", "the steps of one cycle (see play)")
     .option("--setup <json...>", "steps before the first cycle")
-    .option("--cycles <n>", "how many cycles", "5")
+    .option("--cycles <n>", `how many cycles, ${LEAK_CYCLES.min} to ${LEAK_CYCLES.max}`, "5")
     .option("--budget <list>", "growth allowed per cycle, e.g. geometries=0,textures=0,heapKb=200")
     .option("--json", "JSON output")
     .action(async (target: string, o: { cycle: string[]; setup?: string[]; cycles: string; budget?: string; json?: boolean } & Record<string, string | boolean | undefined>) => {
+      const cycles = wholeNumberBetween("--cycles", o.cycles, LEAK_CYCLES.min, LEAK_CYCLES.max);
       const setup = stepsFrom(o.setup);
       const budget = budgetFrom(o.budget);
-      const r = await leaks({ ...pageFrom(target, o as never), cycle: stepsFrom(o.cycle) ?? [], ...(setup ? { setup } : {}), cycles: Number(o.cycles), ...(budget ? { budget } : {}) });
+      const r = await leaks({ ...pageFrom(target, o as never), cycle: stepsFrom(o.cycle) ?? [], ...(setup ? { setup } : {}), cycles, ...(budget ? { budget } : {}) });
       out(o.json ? JSON.stringify(r, null, 2) : formatLeaks(r));
       if (!r.ok) process.exitCode = 1;
     });
@@ -762,6 +788,9 @@ export function buildProgram(): Command {
     .action(async (path: string, o: { three?: string; minScore?: string; failOn: string; check?: string; entry: string; root?: string; baseline?: string; updateBaseline?: boolean; wait: string; disable?: string; scenarios: boolean; compare?: string; impact?: string; junit?: string; sarif?: string; summary?: string; out?: string; json?: boolean }) => {
       existingPath(path);
       const disable = o.disable ? parseRuleList(o.disable, "--disable") : undefined;
+      const checkOptions = o.check
+        ? { target: o.check, entry: o.entry, ...(o.root ? { root: o.root } : {}), wait: numberBetween("--wait", o.wait, 0), ...(o.baseline ? { baseline: o.baseline } : {}), ...(o.updateBaseline ? { updateBaseline: true } : {}) }
+        : undefined;
       const r = await ci({
         path,
         scenarios: o.scenarios,
@@ -771,9 +800,7 @@ export function buildProgram(): Command {
         ...(o.three ? { three: o.three } : {}),
         ...(o.minScore !== undefined ? { minScore: Number(o.minScore) } : {}),
         ...(disable ? { disable } : {}),
-        ...(o.check
-          ? { check: { target: o.check, entry: o.entry, ...(o.root ? { root: o.root } : {}), wait: Number(o.wait), ...(o.baseline ? { baseline: o.baseline } : {}), ...(o.updateBaseline ? { updateBaseline: true } : {}) } }
-          : {}),
+        ...(checkOptions ? { check: checkOptions } : {}),
       });
       if (o.junit) {
         mkdirSync(dirname(o.junit), { recursive: true });
