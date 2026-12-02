@@ -12,6 +12,52 @@ import type { Ctx, Report, Rule } from "./types.js";
  * would weigh every project without shaders as perfect in it and dilute the score.
  */
 
+/** Names the file declares as `{ value }` uniform objects inside a `uniforms: { ... }` block. */
+function declaredUniforms(text: string): Set<string> {
+  const names = new Set<string>();
+  for (const m of text.matchAll(/\buniforms\s*:\s*\{/g)) {
+    const open = (m.index ?? 0) + m[0].length - 1;
+    const close = closeOf(text, open);
+    if (close < 0) continue;
+    for (const e of splitTop(text.slice(open + 1, close))) {
+      const kv = /^\s*(['"]?)([\w$]+)\1\s*:\s*(?:\{\s*value\b|new\s+(?:[\w$]+\.)?Uniform\s*\()/.exec(e.text);
+      if (kv) names.add(kv[2] as string);
+    }
+  }
+  return names;
+}
+
+/** Variables the file declares as a uniform object (`const shared = { value: 0 }`, `= new THREE.Uniform(0)`). */
+function uniformObjectNames(text: string): Set<string> {
+  const names = new Set<string>();
+  for (const m of text.matchAll(/\b(?:const|let|var)\s+([\w$]+)\s*=\s*(?:\{\s*value\b|new\s+(?:[\w$]+\.)?Uniform\s*\()/g)) names.add(m[1] as string);
+  return names;
+}
+
+/**
+ * True when the right-hand side of `x.uniforms.name = v` is certainly not a uniform object: a number, or a variable,
+ * member read or arithmetic that the file does not show to be one. Calls, literals and anything unclear stay quiet.
+ */
+function plainValue(v: string, declared: Set<string>, objects: Set<string>, text: string, depth = 0): boolean {
+  if (!/^[\w$.\s+\-*/%()]+$/.test(v) || /[\w$)]\s*\(/.test(v)) return false;
+  if (/^-?(?:0[xX][\da-fA-F]+|0[bB][01]+|0[oO][0-7]+)$/.test(v)) return true;
+  if (!/^[\w$]+(?:\.[\w$]+)*$/.test(v)) return !/^(?:new|typeof|void|delete)\b/.test(v);
+  const path = v.split(".");
+  const last = path[path.length - 1] as string;
+  if (path.length > 1) return !declared.has(last) && last !== "uniforms";
+  if (objects.has(v) || declared.has(v)) return false;
+  if (/^(?:undefined|null)$/.test(v)) return false;
+  // A variable initialised from something that reads a uniform (`const u = shared.uTime`) is not a plain value.
+  const init = new RegExp(String.raw`\b(?:const|let|var)\s+${v.replace(/\$/g, "\\$")}\s*=\s*([^;\n]+)`).exec(text);
+  if (init && depth < 3) {
+    const rhs = (init[1] ?? "").trim();
+    if (/\buniforms\b|\bUniform\b/.test(rhs)) return false;
+    if (rhs.startsWith("{")) return true;
+    return plainValue(rhs, declared, objects, text, depth + 1);
+  }
+  return true;
+}
+
 /** Files that can hold GLSL: three files, and shader modules or HTML pages that hold shader code. */
 function glslFiles(ctx: Ctx): SourceFile[] {
   return ctx.files.filter((f) => f.usesThree || /\bgl_(?:Position|FragColor)\b|\bvoid\s+main\s*\(/.test(f.text));
@@ -254,10 +300,13 @@ export const SHADER_RULES: Rule[] = [
     fix: "Set the value: material.uniforms.uTime.value = t;",
     check(ctx, report) {
       for (const f of ctx.three) {
+        const declared = declaredUniforms(f.text);
+        const objects = uniformObjectNames(f.text);
         for (const m of f.text.matchAll(/\.uniforms\s*(?:\.\s*([\w$]+)|\[\s*['"]([\w$]+)['"]\s*\])\s*=(?!=)\s*([^;\n]+)/g)) {
           const v = (m[3] ?? "").trim();
-          if (!/^-?(?:\d+\.?\d*|\.\d+)\b|^new\s+(?:[\w$]+\.)?(?:Vector[234]|Color|Matrix[34]|Quaternion)\s*\(|^[\w$.]*(?:getElapsedTime|getElapsed|getDelta|performance\.now|Date\.now)\s*\(/.test(v)) continue;
-          const name = m[1] ?? m[2];
+          const name = m[1] ?? m[2] ?? "";
+          const known = /^-?(?:\d+\.?\d*|\.\d+)\b|^new\s+(?:[\w$.]+\.)?(?:Vector[234]|Color|Matrix[34]|Quaternion)\s*\(|^[\w$.]*(?:getElapsedTime|getElapsed|getDelta|performance\.now|Date\.now)\s*\(/.test(v);
+          if (!known && !(declared.has(name) && plainValue(v, declared, objects, f.text))) continue;
           report(f, m.index ?? 0, { fix: `material.uniforms.${name}.value = ${v.length > 40 ? "..." : v};` });
         }
       }
