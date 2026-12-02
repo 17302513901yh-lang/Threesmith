@@ -8,6 +8,7 @@ export interface DocBlock {
   default?: string;
   deprecated?: string;
   augments?: string;
+  name?: string;
 }
 
 /** Parse the text of a JSDoc comment (without the slash-star markers). */
@@ -51,6 +52,8 @@ export function parseDoc(raw: string): DocBlock {
       out.default = rest;
     } else if (name === "deprecated") {
       out.deprecated = rest || "deprecated";
+    } else if (name === "name") {
+      out.name = rest;
     } else if (name === "augments" || name === "extends") {
       out.augments = rest;
     }

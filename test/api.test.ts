@@ -37,6 +37,19 @@ describe("api index (needs three in node_modules)", () => {
     expect(r.found).toBe(true);
     expect(r.text).toContain("inherited from Object3D");
   });
+  it("finds members documented only by an @name Class#member tag", () => {
+    for (const q of ["Mesh.position", "Object3D.rotation", "Object3D.quaternion", "Object3D.scale"]) {
+      const r = lookup(index!, q);
+      expect(r.found, q).toBe(true);
+      expect(r.text, q).not.toContain("no documented member");
+    }
+    const pos = lookup(index!, "Mesh.position");
+    expect(pos.text).toContain("Vector3");
+    expect(pos.text).toContain("inherited from Object3D");
+    expect(lookup(index!, "WebGLRenderer.shadowMap").found).toBe(true);
+    const cls = lookup(index!, "Object3D").text;
+    for (const n of ["position", "rotation", "quaternion", "scale"]) expect(cls).toContain(`\`${n}\``);
+  });
   it("reads deprecation from the source", () => {
     expect(lookup(index!, "Clock").text).toContain("Deprecated");
   });
