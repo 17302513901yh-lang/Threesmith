@@ -48,7 +48,7 @@ function plainValue(v: string, declared: Set<string>, objects: Set<string>, text
   if (objects.has(v) || declared.has(v)) return false;
   if (/^(?:undefined|null)$/.test(v)) return false;
   // A variable initialised from something that reads a uniform (`const u = shared.uTime`) is not a plain value.
-  const init = new RegExp(String.raw`\b(?:const|let|var)\s+${v.replace(/\$/g, "\\$")}\s*=\s*([^;\n]+)`).exec(text);
+  const init = new RegExp(String.raw`\b(?:const|let|var)\s+${v.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}\s*=\s*([^;\n]+)`).exec(text);
   if (init && depth < 3) {
     const rhs = (init[1] ?? "").trim();
     if (/\buniforms\b|\bUniform\b/.test(rhs)) return false;
