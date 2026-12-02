@@ -48,9 +48,9 @@ import { parsePlaySteps, type PlayStep } from "./check/steps.js";
 import { clockSettings } from "./check/clock.js";
 import { formatPlay, play, type PlayOptions } from "./check/play.js";
 import { formatJunit, formatScenarios, loadScenarios, runScenarios, saveScenario } from "./check/scenario.js";
-import { formatPerf, perf } from "./check/perf.js";
+import { formatPerf, PERF_SECONDS, perf } from "./check/perf.js";
 import { device, formatDevice, PROFILES } from "./check/device.js";
-import { formatLeaks, leaks } from "./check/leaks.js";
+import { formatLeaks, LEAK_CYCLES, leaks } from "./check/leaks.js";
 import { compare, formatCompare } from "./compare/compare.js";
 import { bisect, formatBisect } from "./compare/bisect.js";
 import { buildCheck, formatBuild } from "./check/build.js";
@@ -114,6 +114,13 @@ function numberBetween(name: string, value: string, min: number, max = Infinity)
     const range = max === Infinity ? `of ${min} or more` : `from ${min} to ${max}`;
     throw new Error(`${name} must be a number ${range} (got "${value}")`);
   }
+  return n;
+}
+
+/** A whole number from `min` to `max`. */
+function wholeNumberBetween(name: string, value: string, min: number, max: number): number {
+  const n = value.trim() === "" ? NaN : Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${name} must be a whole number from ${min} to ${max} (got "${value}")`);
   return n;
 }
 
@@ -498,15 +505,16 @@ export function buildProgram(): Command {
       .argument("<target>", "folder with the page, or an http(s) URL"),
   )
     .option("--step <json...>", "steps before measuring (see play)")
-    .option("--seconds <n>", "how long to measure", "5")
+    .option("--seconds <n>", `how long to measure, ${PERF_SECONDS.min} to ${PERF_SECONDS.max}`, "5")
     .option("--budget <list>", "limits, e.g. frameMs=20,calls=200,triangles=500000,textures=64")
     .option("--name <name>", "name for the comparison with the last run")
     .option("--no-save", "do not keep this run")
     .option("--json", "JSON output")
     .action(async (target: string, o: { step?: string[]; seconds: string; budget?: string; name?: string; save: boolean; json?: boolean } & Record<string, string | boolean | undefined>) => {
+      const seconds = numberBetween("--seconds", o.seconds, PERF_SECONDS.min, PERF_SECONDS.max);
       const steps = stepsFrom(o.step);
       const budget = budgetFrom(o.budget);
-      const r = await perf({ ...pageFrom(target, o as never), seconds: Number(o.seconds), ...(steps ? { steps } : {}), ...(budget ? { budget } : {}), ...(o.name ? { name: o.name } : {}), save: o.save });
+      const r = await perf({ ...pageFrom(target, o as never), seconds, ...(steps ? { steps } : {}), ...(budget ? { budget } : {}), ...(o.name ? { name: o.name } : {}), save: o.save });
       out(o.json ? JSON.stringify(r, null, 2) : formatPerf(r));
       if (!r.ok) process.exitCode = 1;
     });
@@ -577,13 +585,14 @@ export function buildProgram(): Command {
   )
     .requiredOption("--cycle <json...>", "the steps of one cycle (see play)")
     .option("--setup <json...>", "steps before the first cycle")
-    .option("--cycles <n>", "how many cycles", "5")
+    .option("--cycles <n>", `how many cycles, ${LEAK_CYCLES.min} to ${LEAK_CYCLES.max}`, "5")
     .option("--budget <list>", "growth allowed per cycle, e.g. geometries=0,textures=0,heapKb=200")
     .option("--json", "JSON output")
     .action(async (target: string, o: { cycle: string[]; setup?: string[]; cycles: string; budget?: string; json?: boolean } & Record<string, string | boolean | undefined>) => {
+      const cycles = wholeNumberBetween("--cycles", o.cycles, LEAK_CYCLES.min, LEAK_CYCLES.max);
       const setup = stepsFrom(o.setup);
       const budget = budgetFrom(o.budget);
-      const r = await leaks({ ...pageFrom(target, o as never), cycle: stepsFrom(o.cycle) ?? [], ...(setup ? { setup } : {}), cycles: Number(o.cycles), ...(budget ? { budget } : {}) });
+      const r = await leaks({ ...pageFrom(target, o as never), cycle: stepsFrom(o.cycle) ?? [], ...(setup ? { setup } : {}), cycles, ...(budget ? { budget } : {}) });
       out(o.json ? JSON.stringify(r, null, 2) : formatLeaks(r));
       if (!r.ok) process.exitCode = 1;
     });
