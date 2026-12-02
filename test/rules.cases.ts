@@ -70,6 +70,11 @@ export const CASES: RuleCase[] = [
     quiet: { "a.js": `${T}const shared = { uTime: { value: 0 } };\nconst m = new THREE.MeshBasicMaterial();\nm.onBeforeCompile = (s) => { s.uniforms.uTime = shared.uTime; };\nm.userData.uniforms = 1;\n` },
   },
   {
+    id: "shader-uniform-assign",
+    fire: { "a.js": `${T}const clock = new THREE.Clock();\nconst m = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } } });\nfunction tick(t) { m.uniforms.uTime = t; }\n` },
+    quiet: { "a.js": `${T}const m = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uMap: new THREE.Uniform(null) } });\nconst sharedUniform = { value: 0 };\nfunction tick(t) { m.uniforms.uTime = sharedUniform; m.uniforms.uMap = sharedUniform; m.uniforms.uTime = { value: t }; m.uniforms.uTime.value = t; }\n` },
+  },
+  {
     id: "shader-defines-no-update",
     fire: { "a.js": `${T}const m = new THREE.ShaderMaterial({ defines: { FANCY: 1 } });\nwindow.addEventListener('keydown', () => { m.defines.FANCY = 0; });\n` },
     quiet: { "a.js": `${T}const m = new THREE.ShaderMaterial({ defines: { FANCY: 1 } });\nm.defines.EXTRA = '';\nwindow.addEventListener('keydown', () => { m.defines.FANCY = 0; m.needsUpdate = true; });\n` },

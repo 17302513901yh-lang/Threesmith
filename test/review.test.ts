@@ -118,6 +118,35 @@ describe("rules: each fires and has a quiet twin", () => {
   });
 });
 
+describe("shader-uniform-assign right-hand sides", () => {
+  const head = "import * as THREE from 'three';\nconst clock = new THREE.Clock();\nconst mouse = { x: 0, y: 0 };\nconst shared = { value: 0 };\nconst m = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uMouse: { value: new THREE.Vector2() }, uColor: { value: new THREE.Color(0xff0000) }, uTex: new THREE.Uniform(null), uPlain: { value: 1 } } });\n";
+  const hits = (body: string) => reviewFiles({ "main.js": head + body }).findings.filter((f) => f.rule === "shader-uniform-assign");
+
+  it("reports a variable, a member read, a hex number and an object that is not a uniform", () => {
+    const found = hits("function tick(t) {\n  m.uniforms.uTime = t;\n  m.uniforms.uTime = clock.elapsedTime;\n  m.uniforms.uMouse = mouse;\n  m.uniforms.uColor = 0xff0000;\n  m.uniforms['uTime'] = t * 0.001;\n}\n");
+    expect(found.map((f) => f.line)).toEqual([7, 8, 9, 10, 11]);
+    expect(found[1]?.fix).toBe("material.uniforms.uTime.value = clock.elapsedTime;");
+  });
+
+  it("stays quiet for uniform objects, undeclared names and correct writes", () => {
+    const body = [
+      "const copy = shared;",
+      "function tick(t, other) {",
+      "  m.uniforms.uTime = { value: t };",
+      "  m.uniforms.uTime = new THREE.Uniform(t);",
+      "  m.uniforms.uTime = shared;",
+      "  m.uniforms.uTime = copy;",
+      "  m.uniforms.uTime = other.uniforms.uTime;",
+      "  m.uniforms.uTex = other.uTex;",
+      "  m.uniforms.uTime = THREE.UniformsUtils.clone(base);",
+      "  m.uniforms.uTime.value = t;",
+      "  m.uniforms.uUnknown = t;",
+      "}",
+    ].join("\n");
+    expect(hits(body)).toEqual([]);
+  });
+});
+
 describe("scoring", () => {
   it("is monotonic and bounded", () => {
     expect(penaltyOf("error", 1)).toBeLessThan(penaltyOf("error", 3));
