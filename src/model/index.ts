@@ -38,8 +38,7 @@ export type { Heightmap } from "../build/glb.js";
 
 /**
  * The one rule for a model build's output name, shared by the CLI and the MCP tool. A build always writes binary
- * glTF, so the name must end in `.glb`. Kept case-sensitive, like the existing MCP check and the asset scanner's
- * suffix lookup: a build must not produce a file that another command then reads as JSON text.
+ * glTF, so the name must end in `.glb` (lower case, the same as the MCP tool has always checked).
  */
 export function isGlbOut(file: string): boolean {
   return file.endsWith(".glb");
