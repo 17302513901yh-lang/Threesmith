@@ -836,7 +836,7 @@ renderer: setPixelRatio=window.devicePixelRatio; setSize=window.innerWidth, wind
 files using three (2):
   main.js (38 lines): WebGLRenderer Scene PerspectiveCamera OrbitControls GLTFLoader TextureLoader AnimationMixer; loop at 33; 2 asset ref(s)
   index.html (15 lines)
-assets: 2 referenced, 1 on disk, public/ is served at /, 2 problem(s)
+assets: 2 referenced, 1 on disk, public/ served at /, 2 problem(s)
   error main.js:22 [asset-missing] "/textures/crate.jpg" is not in the project (looked in public/textures/crate.jpg, textures/crate.jpg). The server answers with an HTML page, which the loader then fails to parse ("Unexpected token '<'").
   error main.js:26 [asset-case] "/models/Robot.glb" only matches public/models/robot.glb with different capitals: it loads on macOS and Windows and is a 404 on Linux servers and most hosts.
 note: 2 asset problem(s): see assets below (three_assets for all).
