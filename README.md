@@ -22,6 +22,7 @@ draws, and builds the 3D models it needs. Local, free, MIT.</p>
   <a href="https://laaielichter.github.io/Threesmith/library.html">1000-model library</a> ·
   <a href="https://laaielichter.github.io/Threesmith/models.html">Models</a> ·
   <a href="examples/agent-mistakes">Example</a> ·
+  <a href="docs/translations/README.zh-TW.md">Translations</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 <p align="center">
@@ -253,7 +254,7 @@ Every tool explains itself in full to the agent (its MCP description); `threesmi
 
 CLI: `threesmith doctor | scan | api | search | review | types | fix | impact | migrate | tsl | rules | dream | undo | lessons | assets | decoders | gltf | check |
 inspect | look | capture | play | scenario | perf | device | leaks | compare | build | model <inspect|needs|code|view|lint|identify|brief|spec|kinds|recipes|library|build>
-| explain | ci | hook | mcp`. `threesmith <command> --help` lists the options.
+| explain | ci | hook | mcp`. `threesmith <command> --help` lists the options. Examples for each command: [docs/cli.md](docs/cli.md).
 
 ### The review
 
