@@ -97,6 +97,40 @@ describe("review", () => {
     expect(ids(r)).toContain("types-mismatch");
   });
 
+  it("reports degrees passed to rotateX/Y/Z on objects and geometries", () => {
+    const T = "import * as THREE from 'three';\n";
+    const lines = [
+      "plane.rotateX(-90);",
+      "cube.rotateY(180);",
+      "plane.geometry.rotateZ(-270);",
+      "mesh.rotateX( 45 );",
+    ];
+    const r = reviewFiles({ "a.js": `${T}${lines.join("\n")}\n` });
+    const hits = r.findings.filter((f) => f.rule === "rotation-degrees");
+    expect(hits.map((f) => f.line)).toEqual([2, 3, 4, 5]);
+    for (let i = 0; i < lines.length; i++) {
+      const d = [90, 180, 270, 45][i]!;
+      expect(hits[i]!.message).toContain(`${d} here`);
+      expect(hits[i]!.fix).toContain(`THREE.MathUtils.degToRad( ${d} )`);
+    }
+  });
+
+  it("keeps rotate methods quiet when the argument is radians, an expression or a near miss", () => {
+    const T = "import * as THREE from 'three';\n";
+    const quiet = [
+      "mesh.rotateX(Math.PI / 2);",
+      "mesh.rotateX(-Math.PI / 2);",
+      "mesh.rotateY(0.5);",
+      "mesh.rotateY(delta * 2);",
+      "mesh.rotateZ(angle);",
+      "mesh.rotateX(90.5);",
+      "mesh.rotateX(0.90);",
+      "mesh.rotateY(1800);",
+      "mesh.rotateX(THREE.MathUtils.degToRad(90));",
+    ].join("\n");
+    expect(ids(reviewFiles({ "a.js": `${T}${quiet}\n` }))).not.toContain("rotation-degrees");
+  });
+
   it("formats text and markdown", () => {
     const r = reviewFiles({ "main.js": legacy });
     expect(formatText(r)).toContain("/100");
