@@ -231,6 +231,36 @@ describe("layout: claims judged on facts", () => {
     expect(judge("Crate is not grounded").ok).toBe(true);
   });
 
+  it("left and right are judged on the screen: a perspective camera projects by depth, an orthographic one does not", () => {
+    // Near: 1 right of the view axis at depth 2 (x/depth 0.5); Far: 3 right of it at depth 10 (x/depth 0.3). In camera
+    // space Near has the smaller x, but through a perspective camera it is drawn further right than Far.
+    const near = unit("Near", [0.5, 0, -0.5, 1.5, 1, 0.5], { cam: [1, 0.5, 2] });
+    const far = unit("Far", [2.5, 0, -0.5, 3.5, 1, 0.5], { cam: [3, 0.5, 10] });
+    const persp = facts([ground, near, far]);
+    const pj = (c: string) => judgeLayout(persp, undefined, [c])[0]!;
+    expect(pj("Near right of Far")).toMatchObject({ ok: true, value: "x/depth 0.5 vs 0.3 across the view (perspective)" });
+    expect(pj("Far left of Near").ok).toBe(true);
+    const wrong = pj("Near left of Far");
+    expect(wrong.ok).toBe(false);
+    expect(wrong.fix).toContain("move Near 0.44 further left"); // (0.5 - 0.3) * depth 2 + 2 * tolerance
+    expect(pj("Near not left of Far").ok).toBe(true);
+    const ortho = facts([ground, near, far], { camera: { ...persp.camera!, type: "OrthographicCamera", ortho: true } });
+    const oj = (c: string) => judgeLayout(ortho, undefined, [c])[0]!;
+    expect(oj("Near left of Far")).toMatchObject({ ok: true, value: "x 1 vs 3 across the view" });
+    expect(oj("Near right of Far").ok).toBe(false);
+    // behind the camera nothing is left or right on the screen, with or without "not"
+    const back = facts([ground, near, unit("Back", [-1, 0, -1, 0, 1, 0], { cam: [-0.5, 0.5, -4] })]);
+    expect(judgeLayout(back, undefined, ["Back left of Near"])[0]).toMatchObject({ ok: false, value: "Back is behind the camera" });
+    expect(judgeLayout(back, undefined, ["Back not right of Near"])[0]!.ok).toBe(false);
+  });
+
+  it("a negated claim that cannot be measured fails instead of passing", () => {
+    const noCam = facts([ground, unit("A", [0, 0, 0, 1, 1, 1], { cam: null }), unit("B", [2, 0, 0, 3, 1, 1], { cam: null })], { camera: undefined });
+    expect(judgeLayout(noCam, undefined, ["A left of B"])[0]).toMatchObject({ ok: false, value: "no camera to see it from" });
+    expect(judgeLayout(noCam, undefined, ["A not left of B"])[0]).toMatchObject({ ok: false, value: "no camera to see it from" });
+    expect(judgeLayout(noCam, undefined, ["A not behind B"])[0]!.ok).toBe(false);
+  });
+
   it("globs apply to every match; counts; measures; names that do not exist", () => {
     expect(judge("Tree_* on Ground")).toMatchObject({ ok: true, value: "all 3 hold" });
     expect(judge("count Tree* == 3").ok).toBe(true);
