@@ -54,6 +54,7 @@ node dist/cli.js --help
   (undo, protected paths from `protect.ts`). Never `writeFileSync` into a project from a tool.
 - `src/check/`: besides `check.ts`: `page.ts` opens a page, `steps.ts` runs steps, `clock.ts` the deterministic clock (`seed`, `fixed_dt`), `runtime.ts` is the in-page code
   (`window.__threesmith`, frame recorder, dispose tracker), `play.ts`, `scenario.ts`, `perf.ts`, `device.ts` (`three_device`: profiles, the clamped WebGL limits and texture upload record in the page), `leaks.ts`, `build.ts`.
+- New probes live in their own files: `src/check/bundle-cost.ts` (import cost of three for `build`), `shaders.ts` (`check --shaders`), `overdraw.ts` (`look --overdraw`), `trace.ts` and `load.ts` (`perf --trace`, `--load`, `ci --budget`), `src/gltf/textures.ts` (the texture pipeline of `gltf optimize`; KTX2 tools are run with argv only).
 - `src/compare/releases.ts`: other three releases for `three_compare`: a spec (`r186`, `0.186.1`, `next`, `previous`,
   `latest`, a folder) to a version, fetched once with `npm pack` into `$THREESMITH_HOME/three/<version>/`
   (`THREESMITH_THREE_CACHE` moves it; the tests keep it in `node_modules/.cache/threesmith/three`). `swapPath` maps a
