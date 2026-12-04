@@ -619,7 +619,7 @@ export function buildProgram(): Command {
 
   program
     .command("build")
-    .description("Run the project's build, check the output (copies of three, missing assets, sub-path URLs, decoders) and open the built page headless")
+    .description("Run the project's build, check the output (copies of three and its bytes per addon, imports that block tree-shaking, missing assets, sub-path URLs, decoders) and open the built page headless")
     .argument("[path]", "project directory", ".")
     .option("--script <name>", "package.json script", "build")
     .option("--out <dir>", "output folder (default from the bundler config)")

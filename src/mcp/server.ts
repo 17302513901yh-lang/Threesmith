@@ -1066,7 +1066,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Build and check what will be deployed",
       description:
-        "Run the project's own build script (npm/pnpm/yarn/bun run build; this runs the project's code), then check the output folder: how many copies of three are bundled and its size, assets the bundle or a .gltf refers to that are missing or differ in case, root-absolute URLs that break under a sub-path host such as GitHub Pages (with the base to set), Draco/KTX2 decoder files, then open the built page headless (served under its base). `build: false` checks the output that is already there. Use it before you call a page ready to deploy.",
+        "Run the project's own build script (npm/pnpm/yarn/bun run build; this runs the project's code), then check the output folder: how many copies of three are bundled and its size (per addon, with source maps), what the source imports from three with file:line (an `import * as THREE` that escapes and blocks tree-shaking, 'three' next to 'three/webgpu', a second three install), assets the bundle or a .gltf refers to that are missing or differ in case, root-absolute URLs that break under a sub-path host such as GitHub Pages (with the base to set), Draco/KTX2 decoder files, then open the built page headless (served under its base). `build: false` checks the output that is already there. Use it before you call a page ready to deploy.",
       inputSchema: {
         path: pathParam,
         script: z.string().optional().describe("package.json script (default build)"),
