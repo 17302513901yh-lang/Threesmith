@@ -254,7 +254,7 @@ Every tool explains itself in full to the agent (its MCP description); `threesmi
 
 CLI: `threesmith doctor | scan | api | search | review | types | fix | impact | migrate | tsl | rules | dream | undo | lessons | assets | decoders | gltf | check |
 inspect | look | capture | play | scenario | perf | device | leaks | compare | build | model <inspect|needs|code|view|lint|identify|brief|spec|kinds|recipes|library|build>
-| explain | ci | hook | mcp`. `threesmith <command> --help` lists the options.
+| explain | ci | hook | mcp`. `threesmith <command> --help` lists the options. Examples for each command: [docs/cli.md](docs/cli.md).
 
 ### The review
 
