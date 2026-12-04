@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { modelProblem } from "../model/gltf.js";
 
 /**
  * three_gltf: validate a .glb/.gltf with the Khronos glTF-Validator and optimise it with gltf-transform. Both are
@@ -58,7 +59,13 @@ export async function validateBytes(data: Uint8Array, file: string, dir: string,
   const mod = await loadOptional<{ default?: ValidatorModule } & ValidatorModule>("gltf-validator", "glTF validation");
   const v = (mod.default ?? mod) as ValidatorModule;
   const base = resolve(dir);
-  const r = await v.validateBytes(data, {
+  const refused = (code: string, message: string): ValidationReport => ({ file, validator: `glTF-Validator ${v.version()}`, errors: 1, warnings: 0, infos: 0, hints: 0, messages: [{ severity: "error", code, message }], truncated: false });
+  // Damage the validator does not survive (a length that lies, an endless node chain) is answered here, before it runs.
+  const pre = modelProblem(data, file);
+  if (pre?.broken) return refused("THREESMITH_PRECHECK", `${pre.message} (found before the validator ran)`);
+  let r: Awaited<ReturnType<ValidatorModule["validateBytes"]>>;
+  try {
+    r = await guarded(() => v.validateBytes(data, {
     uri: basename(file),
     maxIssues: opts.maxIssues ?? 200,
     externalResourceFunction: async (uri: string) => {
@@ -69,7 +76,12 @@ export async function validateBytes(data: Uint8Array, file: string, dir: string,
       if (rel.startsWith("..") || isAbsolute(rel)) throw new Error(`not read: ${uri} is outside the model's folder`);
       return new Uint8Array(readFileSync(full));
     },
-  });
+    }));
+  } catch (e) {
+    // the validator rejects some files with no reason at all, and throws on others
+    const why = e instanceof Error ? e.message : e === undefined || e === null ? "" : String(e);
+    return refused("THREESMITH_VALIDATOR_FAILED", `${pre?.message ?? "the validator could not read this file"}${why ? ` (validator: ${why.split("\n")[0]!.slice(0, 200)})` : ""}`);
+  }
   const messages = r.issues.messages
     .map((m) => ({ severity: SEVERITY[m.severity] ?? "info", code: m.code, message: m.message, ...(m.pointer ? { pointer: m.pointer } : {}) }))
     .sort((a, b) => SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity));
@@ -87,6 +99,36 @@ export async function validateBytes(data: Uint8Array, file: string, dir: string,
   };
 }
 
+/**
+ * Runs a call into the validator so that an exception it throws later, outside its promise (it does, on damaged
+ * files), rejects this call instead of ending the process.
+ */
+function guarded<T>(run: () => Promise<T>): Promise<T> {
+  return new Promise<T>((done, fail) => {
+    const onThrow = (e: unknown): void => fail(e);
+    process.once("uncaughtException", onThrow);
+    const end = (): void => void process.removeListener("uncaughtException", onThrow);
+    let p: Promise<T>;
+    try {
+      p = run();
+    } catch (e) {
+      end();
+      fail(e);
+      return;
+    }
+    p.then(
+      (v) => {
+        end();
+        done(v);
+      },
+      (e: unknown) => {
+        end();
+        fail(e);
+      },
+    );
+  });
+}
+
 function readModel(file: string): Uint8Array {
   if (!/\.(?:glb|gltf)$/i.test(file)) throw new Error(`${file} is not a .glb or .gltf file`);
   // read once, without a check-then-read gap; a missing file or a folder is an error from the read itself
@@ -96,6 +138,12 @@ function readModel(file: string): Uint8Array {
     const code = (e as NodeJS.ErrnoException).code;
     throw new Error(code === "ENOENT" || code === "EISDIR" ? `model not found: ${file}` : `cannot read ${file}: ${(e as Error).message}`);
   }
+}
+
+/** Optimising needs a model that reads: a damaged file is named as that, not as a stack trace from a library. */
+function refuseBroken(data: Uint8Array, file: string): void {
+  const pre = modelProblem(data, file);
+  if (pre) throw new Error(`${file}: ${pre.message}; nothing was optimised (threesmith gltf validate says more)`);
 }
 
 export async function validateGltf(file: string, opts: { maxIssues?: number } = {}): Promise<ValidationReport> {
@@ -180,6 +228,7 @@ function stats(doc: Doc, bytes: number): ModelStats {
 
 export async function optimizeGltf(file: string, opts: OptimizeOptions = {}): Promise<OptimizeResult> {
   const input = readModel(file);
+  refuseBroken(input, file);
   const why = "glTF optimisation";
   const core = await loadOptional<Core>("@gltf-transform/core", why);
   const ext = await loadOptional<Extensions>("@gltf-transform/extensions", why);

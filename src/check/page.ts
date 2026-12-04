@@ -64,6 +64,10 @@ const envMs = (name: string, fallback: number): number => {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 };
 
+let live = 0;
+/** Browsers opened by openPage that are not closed yet (0 when no run is going on). */
+export const liveBrowsers = (): number => live;
+
 /** "path not found" for a page folder that is not there or is a file, before anything is created for it. */
 export function assertPageFolder(target: string): void {
   if (/^https?:\/\//.test(target)) return;
@@ -131,6 +135,7 @@ export async function openPage(opts: PageOptions & { init?: string[] }): Promise
   const url = isUrl ? opts.target : `${server?.url}/${entryPath}`;
   const d = opts.device;
   // From here on the browser runs: whatever happens, it is closed (once), at the latest when the deadline passes.
+  live++;
   let closing: Promise<void> | undefined;
   let deadline: NodeJS.Timeout | undefined;
   let onAbort: (() => void) | undefined;
@@ -142,6 +147,7 @@ export async function openPage(opts: PageOptions & { init?: string[] }): Promise
       let timer: NodeJS.Timeout | undefined;
       await Promise.race([browser.close().catch(() => undefined), new Promise<void>((r) => (timer = setTimeout(r, 10_000)))]);
       if (timer) clearTimeout(timer);
+      live--;
       await Promise.race([server?.close().catch(() => undefined), new Promise<void>((r) => setTimeout(r, 2000).unref())]);
     })());
   try {
@@ -252,6 +258,8 @@ export async function openPage(opts: PageOptions & { init?: string[] }): Promise
   if (signal) {
     onAbort = () => stop(new CancelledError());
     signal.addEventListener("abort", onAbort, { once: true });
+    // cancelled while the browser was starting: the event is over, so act on the state
+    if (signal.aborted) onAbort();
   }
   // Every evaluate gets a time limit: a page whose main thread is busy (while (true) {}) never answers one.
   const evaluate = page.evaluate.bind(page) as (...a: unknown[]) => Promise<unknown>;
@@ -301,6 +309,7 @@ export async function openPage(opts: PageOptions & { init?: string[] }): Promise
       },
     );
   }
+  if (opened.stopped instanceof CancelledError) throw opened.stopped;
   try {
     await page.goto(url, { waitUntil: "load", timeout: 30_000 });
     opened.loaded = true;

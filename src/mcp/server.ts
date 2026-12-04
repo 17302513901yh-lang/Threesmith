@@ -3,13 +3,15 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { breathe, withSignal } from "../abort.js";
+import { levenshtein } from "../api/lookup.js";
 import { formatSearch, lookup, search } from "../api/lookup.js";
 import { check, formatCheck, parseSteps } from "../check/check.js";
 import { formatScene } from "../check/inspect.js";
 import { explain, formatExplanations } from "../explain/explain.js";
 import { indexFor } from "../core.js";
 import { fix, formatFix } from "../review/fix.js";
-import { review } from "../review/review.js";
+import { review, reviewAsync } from "../review/review.js";
 import { formatCompact, formatFinding } from "../review/compact.js";
 import { formatDelta, reviewDelta } from "../review/delta.js";
 import { RULES } from "../review/rules.js";
@@ -50,6 +52,7 @@ import {
   checkModelSetup,
   formatIdentify,
   formatKinds,
+  kindNames,
   formatLint,
   formatModelInfo,
   formatModelNeeds,
@@ -128,6 +131,29 @@ async function guard<T>(fn: () => T | Promise<T>): Promise<T | ReturnType<typeof
   }
 }
 
+/** The input of a tool as a strict object: an unknown argument fails with the nearest valid name and the whole list. */
+export function strictInput(tool: string, shape: Record<string, z.ZodType>): z.ZodType {
+  const names = Object.keys(shape);
+  return z.strictObject(shape, {
+    error: (issue) => {
+      if (issue.code !== "unrecognized_keys") return undefined;
+      const said = (issue as { keys?: string[] }).keys ?? [];
+      const parts = said.map((key) => {
+        const lower = key.toLowerCase().replace(/[-\s]/g, "_");
+        const near = names
+          .map((n) => ({ n, d: n.toLowerCase() === lower ? 0 : levenshtein(lower, n.toLowerCase(), 3) }))
+          .filter((x) => x.d <= Math.max(1, Math.min(3, Math.floor(x.n.length / 2))))
+          .sort((x, y) => x.d - y.d)[0];
+        return `unknown argument "${key.slice(0, 60)}"${near ? ` (did you mean "${near.n}"?)` : ""}`;
+      });
+      return `${tool}: ${parts.join("; ")}. Arguments of ${tool}: ${names.join(", ") || "none"}.`;
+    },
+  });
+}
+
+/** Characters of spec JSON per answer of three_model_spec. */
+const SPEC_PAGE = 40_000;
+
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const WRITES = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 
@@ -152,19 +178,26 @@ export function createServer(options: ServerOptions = {}): McpServer {
     const run = async (args: Record<string, unknown>, extra: unknown) => {
       const why = options.readOnly ? readOnlyRefusal(name, args ?? {}) : undefined;
       if (why) return failure(why);
-      return cb(args, extra);
+      // A turn for the event loop first (a ping or a cancellation that is waiting gets through), then the tool runs
+      // with the request's signal: the page runners close their browser and the long loops stop when it aborts.
+      const signal = (extra as { signal?: AbortSignal } | undefined)?.signal;
+      await new Promise<void>((r) => setImmediate(r));
+      if (signal?.aborted) return failure("cancelled by the client");
+      return withSignal(signal, () => cb(args, extra));
     };
+    const c = config as { title?: string; description?: string; inputSchema?: Record<string, z.ZodType> };
     if (options.lean) {
-      const c = config as { title?: string; description?: string; inputSchema?: Record<string, z.ZodType> };
       leanTools.set(name, { name, title: c.title ?? name, description: c.description ?? "", shape: c.inputSchema ?? {}, run: run as never });
       return undefined;
     }
-    return register(name, config, run as never);
+    // Strict: an argument the tool does not have is an error that names the nearest one, never silently dropped.
+    const strict = { ...(config as object), inputSchema: strictInput(name, c.inputSchema ?? {}) };
+    return register(name, strict as never, run as never);
   }) as typeof server.registerTool;
 
-  const pathParam = z.string().optional().describe("Project folder, or a file or folder in it (relative to the server's folder; default: the project).");
-  const threeParam = z.string().optional().describe("Path to a three package folder, when it is not in node_modules above the project.");
-  const seedParam = z.number().int().min(0).max(2 ** 31).optional().describe("deterministic clock: seed for Math.random; the clock is paused and moves one fixed frame at a time, so every run gives the same frames and pixels");
+  const pathParam = z.string().optional().describe("Project folder, or a file or folder in it (default: the project).");
+  const threeParam = z.string().optional().describe("three package folder, when not in node_modules.");
+  const seedParam = z.number().int().min(0).max(2 ** 31).optional().describe("deterministic clock: seed for Math.random; time moves one fixed frame at a time, so runs repeat exactly");
   const dtParam = z.number().min(1).max(1000).optional().describe("deterministic clock: ms per frame (default 16.67); waits become frames");
   const clockOpts = (a: { seed?: number | undefined; fixed_dt?: number | undefined }) => ({ ...(a.seed !== undefined ? { seed: a.seed } : {}), ...(a.fixed_dt !== undefined ? { fixedDt: a.fixed_dt } : {}) });
   const detailParam = z.enum(["brief", "full"]).optional().describe(`brief (capped, short) or full (everything); default ${profile.detail}`);
@@ -254,14 +287,14 @@ export function createServer(options: ServerOptions = {}): McpServer {
       annotations: WRITES,
     },
     async ({ path, target: older, code, file, files, only_new, limit, disable, three, detail }) =>
-      guard(() => {
+      guard(async () => {
         if (code !== undefined && !file) return failure("Pass `file` (the path the code belongs to) together with `code`.");
         const target = where(path ?? older);
         const isDir = statSync(target).isDirectory();
         const root = isDir ? target : projectRootOf(target);
         const rel = (p: string) => relative(root, resolve(root, p)).split(sep).join("/");
         const focus = [...(files ?? []).map(rel), ...(file ? [rel(file)] : []), ...(!isDir ? [rel(target)] : [])];
-        const raw = review({ path: root, ...(three ? { three } : {}), ...(disable ? { disable } : {}), ...(code !== undefined && file ? { overrides: { [rel(file)]: code } } : {}) });
+        const raw = await reviewAsync({ path: root, ...(three ? { three } : {}), ...(disable ? { disable } : {}), ...(code !== undefined && file ? { overrides: { [rel(file)]: code } } : {}) }, breathe);
         const { review: r, learned } = applyFeedback(raw);
         const full = (detail ?? profile.detail) === "full";
         const cap = limit ?? profile.findings;
@@ -980,7 +1013,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Run the page on two three.js releases and compare",
       description:
-        "Run the same page headless on two three.js releases (the installed one and `with`: r186, 0.186.1, next, previous, latest, or a folder with a three package; a release from npm is fetched once into $THREESMITH_HOME/three, nothing in node_modules changes) with the deterministic clock, and compare by meaning: new and gone console errors and warnings, objects lost, hidden or resized in the scene graph, renderer.info (calls, triangles, programs, textures), and the pixels with the mean luminance per object box on screen. Each change is annotated with the migration entry of the releases in between that explains it (\"expected: r188 AmbientLight ... specular\"), the ones this code uses first; a change no entry explains is flagged as a probable regression. With `bisect` (\"r160..r188\", or a comma list of releases or folders) it halves over the releases, one per release number, to the first one where the page changes against the first release (until: break counts only new errors and lost objects; `expect` claims as in three_play make it the first release where a claim fails), and explains that release's difference. Works when the page loads three through an import map, node_modules/three, a CDN three@x URL or a copied build file (not a bundled build).",
+        "Run the same page headless on two three.js releases (the installed one and `with`: r186, 0.186.1, next, previous, latest, or a folder with a three package; fetched once from npm into $THREESMITH_HOME/three, node_modules is not changed) with the deterministic clock, and compare by meaning: new and gone console errors and warnings, objects lost, hidden or resized, renderer.info, and the pixels with the luminance per object on screen. Each change carries the migration entry that explains it; one that no entry explains is flagged as a probable regression. `bisect` (\"r160..r188\", or a comma list of releases or folders) halves over the releases to the first one where the page changes (until: break counts only new errors and lost objects; `expect` claims as in three_play: the first release where a claim fails). Needs a page that loads three through an import map, node_modules/three, a CDN three@x URL or a copied build file, not a bundle.",
       inputSchema: {
         ...pageParams,
         with: z.string().optional().describe("the release to compare with: r186, 0.186.1, next, previous, latest, or a folder with a three package (needed without bisect)"),
@@ -1124,14 +1157,39 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "The model spec format and the ready-made kinds",
       description:
-        "The JSON model spec that three_model_build reads (a tree of named parts: box, cylinder, ellipsoid, lathe, loft, extrude, roof, tube, with expressions, mirror, repeat, bevels and textured materials), an example, and the ready-made kinds with their parameters. `kind` returns the full spec of one recipe to edit. Read-only.",
-      inputSchema: { kind: z.string().optional().describe("a recipe kind: its full spec as JSON"), short: z.boolean().optional().describe("cheat sheet only") },
+        "The JSON model spec that three_model_build reads (a tree of named parts: box, cylinder, ellipsoid, lathe, loft, extrude, roof, tube, with expressions, mirror, repeat, bevels and textured materials), an example, and the names of the ready-made kinds. `kind` gives one kind's parameters; with `spec: true` its whole spec as JSON to edit, in pages. Read-only.",
+      inputSchema: {
+        kind: z.string().optional().describe("a kind: its parameters; with spec: true its whole spec as JSON"),
+        short: z.boolean().optional().describe("cheat sheet only"),
+        spec: z.boolean().optional().describe("with kind: the whole spec as JSON, in pages (a spec is 5 to 200 KB)"),
+        page: z.number().int().min(1).max(100).optional().describe("with spec: which page (default 1)"),
+      },
       annotations: READ,
     },
-    async ({ kind, short }) =>
+    async ({ kind, short, spec, page }) =>
       guard(() => {
-        if (kind) return text(JSON.stringify(recipeSpec(kind), null, 1));
-        return text(short || tier === "cheap" ? `${SPEC_CHEAT}\n\nKinds:\n${formatKinds()}` : `${SPEC_HELP}\n\nExample:\n${JSON.stringify(EXAMPLE_SPEC, null, 1)}\n\nKinds:\n${formatKinds()}`);
+        if (kind && spec) {
+          const json = JSON.stringify(recipeSpec(kind));
+          const pages = Math.max(1, Math.ceil(json.length / SPEC_PAGE));
+          const n = page ?? 1;
+          if (n > pages) return failure(`the spec of ${kind} has ${pages} page(s)`);
+          const head = pages > 1 ? `spec of ${kind}: ${json.length.toLocaleString("en-US")} characters of JSON, page ${n} of ${pages}${n < pages ? ` (page: ${n + 1} continues; join the pages before parsing)` : " (the last)"}\n` : "";
+          return text(`${head}${json.slice((n - 1) * SPEC_PAGE, n * SPEC_PAGE)}`);
+        }
+        if (kind) {
+          const params = formatKinds(kind).trimEnd();
+          let size = "";
+          try {
+            size = `\nIts spec is ${Math.ceil(JSON.stringify(recipeSpec(kind)).length / 1024)} KB of JSON: spec: true returns it (in pages) when you want to edit it; to build it, three_model_build {kind, params} is enough.`;
+          } catch (e) {
+            if (!params) throw e; // not a kind at all: the error lists the known ones
+            size = "\nA generator without a spec: build it with three_model_build {kind, params}.";
+          }
+          return text(`${params || kind}${size}`);
+        }
+        const names = kindNames();
+        const kindsLine = `Kinds (${names.length}; three_model_spec {kind} gives the parameters of one):\n${names.join(", ")}`;
+        return text(short || tier === "cheap" ? `${SPEC_CHEAT}\n\n${kindsLine}` : `${SPEC_HELP}\n\nExample:\n${JSON.stringify(EXAMPLE_SPEC, null, 1)}\n\n${kindsLine}`);
       }),
   );
 
@@ -1353,7 +1411,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Look at and drive the live page",
       description:
-        "Work with the page three_session started, without reloading it. op eval runs JS in the page and returns the value as compact JSON (vectors as [x,y,z], colours as hex, objects as type/name/position), with `scene`, `camera`, `renderer` (the last ones rendered), `$('name')` (getObjectByName), `$$('Type')` and `THREE` (when global) in scope; a single expression is returned, statements need `return`. op steps runs interactions (click, press, drag, wheel, wait, wait-for); op frames waits n animation frames; op until waits until a JS expression is true; op screenshot returns the picture; op inspect reads the scene graph and why objects are not visible; op look measures the frame as text (as three_look, with expect claims and annotate); op textures lists every texture with its slot, size, colour space and GPU memory, and the mistakes (a colour map read as linear, a data map read as sRGB, too big); op diff compares the scene with the last op diff (added, removed, moved, hidden, new material); op reload loads edited files (state starts over); op errors lists the errors so far. Every answer ends with the new console and page errors.",
+        "Work with the page three_session started, without reloading it. op eval runs JS in the page and returns the value as compact JSON (vectors as [x,y,z], colours as hex, objects as type/name/position); in scope: `scene`, `camera`, `renderer` (the last ones rendered), `$('name')` (getObjectByName), `$$('Type')` and `THREE` when global; one expression is returned, statements need `return`. op steps runs interactions; frames waits n animation frames; until waits for a JS expression to be true; screenshot returns the picture; inspect reads the scene graph and why objects are not visible; look measures the frame as text (as three_look); textures lists every texture with slot, size, colour space, GPU memory and mistakes; diff compares the scene with the last diff; reload loads edited files (state starts over); errors lists the errors so far. Every answer ends with the new console and page errors.",
       inputSchema: {
         op: z.enum(["eval", "steps", "frames", "until", "screenshot", "inspect", "look", "textures", "diff", "reload", "errors"]),
         name: z.string().optional(),
@@ -1656,6 +1714,24 @@ export function createServer(options: ServerOptions = {}): McpServer {
   return server;
 }
 
+/**
+ * One tool's mistake must not take the server down with it: an exception thrown outside a call's promise (a library
+ * that throws from a timer, a rejected promise nobody awaits) is written to stderr and the server keeps answering.
+ */
+export function keepServing(proc: NodeJS.Process = process): void {
+  const say = (kind: string) => (e: unknown) => {
+    const message = e instanceof Error ? (e.stack ?? e.message) : String(e);
+    try {
+      proc.stderr.write(`threesmith mcp: ${kind} outside a tool call; the server keeps running\n${message.split("\n").slice(0, 6).join("\n")}\n`);
+    } catch {
+      /* stderr is gone: nothing to tell */
+    }
+  };
+  proc.on("uncaughtException", say("an exception"));
+  proc.on("unhandledRejection", say("a rejected promise"));
+}
+
 export async function serveStdio(options: ServerOptions = {}): Promise<void> {
+  keepServing();
   await createServer(options).connect(new StdioServerTransport());
 }

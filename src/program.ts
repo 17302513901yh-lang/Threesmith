@@ -74,6 +74,7 @@ import {
   inspectModel,
   isGlbOut,
   lintModelFile,
+  modelJson,
   modelNeeds,
   recipeSpec,
   viewModel,
@@ -657,10 +658,12 @@ export function buildProgram(): Command {
     .description("What is in a .glb/.gltf and which three.js loaders and decoders it needs")
     .argument("<file>")
     .option("--full", "every node, material and texture")
-    .option("--json", "JSON output")
-    .action((file: string, o: { full?: boolean; json?: boolean }) => {
+    .option("--json", "JSON output (without the vertex and index arrays; lists cut at --limit)")
+    .option("--raw", "with --json: also every position, normal and index (megabytes)")
+    .option("--limit <n>", "with --json: most nodes, primitives, materials and textures listed", "100")
+    .action((file: string, o: { full?: boolean; json?: boolean; raw?: boolean; limit: string }) => {
       const info = inspectModel(file);
-      out(o.json ? JSON.stringify({ ...info, needs: modelNeeds(info) }, null, 2) : `${formatModelInfo(info, o.full ? "full" : "brief")}\n${formatModelNeeds(modelNeeds(info))}`);
+      out(o.json ? JSON.stringify({ ...modelJson(info, { ...(o.raw ? { raw: true } : {}), limit: positiveInt("--limit", o.limit) }), needs: modelNeeds(info) }, null, o.raw ? 0 : 1) : `${formatModelInfo(info, o.full ? "full" : "brief")}\n${formatModelNeeds(modelNeeds(info))}`);
     });
   model
     .command("needs")
