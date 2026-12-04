@@ -11,6 +11,7 @@ import { migrations, type MigrationEntry, type MigrationKind } from "./data.js";
 import { appearanceNote } from "./appearance.js";
 import { webgpuReadiness, type WebgpuReadiness } from "./webgpu.js";
 import { detectFrom, releaseNumber, type FromEvidence } from "./from.js";
+import { checkPatches, type PatchCheck } from "./patches.js";
 
 /**
  * three_migrate: the plan to move code from one three release to another. It crosses the releases between them,
@@ -86,6 +87,8 @@ export interface MigratePlan {
   /** With webgpu: what stops WebGPURenderer, the steps, and the TSL drafts. */
   webgpu?: WebgpuReadiness;
   filesScanned: number;
+  /** onBeforeCompile replace() literals checked against the shader text of the two releases (when the code has any). */
+  patches?: PatchCheck;
 }
 
 const MAX_PLACES = 50;
@@ -213,5 +216,7 @@ export function migratePlan(opts: MigrateOptions): MigratePlan {
     if (applied.length) plan.releases.push({ release: rel.release, guide: rel.guide, entries: applied });
   }
   if (opts.webgpu) plan.webgpu = webgpuReadiness(files, install?.release ?? to);
+  const patches = checkPatches(files, from, to, install);
+  if (patches.literals) plan.patches = patches;
   return plan;
 }
