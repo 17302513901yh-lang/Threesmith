@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - **A CLI cookbook, `docs/cli.md`:** one short section per command, in the order of `threesmith --help`, with when to use it, a command line that runs on `examples/agent-mistakes` or `examples/demo`, its real output and the options worth knowing; linked from the README and `docs/llms.txt`. Thanks to @shengwen0928! (#58, #132)
 - **`rotation-degrees` catches degrees passed to `rotateX/Y/Z`:** `mesh.rotateX(-90)`, `rotateY(180)` and `geometry.rotateX(-90)` are now reported with the same message and `degToRad` fix as `.rotation.x = 90`; radians, `Math.PI / 2`, decimals and variables stay quiet. Thanks to @17302513901yh-lang! (#49, #129)
