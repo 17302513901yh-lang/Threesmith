@@ -179,10 +179,33 @@ export function lineText(raw: string, line: number): string {
   return (raw.split("\n")[line - 1] ?? "").trim().slice(0, 160);
 }
 
+/**
+ * For every "{" of a text the offset of the "}" that closes it (-1 when none does), counted once per text: asking
+ * for one block at a time reads a file with thousands of unclosed braces to its end again and again.
+ */
+const braceCache: { text: string; close: Int32Array }[] = [];
+function bracePairs(text: string): Int32Array {
+  for (const c of braceCache) if (c.text === text) return c.close;
+  const close = new Int32Array(text.length).fill(-1);
+  const stack: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    if (ch === 123) stack.push(i);
+    else if (ch === 125 && stack.length) close[stack.pop() as number] = i;
+  }
+  braceCache.unshift({ text, close });
+  if (braceCache.length > 4) braceCache.pop();
+  return close;
+}
+
 /** Return the {...} block starting at the first "{" at or after `from`, and its start offset. */
 export function blockAt(text: string, from: number): { start: number; end: number } | undefined {
   const open = text.indexOf("{", from);
   if (open === -1) return undefined;
+  if (text.length >= 4096) {
+    const end = bracePairs(text)[open] as number;
+    return end < 0 ? undefined : { start: open, end };
+  }
   let depth = 0;
   for (let i = open; i < text.length; i++) {
     const ch = text[i];

@@ -355,8 +355,20 @@ export function buildExports(root: string): BuildExports | undefined {
 
 const LOOP_NAMES = "animate|render|update|tick|loop|frame|draw|onFrame|renderLoop|mainLoop|gameLoop|animation";
 
-/** Bodies of functions that run every frame. */
+const loopCache = new WeakMap<SourceFile, { start: number; end: number }[]>();
+
+/** Bodies of functions that run every frame (read once per file: a dozen rules ask). */
 export function loopBodies(f: SourceFile): { start: number; end: number }[] {
+  let found = loopCache.get(f);
+  if (!found) {
+    found = readLoopBodies(f);
+    loopCache.set(f, found);
+  }
+  // a copy: callers add their own blocks to the list
+  return [...found];
+}
+
+function readLoopBodies(f: SourceFile): { start: number; end: number }[] {
   const out: { start: number; end: number }[] = [];
   const res = [
     new RegExp(String.raw`function\s+(?:${LOOP_NAMES})\w*\s*\([^)]*\)\s*\{`, "g"),

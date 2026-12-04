@@ -168,6 +168,11 @@ backend WebGL 2 · adapter ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subz
 compares with (or creates) a screenshot baseline, `--wait <ms>` lets the scene run
 longer first.
 
+A page that never answers ends the check instead of hanging it: an endless loop is
+reported as `[page-hung]` after 30 s, a renderer that ran out of memory as
+`[page-crashed]`, and a page that logs errors in a loop is cut off at 200 problems.
+A folder that does not exist is `path not found` (exit code 2); nothing is created.
+
 ## capture
 
 Frames of the page, 1/fps apart on the deterministic clock, with a contact sheet —
@@ -490,6 +495,10 @@ nodes:
     Trunk
 ...
 ```
+
+Worth knowing: `--json` prints the same as JSON, without the vertex and index arrays
+and with long lists cut at `--limit` (default 100; `truncated` gives the totals);
+`--raw` adds every position, normal and index.
 
 ### model needs
 

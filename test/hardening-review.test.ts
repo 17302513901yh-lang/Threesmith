@@ -156,7 +156,7 @@ describe("time", () => {
   });
 
   it("200 KB of repeated shader-like text is reviewed in seconds, not minutes", () => {
-    const cases = ["uniforms:{", "uniforms:{a:{value:1},", "const m=new THREE.ShaderMaterial({uniforms:{uTime:{value:0}},vertexShader:vs,fragmentShader:fs});", "`${", "((((", "{{{{"];
+    const cases = ["uniforms:{", "uniforms:{a:{value:1},", "const m=new THREE.ShaderMaterial({uniforms:{uTime:{value:0}},vertexShader:vs,fragmentShader:fs});", "`${", "((((", "{{{{", "useFrame(()=>{", "function animate(){"];
     for (const tok of cases) {
       const t0 = Date.now();
       const r = reviewFiles({ "a.js": T + tok.repeat(Math.ceil(200_000 / tok.length)) + "\n" });
