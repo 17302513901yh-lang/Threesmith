@@ -606,13 +606,14 @@ export function parseLayoutClaim(text: string): ParsedClaim {
 const horizontal = (v: Vec3): Vec3 => [v[0], 0, v[2]];
 
 /** Judges one parsed claim for one pair of things. Returns ok, the measured value, and the fix when it fails. */
-function relate(rel: Relation, A: Thing, B: Thing, f: LayoutFacts, within: number | undefined): { ok: boolean; value: string; fix?: string } {
+/** unmeasured: nothing could be measured (no triangles, no camera, behind the camera), so the claim fails with or without "not". */
+function relate(rel: Relation, A: Thing, B: Thing, f: LayoutFacts, within: number | undefined): { ok: boolean; value: string; fix?: string; unmeasured?: boolean } {
   const size = f.size ?? 10;
   const tol = f.tolerance ?? 0.01;
   const n = (x: number) => fmt(x, size);
   const a = A.box;
   const b = B.box;
-  if (!a || !b) return { ok: false, value: `${!a ? A.name : B.name} has no triangles to measure` };
+  if (!a || !b) return { ok: false, value: `${!a ? A.name : B.name} has no triangles to measure`, unmeasured: true };
   switch (rel) {
     case "on": {
       const g = A.unit?.below?.find((x) => x.name === B.name)?.gap;
@@ -634,14 +635,26 @@ function relate(rel: Relation, A: Thing, B: Thing, f: LayoutFacts, within: numbe
     case "right of":
     case "in front of":
     case "behind": {
-      if (!A.cam || !B.cam) return { ok: false, value: "no camera to see it from" };
-      const lr = rel === "left of" || rel === "right of";
-      const k = lr ? 0 : 2;
+      if (!A.cam || !B.cam) return { ok: false, value: "no camera to see it from", unmeasured: true };
+      const fix = (by: number) => `move ${A.name} ${n(by)} further ${rel === "left of" ? "left" : rel === "right of" ? "right" : rel === "in front of" ? "towards the camera" : "away from the camera"} (camera space), or check the camera looks the way you think`;
       const sign = rel === "right of" || rel === "behind" ? 1 : -1;
-      const d = (A.cam[k] - B.cam[k]) * sign;
+      if (rel === "in front of" || rel === "behind") {
+        // depth along the view direction, as the depth buffer orders them
+        const d = (A.cam[2] - B.cam[2]) * sign;
+        const ok = d > tol;
+        return { ok, value: `${n(A.cam[2])} vs ${n(B.cam[2])} from the camera`, ...(ok ? {} : { fix: fix(-d + tol * 2) }) };
+      }
+      // left and right on the screen: a perspective camera divides camera-space x by the depth (NDC x = P00 * x / depth
+      // + const), so an object further away sits closer to the centre; an orthographic camera keeps x as it is
+      const persp = !f.camera?.ortho;
+      if (persp && (A.cam[2] <= 0 || B.cam[2] <= 0)) return { ok: false, value: `${A.cam[2] <= 0 ? A.name : B.name} is behind the camera`, unmeasured: true };
+      const sx = (c: Vec3) => (persp ? c[0] / c[2] : c[0]);
+      // the screen gap as a sideways move of A at its own depth (in scene units, to compare with the tolerance)
+      const d = (sx(A.cam) - sx(B.cam)) * sign * (persp ? A.cam[2] : 1);
       const ok = d > tol;
-      const what = lr ? `x ${n(A.cam[0])} vs ${n(B.cam[0])} across the view` : `${n(A.cam[2])} vs ${n(B.cam[2])} from the camera`;
-      return { ok, value: what, ...(ok ? {} : { fix: `move ${A.name} ${n(-d + tol * 2)} further ${rel === "left of" ? "left" : rel === "right of" ? "right" : rel === "in front of" ? "towards the camera" : "away from the camera"} (camera space), or check the camera looks the way you think` }) };
+      const r3 = (x: number) => Number(x.toFixed(3));
+      const what = persp ? `x/depth ${r3(sx(A.cam))} vs ${r3(sx(B.cam))} across the view (perspective)` : `x ${n(A.cam[0])} vs ${n(B.cam[0])} across the view`;
+      return { ok, value: what, ...(ok ? {} : { fix: fix(-d + tol * 2) }) };
     }
     case "inside": {
       const out = Math.max(b[0] - a[0], b[1] - a[1], b[2] - a[2], a[3] - b[3], a[4] - b[4], a[5] - b[5]);
@@ -787,9 +800,9 @@ export function judgeLayout(f: LayoutFacts, look: LookReport | undefined, claims
         else {
           // against several objects (a glob), a relation holds when it holds against all of them; "not" when against none
           const each = others.slice(0, LIMIT).map((B) => ({ B, r: relate(p.rel, A, B, f, p.within) }));
-          const bad = p.not ? each.find((x) => x.r.ok) : each.find((x) => !x.r.ok);
+          const bad = p.not ? each.find((x) => x.r.ok || x.r.unmeasured) : each.find((x) => !x.r.ok);
           r = bad ? { ok: false, value: `${others.length > 1 ? `${bad.B.name}: ` : ""}${bad.r.value}`, ...(!p.not && bad.r.fix ? { fix: bad.r.fix } : {}) } : { ok: true, value: each[0]!.r.value };
-          if (p.not) r = bad ? { ok: false, value: r.value, fix: notFix(p.rel, A.name, bad.B.name, f) } : { ok: true, value: each[0]!.r.value };
+          if (p.not) r = bad ? { ok: false, value: r.value, ...(bad.r.unmeasured ? {} : { fix: notFix(p.rel, A.name, bad.B.name, f) }) } : { ok: true, value: each[0]!.r.value };
         }
       }
       if (p.kind === "unary" && p.not) r = r.ok ? { ok: false, value: r.value } : { ok: true, value: r.value };
