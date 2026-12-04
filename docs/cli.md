@@ -471,6 +471,27 @@ lllGDDDDDDDDDDDDDDDDFkkkk
 ...
 ```
 
+### model render
+
+A turntable picture of a `.glb`/`.gltf`, drawn by the project's own three.js: views
+around the model on one contact sheet, with fixed lighting. Needs Chromium and three
+installed next to the model (or `--three node_modules/three`).
+
+```sh
+threesmith model render /tmp/car.glb --three node_modules/three
+```
+
+```
+Threesmith model render: OK – car.glb with three 0.187.0
+8 view(s) on a 1030x514 sheet (256 px each, 168 kB), left to right, top to bottom, 4 per row:
+  1 0° front · 2 45° front-left · 3 90° left side · 4 135° back-left · 5 180° back · 6 225° back-right · 7 270° right side · 8 315° front-right
+model 2.225 x 1.46 x 4.431 (x y z) · 14302 triangles · 116 draw calls
+picture: /tmp/.threesmith/renders/car.png
+```
+
+Options: `--views <n>` (1 to 16), `--size <px>` per view (64 to 512), `--elevation <deg>`,
+`-o <file>.png` (written through the journal), `--json`.
+
 ### model inspect
 
 What is in a `.glb`/`.gltf` and which three.js loaders and decoders it needs.

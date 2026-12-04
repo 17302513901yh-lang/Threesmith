@@ -35,6 +35,7 @@ export { allKinds } from "../build/generators/index.js";
 export { SPEC_HELP, SPEC_CHEAT, EXAMPLE_SPEC } from "../build/spec-help.js";
 export { BuildError, type ParamDef } from "../build/params.js";
 export type { Heightmap } from "../build/glb.js";
+export { renderModel, formatRender, turntable, RENDER_LIMITS, type RenderOptions, type RenderResult, type RenderView } from "./render.js";
 
 /**
  * The one rule for a model build's output name, shared by the CLI and the MCP tool. A build always writes binary

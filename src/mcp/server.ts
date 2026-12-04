@@ -17,6 +17,7 @@ import { formatDelta, reviewDelta } from "../review/delta.js";
 import { RULES } from "../review/rules.js";
 import { formatMigrateWrite, migrateWrite } from "../migrate/write.js";
 import { formatMigrate } from "../migrate/format.js";
+import { formatRender, renderModel, RENDER_LIMITS } from "../model/render.js";
 import { applyFeedback, formatLearned, recordFeedback } from "../learn/feedback.js";
 import { formatTriage, triage } from "../doctor/triage.js";
 import { formatProjectMap, projectRootOf, scanProject } from "../scan/scan.js";
@@ -682,6 +683,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         screenshot: z.boolean().optional().describe("return the screenshot image (default true)"),
         seed: seedParam,
         fixed_dt: dtParam,
+        a11y: z.boolean().optional().describe("Also check canvas accessibility: text alternative, motion under prefers-reduced-motion, keyboard reach. Never fails the check."),
       },
       outputSchema: CheckOutput,
       annotations: { ...WRITES, openWorldHint: true },
@@ -702,6 +704,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(a.inspect ? { inspect: true } : {}),
           ...(a.steps ? { steps: parseSteps(JSON.stringify(a.steps)) } : {}),
           ...(a.ignore ? { ignore: a.ignore } : {}),
+          ...(a.a11y ? { a11y: true } : {}),
           ...clockOpts(a),
         });
         const extra: Content[] = [];
@@ -1232,11 +1235,34 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "See a model as text",
       description:
-        "Draw a .glb as text for agents that cannot see pictures: front, side and top views made of letters (one letter per part), a table of the parts with sizes, and the parts that do not touch the rest (a wheel without an axle, a roof above its house). Use it after every build to check shape, proportions and that everything is attached. Read-only.",
-      inputSchema: { file: fileParam, only: z.enum(["front", "side", "top"]).optional(), width: z.number().int().min(20).max(160).optional(), path: pathParam },
+        "Draw a .glb as text for agents that cannot see pictures: front, side and top views made of letters (one letter per part), a table of the parts with sizes, and the parts that do not touch the rest (a wheel without an axle, a roof above its house). Use it after every build to check shape, proportions and that everything is attached. `render: true` adds a turntable picture drawn by the project's three.js: `views` around the model on one contact sheet, fixed lighting, size-capped. Read-only.",
+      inputSchema: {
+        file: fileParam,
+        only: z.enum(["front", "side", "top"]).optional(),
+        width: z.number().int().min(20).max(160).optional(),
+        path: pathParam,
+        render: z.boolean().optional().describe("Also return a turntable picture (needs Chromium and three installed in the project)."),
+        views: z.number().int().min(RENDER_LIMITS.views[0]).max(RENDER_LIMITS.views[1]).optional().describe("With render: views around the model (default 8)."),
+        size: z.number().int().min(RENDER_LIMITS.size[0]).max(RENDER_LIMITS.size[1]).optional().describe("With render: pixels per view (default 200)."),
+        elevation: z.number().min(RENDER_LIMITS.elevation[0]).max(RENDER_LIMITS.elevation[1]).optional().describe("With render: camera height above the horizon in degrees (default 20)."),
+      },
       annotations: READ,
     },
-    async ({ file, only, width, path }) => guard(() => text(viewModel(resolve(projectRootOf(where(path)), file), { ...(only ? { only } : {}), ...(width ? { width } : {}) }))),
+    async ({ file, only, width, path, render, views, size, elevation }) =>
+      guard(async () => {
+        const model = resolve(projectRootOf(where(path)), file);
+        const view = viewModel(model, { ...(only ? { only } : {}), ...(width ? { width } : {}) });
+        if (!render) return text(view);
+        let r: Awaited<ReturnType<typeof renderModel>>;
+        try {
+          r = await renderModel(model, { size: size ?? 200, ...(views ? { views } : {}), ...(elevation !== undefined ? { elevation } : {}), maxBytes: 1_000_000 });
+        } catch (e) {
+          return text(`${view}\n\nmodel render failed: ${(e as Error).message}`, true);
+        }
+        const content: Content[] = [{ type: "text", text: `${view}\n\n${formatRender(r)}` }];
+        if (r.sheet) content.push({ type: "image", data: r.sheet.toString("base64"), mimeType: "image/png" });
+        return { content, ...(r.ok ? {} : { isError: true }) };
+      }),
   );
 
   tool(
