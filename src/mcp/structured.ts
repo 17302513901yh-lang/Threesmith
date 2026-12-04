@@ -47,6 +47,7 @@ export const CheckOutput = {
   adapter: z.string().nullable(),
   baseline: z.string().optional(),
   screenshot: z.string().optional(),
+  a11y: z.array(z.object({ rule: z.string(), severity: z.enum(["warn", "info"]), canvas: z.string(), message: z.string(), fix: z.string() })).optional(),
 };
 
 export const DoctorOutput = {
@@ -89,6 +90,7 @@ export function checkData(r: CheckResult, cap: number) {
     adapter: r.stats.adapter,
     ...(r.baseline ? { baseline: r.baseline.status } : {}),
     ...(r.screenshot ? { screenshot: r.screenshot } : {}),
+    ...(r.a11y ? { a11y: r.a11y.findings.slice(0, cap).map((f) => ({ rule: `a11y/${f.kind}`, severity: f.severity, canvas: f.canvas, message: f.message, fix: f.fix })) } : {}),
   };
 }
 
