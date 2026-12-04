@@ -286,6 +286,18 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
     const record = spawnSync("node", ["dist/cli.js", "lessons", "--id", "shadows/acne-and-bias", "--verdict", "helped"]);
     expect(record.status).toBe(0);
     expect(record.stdout.toString()).toContain("recorded: shadows/acne-and-bias helped");
+
+    const typoId = spawnSync("node", ["dist/cli.js", "lessons", "--id", "rendering/opacity-needs-transparen"]);
+    expect(typoId.status).toBe(1);
+    expect(typoId.stdout.toString().trim()).toBe("no lesson rendering/opacity-needs-transparen. Did you mean rendering/opacity-needs-transparent?");
+
+    const noTopicId = spawnSync("node", ["dist/cli.js", "lessons", "--id", "opacity-needs-transparent"]);
+    expect(noTopicId.status).toBe(1);
+    expect(noTopicId.stdout.toString().trim()).toBe("no lesson opacity-needs-transparent. Did you mean rendering/opacity-needs-transparent?");
+
+    const unknownId = spawnSync("node", ["dist/cli.js", "lessons", "--id", "zzz"]);
+    expect(unknownId.status).toBe(1);
+    expect(unknownId.stdout.toString().trim()).toBe("no lesson zzz");
   });
 
   it("rejects invalid model lint budgets and accepts valid ones", () => {
