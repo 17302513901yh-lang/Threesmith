@@ -34,7 +34,7 @@ const REGEX_AFTER_WORD = /(?:^|[^\w$.])(?:return|typeof|case|in|of|void|delete|t
  * The end (exclusive) of the regular expression literal that starts at `i`, or -1 when the `/` there is a division
  * (or the closing `/` of a tag). A literal ends on its own line; `/` inside a `[...]` class does not end it.
  */
-function regexEnd(src: string, i: number): number {
+export function regexEnd(src: string, i: number): number {
   const next = src[i + 1];
   if (next === undefined || next === "/" || next === "*" || next === ">" || next === "\n") return -1;
   let k = i - 1;

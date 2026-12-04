@@ -32,7 +32,7 @@ import { decoderWrites, decodersBroken, formatDecoders, planDecoders } from "./d
 import { formatOptimize, formatValidation, optimizeGltf, validateGltf } from "./gltf/gltf.js";
 import { collect } from "./review/source.js";
 import { RULES } from "./review/rules.js";
-import { formatJournal, formatUndo, readJournal, undoJournal, writeFiles } from "./project/journal.js";
+import { assertInsideReal, formatJournal, formatUndo, readJournal, undoJournal, writeFiles } from "./project/journal.js";
 import { applyFeedback, formatLearned } from "./learn/feedback.js";
 import { envFlag } from "./mcp/toolsets.js";
 import { formatMigrateWrite, migrateWrite } from "./migrate/write.js";
@@ -807,22 +807,21 @@ export function buildProgram(): Command {
       const elevation = numberBetween("--elevation", o.elevation, RENDER_LIMITS.elevation[0], RENDER_LIMITS.elevation[1]);
       if (!Number.isInteger(views) || !Number.isInteger(size)) throw new Error("--views and --size must be whole numbers");
       if (o.out !== undefined && !o.out.toLowerCase().endsWith(".png")) throw new Error(`--out must end in .png (got "${o.out}"); model render writes a PNG`);
+      existingPath(file);
+      // where the picture goes is settled before the browser starts: a link that leaves the project stops here
+      const outRoot = projectRootOf(dirname(resolve(o.out ?? file)));
+      const where = o.out ?? join(outRoot, ".threesmith", "renders", `${safeName(basename(file).replace(/\.gl(?:b|tf)$/i, ""))}.png`);
+      assertInsideReal(outRoot, resolve(where), relative(outRoot, resolve(where)));
       const r = await renderModel(file, { views, size, elevation, ...(o.three ? { three: o.three } : {}) });
-      let where: string | undefined;
       if (r.sheet) {
-        if (o.out) {
-          const root = projectRootOf(dirname(resolve(o.out)));
-          writeFiles(root, "model render", `render ${relative(root, resolve(file))}`, [{ file: relative(root, resolve(o.out)), data: r.sheet }]);
-          where = o.out;
-        } else {
-          const dir = join(projectRootOf(dirname(resolve(file))), ".threesmith", "renders");
-          mkdirSync(dir, { recursive: true });
-          where = join(dir, `${safeName(basename(file).replace(/\.gl(?:b|tf)$/i, ""))}.png`);
+        if (o.out) writeFiles(outRoot, "model render", `render ${relative(outRoot, resolve(file))}`, [{ file: relative(outRoot, resolve(o.out)), data: r.sheet }]);
+        else {
+          mkdirSync(dirname(where), { recursive: true });
           writeFileSync(where, r.sheet);
         }
       }
       const { sheet: _sheet, ...rest } = r;
-      out(o.json ? JSON.stringify({ ...rest, ...(where ? { picture: where } : {}) }, null, 2) : formatRender(r, where));
+      out(o.json ? JSON.stringify({ ...rest, ...(r.sheet ? { picture: where } : {}) }, null, 2) : formatRender(r, r.sheet ? where : undefined));
       if (!r.ok) process.exitCode = 1;
     });
   model

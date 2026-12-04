@@ -99,7 +99,7 @@ function previous(full: string): { existed: boolean; data?: Buffer; notKept?: bo
  * A path inside the project by its name can still leave it through a symbolic link (a linked folder, or the file
  * itself being a link): the place the write would really land must be inside the real project folder.
  */
-function assertInsideReal(root: string, full: string, shown: string): void {
+export function assertInsideReal(root: string, full: string, shown: string): void {
   let realRoot: string;
   try {
     realRoot = realpathSync(root);

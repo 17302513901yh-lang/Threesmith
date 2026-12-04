@@ -1,10 +1,12 @@
 import { readFileSync, statSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, posix, relative, resolve } from "node:path";
 import { findThree } from "../api/install.js";
+import type { ThreeInstall } from "../api/types.js";
+import { throwIfCancelled } from "../abort.js";
 import { locateCode } from "../explain/locate.js";
 import { collect, lineOf, readLimited } from "../review/source.js";
 import { customChunks, shaderMaterials, type GlslCode, type ShaderMaterialUse } from "../review/parse.js";
-import { findChromium, loadPlaywright, WEBGL_ARGS } from "./browser.js";
+import { launchGuarded } from "./page.js";
 
 /**
  * Compiles the GLSL of every ShaderMaterial and RawShaderMaterial found in the source, without running the app: the
@@ -35,8 +37,10 @@ export interface ShaderUnit {
 export interface ShaderCompileResult {
   ok: boolean;
   root: string;
-  /** Version of the three the shaders were compiled with. */
+  /** Version of the three the shaders were compiled with (the one most materials use, in a monorepo). */
   three: string;
+  /** A monorepo with more than one three: the version each package's materials were compiled with. */
+  installs?: { dir: string; version: string; units: number }[];
   units: ShaderUnit[];
   compiled: number;
   failed: number;
@@ -220,21 +224,38 @@ export async function compileShaders(opts: ShaderCompileOptions): Promise<Shader
   try {
     isDir = statSync(given).isDirectory();
   } catch {
-    throw new Error(`not found: ${opts.path}`);
+    throw new Error(`path not found: ${opts.path}`);
   }
   const root = isDir ? given : dirname(given);
-  const three = findThree(root, opts.three);
-  if (!three) throw new Error(`three is not installed above ${root} (node_modules/three): the shaders are compiled with the installed three's chunks. Run npm install, or pass three.`);
+  const fallback = findThree(root, opts.three);
+  // each file is compiled with the nearest installed three (a monorepo has one per package), as the review reads it
+  const byDir = new Map<string, ThreeInstall | undefined>();
+  const byRoot = new Map<string, ThreeInstall>();
+  if (fallback) byRoot.set(fallback.root, fallback);
+  const installOf = (file: string): ThreeInstall | undefined => {
+    if (opts.three) return fallback;
+    const dir = dirname(file);
+    if (!byDir.has(dir)) {
+      const found = dir.startsWith("..") ? fallback : (findThree(join(root, dir)) ?? fallback);
+      const one = found ? (byRoot.get(found.root) ?? found) : undefined;
+      if (one) byRoot.set(one.root, one);
+      byDir.set(dir, one);
+    }
+    return byDir.get(dir);
+  };
   const all = collect(root).files;
   const scope = isDir ? all : all.filter((f) => f.path === relative(root, given).split("\\").join("/"));
   // file order on disk differs per system: the answer must not
   const uses = shaderMaterials(all, scope).sort((a, b) => (a.file.path < b.file.path ? -1 : a.file.path > b.file.path ? 1 : a.at - b.at));
   const limit = Math.max(1, Math.min(200, Math.round(opts.limit ?? 60)));
   const own = customChunks(all.map((f) => f.text).join("\n"));
+  if (!fallback && !uses.some((u) => installOf(u.file.path))) throw new Error(`three is not installed above ${root} (node_modules/three): the shaders are compiled with the installed three's chunks. Run npm install, or pass three.`);
 
   const units: ShaderUnit[] = [];
-  const jobs: { unit: ShaderUnit; job: Job; vertex?: Stage; fragment?: Stage }[] = [];
+  type Unit = { unit: ShaderUnit; job: Job; vertex?: Stage; fragment?: Stage };
+  const groups = new Map<ThreeInstall, Unit[]>();
   for (const use of uses.slice(0, limit)) {
+    const three = installOf(use.file.path);
     const unit: ShaderUnit = { at: `${use.file.path}:${lineOf(use.file.text, use.at)}`, kind: use.raw ? "RawShaderMaterial" : "ShaderMaterial", status: "ok", problems: [] };
     units.push(unit);
     const stages: { vertex?: Stage; fragment?: Stage } = {};
@@ -254,22 +275,28 @@ export async function compileShaders(opts: ShaderCompileOptions): Promise<Shader
     }
     if (!why && !stages.vertex && !stages.fragment) why = "no vertexShader or fragmentShader in the options";
     if (!why && use.raw && (!stages.vertex || !stages.fragment)) why = "a RawShaderMaterial needs both shaders";
-    if (why) {
+    if (!why && !three) why = "three is not installed above this file (node_modules/three)";
+    if (why || !three) {
       unit.status = "skipped";
-      unit.why = why;
+      unit.why = why ?? "not compiled";
       continue;
     }
+    const jobs = groups.get(three) ?? [];
+    groups.set(three, jobs);
     jobs.push({ unit, job: { raw: use.raw, glsl3: use.glsl3, defines: literalDefines(use.options), ...(stages.vertex ? { vertex: stages.vertex.code } : {}), ...(stages.fragment ? { fragment: stages.fragment.code } : {}) }, ...stages });
   }
 
   let gpu: string | undefined;
-  if (jobs.length) {
-    const pw = await loadPlaywright();
-    const executablePath = findChromium();
-    const browser = await pw.chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: [...WEBGL_ARGS] });
-    try {
+  if (groups.size) {
+    const timeout = Math.max(5000, opts.timeoutMs ?? 60_000);
+    // the limits of every page run: the call's cancellation and a deadline close the browser, a crash ends the run
+    const guarded = await launchGuarded({ what: "The shader compile page", callTimeoutMs: timeout + 2000 });
+    const browser = guarded.browser;
+    await guarded.run(async () => {
+     for (const [three, jobs] of groups) {
+      throwIfCancelled();
       const page = await browser.newPage({ viewport: { width: 64, height: 64 } });
-      const timeout = Math.max(5000, opts.timeoutMs ?? 60_000);
+      guarded.watch(page);
       page.setDefaultTimeout(timeout);
       const build = join(three.root, "build");
       // a page of its own: only the installed three's build files are served, nothing of the project runs
@@ -330,18 +357,22 @@ export async function compileShaders(opts: ShaderCompileOptions): Promise<Shader
         if (!problems.length && a.console.some((c) => /Shader Error|THREE\.WebGLProgram/.test(c))) problems.push({ stage: "link", message: a.console.find((c) => /Shader Error|THREE\.WebGLProgram/.test(c))!.split("\n")[0]!.slice(0, 300) });
         if (problems.length) j.unit.status = "error";
       });
-    } finally {
-      await browser.close();
-    }
+      await page.close().catch(() => undefined);
+     }
+    });
   }
   const failed = units.filter((u) => u.status === "error").length;
   const skipped = units.filter((u) => u.status === "skipped").length;
-  return { ok: failed === 0, root, three: three.version, units, compiled: units.length - skipped, failed, skipped, truncated: Math.max(0, uses.length - limit), ...(gpu ? { gpu } : {}) };
+  const used = [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
+  const main = used[0]?.[0] ?? fallback ?? [...byRoot.values()][0];
+  const installs = used.map(([i, list]) => ({ dir: relative(root, dirname(dirname(i.root))).split("\\").join("/") || ".", version: i.version, units: list.length })).sort((a, b) => (a.dir < b.dir ? -1 : 1));
+  return { ok: failed === 0, root, three: main?.version ?? "?", ...(installs.length > 1 ? { installs } : {}), units, compiled: units.length - skipped, failed, skipped, truncated: Math.max(0, uses.length - limit), ...(gpu ? { gpu } : {}) };
 }
 
 export function formatShaders(r: ShaderCompileResult, opts: { limit?: number } = {}): string {
   const cap = opts.limit ?? 30;
   const out = [`Threesmith shaders: ${r.ok ? "PASS" : "FAIL"} – ${r.units.length} ShaderMaterial(s) in the source, ${r.compiled} compiled with three ${r.three} (WebGL 2), ${r.failed} failed, ${r.skipped} skipped`];
+  if (r.installs?.length) out.push(`three per package: ${r.installs.slice(0, 8).map((i) => `${i.dir} ${i.version} (${i.units})`).join(", ")}${r.installs.length > 8 ? `, +${r.installs.length - 8} more` : ""}; each material is compiled with its own package's three`);
   if (!r.units.length) out.push("No `new ShaderMaterial({...})` or `new RawShaderMaterial({...})` with an inline options object was found.");
   let shown = 0;
   const order = [...r.units].sort((a, b) => Number(b.status === "error") - Number(a.status === "error"));

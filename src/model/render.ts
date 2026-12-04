@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { findThree } from "../api/install.js";
-import { findChromium, loadPlaywright, WEBGL_ARGS } from "../check/browser.js";
+import { WEBGL_ARGS } from "../check/browser.js";
+import { launchGuarded } from "../check/page.js";
 import { contactSheet } from "../check/capture.js";
 import { decodePng, encodePng, type Image } from "../check/png.js";
 
@@ -16,6 +17,8 @@ import { decodePng, encodePng, type Image } from "../check/png.js";
  */
 
 export interface RenderOptions {
+  /** One page call (loading the model, drawing a view) may take this long, in ms (default 120000). */
+  callTimeoutMs?: number;
   /** Views around the model, 1 to 16 (default 8). */
   views?: number;
   /** Pixels per view, 64 to 512 (default 256). */
@@ -213,11 +216,13 @@ export async function renderModel(file: string, opts: RenderOptions = {}): Promi
   const modelDir = dirname(path);
   const html = pageHtml(size, hasRoom);
 
-  const pw = await loadPlaywright();
-  const executablePath = findChromium();
-  const browser = await pw.chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: WEBGL_ARGS });
-  try {
+  // the limits of every page run: the call's cancellation and a deadline close the browser, a crash or a model that
+  // never finishes loading ends the run with a message
+  const guarded = await launchGuarded({ args: WEBGL_ARGS, what: "The model render page", callTimeoutMs: opts.callTimeoutMs ?? 120_000 });
+  const browser = guarded.browser;
+  return guarded.run(async () => {
     const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
+    guarded.watch(page);
     const note = (m: string) => {
       const line = m.split("\n")[0]?.slice(0, 300) ?? "";
       if (line && result.problems.length < 20 && !result.problems.includes(line)) result.problems.push(line);
@@ -271,9 +276,7 @@ export async function renderModel(file: string, opts: RenderOptions = {}): Promi
     result.cell = sheet.cell;
     result.ok = true;
     return result;
-  } finally {
-    await browser.close();
-  }
+  });
 }
 
 export function formatRender(r: RenderResult, where?: string): string {

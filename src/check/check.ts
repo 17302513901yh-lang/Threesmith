@@ -348,8 +348,18 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
     if (opts.a11y && stats.canvases) {
       // last: it loads the page again with reduced motion, and what that load logs is not this run's
       const seen = issues.length;
-      result.a11y = await a11yProbe(page, opts.wait ?? 2000);
-      issues.length = seen;
+      try {
+        result.a11y = await a11yProbe(page, opts.wait ?? 2000);
+        // the probe measures what it can and says nothing about a page that stopped answering after the second
+        // load: one more call, so a hang there ends as page-hung like anywhere else
+        if (!opened.stopped) await page.evaluate("1");
+      } finally {
+        // a run that was stopped during the probe (hung, crashed, out of time) keeps that finding
+        const stop = issues.slice(seen).filter((i) => i.kind === "page-hung" || i.kind === "page-crashed");
+        issues.length = seen;
+        issues.push(...stop);
+      }
+      if (opened.stopped) throw opened.stopped;
     }
   } catch (e) {
     // a page that hung or crashed is a failed check with that issue (already in the list), not a broken tool

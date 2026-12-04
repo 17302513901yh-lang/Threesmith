@@ -80,6 +80,103 @@ export function assertPageFolder(target: string): void {
   if (!dir) throw new Error(`path not found: ${target} is a file; pass the folder of the page (and the HTML file as the entry, default index.html)`);
 }
 
+/** A Chromium a tool starts for a page of its own (a shader compile, a model render, an image coder), under the limits of openPage. */
+export interface GuardedBrowser {
+  browser: Browser;
+  /** Why the run was stopped early (crash, deadline, cancelled). */
+  stopped(): Error | undefined;
+  /** Puts a page under the limits: a time limit per call, a crash ends the run. */
+  watch(page: Page, callTimeoutMs?: number): void;
+  /** Runs `fn`; an error after a stop is the reason of the stop. The browser is closed on every way out. */
+  run<T>(fn: () => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+/**
+ * Starts headless Chromium for a tool that serves its own page. The same rules as openPage: the call's cancellation
+ * signal and a deadline close the browser, a crashed or hung page ends the run with a clear message, and the browser
+ * is counted in liveBrowsers until it is closed.
+ */
+export async function launchGuarded(opts: { args?: string[]; signal?: AbortSignal; deadlineMs?: number; callTimeoutMs?: number; what?: string } = {}): Promise<GuardedBrowser> {
+  const signal = opts.signal ?? currentSignal();
+  if (signal?.aborted) throw new CancelledError();
+  const pw = await loadPlaywright();
+  const executablePath = findChromium();
+  const browser = await pw.chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: opts.args ?? [...WEBGL_ARGS] });
+  live++;
+  const what = opts.what ?? "The page";
+  const callMs = opts.callTimeoutMs ?? envMs("THREESMITH_PAGE_TIMEOUT_MS", 30_000);
+  const deadlineMs = opts.deadlineMs ?? envMs("THREESMITH_PAGE_DEADLINE_MS", 300_000);
+  let stopped: Error | undefined;
+  let closing: Promise<void> | undefined;
+  let onAbort: (() => void) | undefined;
+  const close = (): Promise<void> =>
+    (closing ??= (async () => {
+      clearTimeout(deadline);
+      if (onAbort) signal?.removeEventListener("abort", onAbort);
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([browser.close().catch(() => undefined), new Promise<void>((r) => (timer = setTimeout(r, 10_000)))]);
+      if (timer) clearTimeout(timer);
+      live--;
+    })());
+  const stop = (reason: Error): void => {
+    if (stopped) return;
+    stopped = reason;
+    void close();
+  };
+  const deadline = setTimeout(() => stop(new PageStuckError(`The run took more than ${Math.round(deadlineMs / 1000)} s and was stopped; the browser is closed.`)), deadlineMs);
+  deadline.unref();
+  if (signal) {
+    onAbort = () => stop(new CancelledError());
+    signal.addEventListener("abort", onAbort, { once: true });
+    if (signal.aborted) onAbort();
+  }
+  const watch = (page: Page, ms: number = callMs): void => {
+    page.setDefaultTimeout(ms);
+    page.on("crash", () => stop(new PageStuckError(`${what} crashed (the renderer process died: usually out of memory).`)));
+    const evaluate = page.evaluate.bind(page) as (...a: unknown[]) => Promise<unknown>;
+    (page as unknown as { evaluate: (...a: unknown[]) => Promise<unknown> }).evaluate = async (...a: unknown[]) => {
+      if (stopped) throw stopped;
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        return await Promise.race([
+          evaluate(...a),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => {
+              const err = new PageStuckError(`${what} did not answer within ${Math.round(ms / 1000)} s. The browser is closed.`);
+              stop(err);
+              reject(err);
+            }, ms);
+          }),
+        ]);
+      } catch (e) {
+        throw stopped ?? e;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+  };
+  return {
+    browser,
+    stopped: () => stopped,
+    watch,
+    close,
+    async run<T>(fn: () => Promise<T>): Promise<T> {
+      try {
+        if (stopped) throw stopped;
+        const value = await fn();
+        // a result gathered from a run that was stopped half-way is not a result
+        if (stopped) throw stopped;
+        return value;
+      } catch (e) {
+        throw stopped ?? e;
+      } finally {
+        await close();
+      }
+    },
+  };
+}
+
 export interface OpenedPage {
   page: Page;
   browser: Browser;

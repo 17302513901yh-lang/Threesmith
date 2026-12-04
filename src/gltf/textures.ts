@@ -2,7 +2,8 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { findChromium, loadPlaywright, WEBGL_ARGS } from "../check/browser.js";
+import { launchGuarded, type GuardedBrowser } from "../check/page.js";
+import { throwIfCancelled } from "../abort.js";
 
 /**
  * The texture half of `three_gltf optimize`: resize (a largest side, power of two), re-encode as WebP in the headless
@@ -211,29 +212,43 @@ const CONVERT = `async (job) => {
 
 /** The coder in headless Chromium. The browser starts on the first image. */
 export function chromiumCoder(): ImageCoder {
-  let browser: import("playwright-core").Browser | undefined;
+  let guarded: GuardedBrowser | undefined;
   let page: import("playwright-core").Page | undefined;
   const open = async () => {
     if (page) return page;
-    const pw = await loadPlaywright();
-    const executablePath = findChromium();
-    browser = await pw.chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: [...WEBGL_ARGS] });
-    page = await browser.newPage({ viewport: { width: 64, height: 64 } });
-    page.setDefaultTimeout(120_000);
-    await page.route("**/*", (route) => (new URL(route.request().url()).pathname === "/" ? route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>threesmith textures</title>" }) : route.fulfill({ status: 404, body: "" })));
-    await page.goto("http://threesmith.invalid/", { waitUntil: "load" });
+    // the limits of every page run: the call's cancellation and a deadline close the browser, a crash ends the run
+    guarded = await launchGuarded({ what: "The texture coder page", callTimeoutMs: 120_000 });
+    try {
+      const p = await guarded.browser.newPage({ viewport: { width: 64, height: 64 } });
+      guarded.watch(p);
+      await p.route("**/*", (route) => (new URL(route.request().url()).pathname === "/" ? route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>threesmith textures</title>" }) : route.fulfill({ status: 404, body: "" })));
+      await p.goto("http://threesmith.invalid/", { waitUntil: "load" });
+      page = p;
+    } catch (e) {
+      const why = guarded.stopped() ?? e;
+      await guarded.close();
+      guarded = undefined;
+      throw why;
+    }
     return page;
   };
   return {
     async convert(job) {
       const p = await open();
-      const r = (await p.evaluate(`(${CONVERT})(${JSON.stringify({ b64: Buffer.from(job.data).toString("base64"), mime: job.mime, width: job.width, height: job.height, out: job.out, quality: job.quality })})`)) as { b64?: string; hasAlpha?: boolean; error?: string };
+      let r: { b64?: string; hasAlpha?: boolean; error?: string };
+      try {
+        r = (await p.evaluate(`(${CONVERT})(${JSON.stringify({ b64: Buffer.from(job.data).toString("base64"), mime: job.mime, width: job.width, height: job.height, out: job.out, quality: job.quality })})`)) as typeof r;
+      } catch (e) {
+        // a stopped run (cancelled, crashed, out of time) ends the whole pipeline; one image the page cannot code does not
+        if (guarded?.stopped()) throw guarded.stopped();
+        throw e;
+      }
       if (r.error || !r.b64) return { error: r.error ?? "no output" };
       return { data: new Uint8Array(Buffer.from(r.b64, "base64")), hasAlpha: !!r.hasAlpha };
     },
     async close() {
-      await browser?.close();
-      browser = undefined;
+      await guarded?.close();
+      guarded = undefined;
       page = undefined;
     },
   };
@@ -283,6 +298,7 @@ export async function processTextures(doc: Doc, ext: Extensions, fn: Functions, 
   let alphaNote = false;
   try {
     for (const [i, t] of textures.entries()) {
+      throwIfCancelled();
       const before = sideOf(t);
       const row: TextureRow = { name: nameOf(t, i), slots: fn.listTextureSlots(t), before, after: before, action: "kept", changed: false };
       report.rows.push(row);
@@ -503,6 +519,7 @@ export function formatTextureReport(r: TextureReport, cap = 12): string[] {
     );
   }
   if (rows.length > cap) out.push(`  +${rows.length - cap} more`);
-  for (const s of r.skipped) out.push(`skipped: ${s}`);
+  for (const s of r.skipped.slice(0, 8)) out.push(`skipped: ${s}`);
+  if (r.skipped.length > 8) out.push(`skipped: +${r.skipped.length - 8} more`);
   return out;
 }

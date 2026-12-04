@@ -425,12 +425,8 @@ export const RULES: Rule[] = [
   ...SHADER_RULES,
   ...SCENE_RULES,
   ...TSL_RULES,
-  ...R3F_RULES,
-  ...PHYSICS_RULES,
-  ...POSTPROCESSING_RULES,
-  ...SSR_RULES,
-  ...INTERACTION_RULES,
-  ...PATCH_RULES,
+  // the framework rules match names in code: a match inside a quoted sentence is text (see inProse)
+  ...[...R3F_RULES, ...PHYSICS_RULES, ...POSTPROCESSING_RULES, ...SSR_RULES, ...INTERACTION_RULES, ...PATCH_RULES].map((r) => ({ inCode: true, ...r })),
 ];
 
 function addonFileExists(root: string, rel: string): boolean {

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { findThree } from "../api/install.js";
-import { collect, lineOf, type SourceFile } from "../review/source.js";
+import { collect, lineOf, regexEnd, type SourceFile } from "../review/source.js";
 import { round } from "./util.js";
 
 /**
@@ -44,6 +44,8 @@ export interface ImportCost {
 }
 
 const MAX_FILE = 4_000_000;
+/** Files reported one by one for a namespace that escapes; the rest are counted. */
+export const MAX_NAMESPACE_ISSUES = 5;
 
 /** Blanks the contents of string and template literals (same length, newlines kept), so names inside text do not count. */
 export function blankStrings(text: string): string {
@@ -65,6 +67,15 @@ export function blankStrings(text: string): string {
         j++;
       }
       i = j + 1;
+    } else if (q === "/") {
+      // a regular expression literal: a quote inside one (/"/g) opens no string
+      const end = regexEnd(text, i);
+      if (end < 0) i++;
+      else {
+        const close = text.lastIndexOf("/", end - 1);
+        for (let j = i + 1; j < close; j++) out[j] = " ";
+        i = end;
+      }
     } else i++;
   }
   return out.join("");
@@ -168,7 +179,11 @@ export function importCost(projectDir: string, opts: { three?: string; files?: S
   const issues: CostIssue[] = [];
 
   for (const f of files) {
-    const imports = threeImports(f.text);
+    // an import written inside a string (generated code, a message) is text: its keyword is blanked in `code`
+    const found = threeImports(f.text);
+    if (!found.length) continue;
+    const code = blankStrings(f.text);
+    const imports = found.filter((im) => code[im.index] === f.text[im.index]);
     if (!imports.length) continue;
     for (const im of imports) {
       const at = `${f.path}:${lineOf(f.text, im.index)}`;
@@ -186,7 +201,7 @@ export function importCost(projectDir: string, opts: { three?: string; files?: S
     // a namespace import, and every use of the name that is not `NAME.member`
     for (const m of f.text.matchAll(/\bimport\s*\*\s*as\s+([A-Za-z_$][\w$]*)\s+from\s*["'](three(?:\/webgpu)?)["']/g)) {
       const name = m[1]!;
-      const code = blankStrings(f.text);
+      if (code[m.index ?? 0] !== "i") continue;
       const importEnd = (m.index ?? 0) + m[0].length;
       let escapes = 0;
       let first = -1;
@@ -241,6 +256,16 @@ export function importCost(projectDir: string, opts: { three?: string; files?: S
     });
   }
 
+  // one line per file is enough for the first few; a project with hundreds of such files gets one line for the rest
+  const escaping = issues.filter((i) => i.kind === "three-namespace-escapes");
+  if (escaping.length > MAX_NAMESPACE_ISSUES) {
+    const rest = escaping.slice(MAX_NAMESPACE_ISSUES);
+    const dropped = new Set<CostIssue>(rest);
+    const kept = issues.filter((i) => !dropped.has(i));
+    issues.length = 0;
+    issues.push(...kept, { kind: "three-namespace-escapes", severity: "warn", at: rest[0]!.at, message: `+${rest.length} more file(s) use the three namespace as a value (first ${rest[0]!.at}); the same fix applies.`, fix: escaping[0]!.fix });
+  }
+
   const list: AddonCost[] = [...addons.entries()].map(([name, a]) => {
     const size = jsm ? addonSize(jsm, name) : { bytes: 0, files: 0 };
     return { name, at: a.at, sourceKb: round(size.bytes / 1024, 1), files: size.files, importers: a.importers.size };
@@ -278,7 +303,7 @@ export function threeParts(perSource: Map<string, number>): BundledPart[] {
 export function formatImportCost(c: ImportCost, parts: BundledPart[] = [], cap = 8): string[] {
   const out: string[] = [];
   if (parts.length) out.push(`three in the bundle (minified bytes, from the source maps): ${parts.slice(0, cap).map((p) => `${p.name} ${p.kb} KB`).join(", ")}${parts.length > cap ? `, +${parts.length - cap} more` : ""}`);
-  if (c.entries.length) out.push(`three imports: ${c.entries.map((e) => `'${e.spec}' in ${e.files} file(s) (first ${e.at})`).join(", ")}`);
+  if (c.entries.length) out.push(`three imports: ${c.entries.slice(0, cap).map((e) => `'${e.spec}' in ${e.files} file(s) (first ${e.at})`).join(", ")}${c.entries.length > cap ? `, +${c.entries.length - cap} more` : ""}`);
   if (c.addons.length) {
     out.push(`addons imported (source bytes with their own addon imports, before minification): ${c.addons.slice(0, cap).map((a) => `${a.name} ${a.sourceKb} KB${a.files > 1 ? ` in ${a.files} files` : ""} (${a.at})`).join(", ")}${c.addons.length > cap ? `, +${c.addons.length - cap} more` : ""}`);
     if (!parts.length) out.push("  build with source maps (vite: build.sourcemap: true) to get the minified bytes per addon.");

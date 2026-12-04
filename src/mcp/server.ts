@@ -973,7 +973,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         steps: playStep,
         seconds: z.number().min(0.5).max(60).optional().describe("how long to measure (default 5)"),
         budget: z
-          .object({
+          .strictObject({
             frameMs: z.number().optional(), calls: z.number().optional(), triangles: z.number().optional(), textures: z.number().optional(), geometries: z.number().optional(), programs: z.number().optional(),
             firstFrameMs: z.number().optional(), longTaskMs: z.number().optional(), blockingMs: z.number().optional(), shaderMs: z.number().optional(), loadKb: z.number().optional(), scriptKb: z.number().optional(), modelKb: z.number().optional(), textureKb: z.number().optional(), requests: z.number().optional(),
           })
@@ -1023,7 +1023,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         profile: z.string().optional().describe(`${Object.keys(DEVICE_PROFILES).join(", ")} (default phone), or a .json profile (fields: width, height, deviceScaleFactor, isMobile, hasTouch, cpuThrottle, maxTextureSize, maxRenderbufferSize, textureMb, maxPixelRatio, extends)`),
         wait: z.number().int().min(0).max(30000).optional(),
         seconds: z.number().min(0.5).max(60).optional().describe("how long to measure frames (default 3)"),
-        budget: z.object({ frameMs: z.number().optional(), textureMb: z.number().optional() }).optional().describe("frameMs (p95 under the slow-down), textureMb (default: the profile's)"),
+        budget: z.strictObject({ frameMs: z.number().optional(), textureMb: z.number().optional() }).optional().describe("frameMs (p95 under the slow-down), textureMb (default: the profile's)"),
         lose_context: z.boolean().optional().describe("lose the WebGL context (as a phone does after backgrounding), restore it, and check the scene comes back: draws again, not blank, the same picture for a still scene"),
       },
       annotations: { ...READ, openWorldHint: true },
@@ -1107,7 +1107,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         cycles: z.number().int().min(2).max(50).optional().describe("default 5"),
         warmup_cycles: z.number().int().min(0).max(10).optional().describe("cycles not counted (default 1)"),
         budget: z
-          .object({ geometries: z.number().optional(), textures: z.number().optional(), programs: z.number().optional(), objects: z.number().optional(), scenes: z.number().optional(), undisposed: z.number().optional(), heapKb: z.number().optional() })
+          .strictObject({ geometries: z.number().optional(), textures: z.number().optional(), programs: z.number().optional(), objects: z.number().optional(), scenes: z.number().optional(), undisposed: z.number().optional(), heapKb: z.number().optional() })
           .optional()
           .describe("growth allowed per cycle"),
       },
