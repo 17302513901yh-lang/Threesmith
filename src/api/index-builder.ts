@@ -145,7 +145,7 @@ function argList(line: string): string {
   return (m?.[1] ?? "").replace(/\s+/g, " ").trim();
 }
 
-function parseClassBody(body: string): { ctor: Param[]; members: Member[] } {
+function parseClassBody(body: string, className: string): { ctor: Param[]; members: Member[] } {
   const members: Member[] = [];
   let ctor: Param[] = [];
   const re = /^(\t+)\/\*\*([\s\S]*?)\*\/[ \t]*\n\1([^\n]*)$/gm;
@@ -204,6 +204,26 @@ function parseClassBody(body: string): { ctor: Param[]; members: Member[] } {
       });
     }
   }
+  // Properties that three defines with Object.defineProperties or assigns to a local
+  // are documented only by an `@name Class#member` tag, at any depth.
+  for (const m of body.matchAll(/\/\*\*((?:(?!\*\/)[\s\S])*?)\*\//g)) {
+    if (!(m[1] ?? "").includes("@name")) continue;
+    const doc = parseDoc(m[1] ?? "");
+    const tag = /^([A-Za-z_$][\w$]*)#([A-Za-z_$][\w$]*)$/.exec(doc.name ?? "");
+    if (!tag || tag[1] !== className) continue;
+    const name = tag[2] ?? "";
+    if (members.some((x) => x.name === name)) continue;
+    members.push({
+      name,
+      kind: "property",
+      signature: name,
+      description: doc.description,
+      params: [],
+      ...(doc.type ? { type: doc.type } : {}),
+      ...(doc.default ? { default: doc.default } : {}),
+      ...(doc.deprecated ? { deprecated: doc.deprecated } : {}),
+    });
+  }
   return { ctor, members };
 }
 
@@ -233,7 +253,7 @@ function parseEntry(root: string, name: string, ref: ExportRef): ApiEntry | unde
     const start = cm.index + cm[0].length;
     const endIdx = text.indexOf("\n}\n", start);
     const body = text.slice(start, endIdx === -1 ? undefined : endIdx);
-    const parsed = parseClassBody(body);
+    const parsed = parseClassBody(body, local);
     return {
       name,
       kind: "class",
