@@ -7,6 +7,12 @@ import { BUFFER_GEOMETRY_ALIAS_RELEASE, BUFFER_GEOMETRY_PREFIXES, REMOVED_CLASSE
 import { SCENE_RULES } from "./scene-rules.js";
 import { SHADER_RULES } from "./shader-rules.js";
 import { TSL_RULES } from "./tsl-rules.js";
+import { R3F_RULES } from "./r3f-rules.js";
+import { PHYSICS_RULES } from "./physics-rules.js";
+import { POSTPROCESSING_RULES } from "./postprocessing-rules.js";
+import { SSR_RULES } from "./ssr-rules.js";
+import { INTERACTION_RULES } from "./interaction-rules.js";
+import { PATCH_RULES } from "./patch-rules.js";
 import type { SourceFile } from "./source.js";
 import type { Ctx, Report, Rule } from "./types.js";
 
@@ -412,6 +418,12 @@ export const RULES: Rule[] = [
   ...SHADER_RULES,
   ...SCENE_RULES,
   ...TSL_RULES,
+  ...R3F_RULES,
+  ...PHYSICS_RULES,
+  ...POSTPROCESSING_RULES,
+  ...SSR_RULES,
+  ...INTERACTION_RULES,
+  ...PATCH_RULES,
 ];
 
 function addonFileExists(root: string, rel: string): boolean {
