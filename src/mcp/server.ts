@@ -649,6 +649,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         screenshot: z.boolean().optional().describe("return the screenshot image (default true)"),
         seed: seedParam,
         fixed_dt: dtParam,
+        a11y: z.boolean().optional().describe("Also check canvas accessibility: text alternative, motion under prefers-reduced-motion, keyboard reach. Never fails the check."),
       },
       outputSchema: CheckOutput,
       annotations: { ...WRITES, openWorldHint: true },
@@ -669,6 +670,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(a.inspect ? { inspect: true } : {}),
           ...(a.steps ? { steps: parseSteps(JSON.stringify(a.steps)) } : {}),
           ...(a.ignore ? { ignore: a.ignore } : {}),
+          ...(a.a11y ? { a11y: true } : {}),
           ...clockOpts(a),
         });
         const extra: Content[] = [];

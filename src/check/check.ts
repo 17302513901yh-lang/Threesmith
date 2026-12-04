@@ -7,6 +7,7 @@ import { openPage } from "./page.js";
 import { runStep } from "./steps.js";
 import { settle } from "./clock.js";
 import { formatIssues } from "./util.js";
+import { A11Y_INIT, a11yProbe, formatA11y, type A11yReport } from "./a11y.js";
 import { INSPECT_EVAL, INSPECT_INIT, MEMORY_EVAL, formatScene, type SceneReport } from "./inspect.js";
 
 export interface CheckOptions {
@@ -43,6 +44,8 @@ export interface CheckOptions {
   seed?: number;
   /** Deterministic clock: milliseconds per frame (default 1000/60). */
   fixedDt?: number;
+  /** Also check canvas accessibility on the page (label, reduced motion, keyboard); findings never fail the check. */
+  a11y?: boolean;
 }
 
 /** Things to do on the page before the screenshot, in order. */
@@ -117,6 +120,8 @@ export interface CheckResult {
   screenshot?: string;
   scene?: SceneReport;
   baseline?: { name: string; status: "created" | "updated" | "match" | "diff" | "size" | "missing"; ratio?: number; diffImage?: string };
+  /** With a11y: the canvases, the motion measured and the accessibility findings (warn and info only). */
+  a11y?: A11yReport;
 }
 
 /**
@@ -187,7 +192,7 @@ export const INIT = `(() => {
 })();`;
 
 export async function check(opts: CheckOptions): Promise<CheckResult> {
-  const opened = await openPage({ ...opts, init: [INIT, INSPECT_INIT] });
+  const opened = await openPage({ ...opts, init: [INIT, INSPECT_INIT, ...(opts.a11y ? [A11Y_INIT] : [])] });
   const { page, url, issues } = opened;
   const stateDir = opened.stateDir;
   const result: CheckResult = {
@@ -331,6 +336,12 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
         }
       }
     }
+    if (opts.a11y && stats.canvases) {
+      // last: it loads the page again with reduced motion, and what that load logs is not this run's
+      const seen = issues.length;
+      result.a11y = await a11yProbe(page, opts.wait ?? 2000);
+      issues.length = seen;
+    }
   } finally {
     await opened.close();
   }
@@ -350,6 +361,7 @@ export function formatCheck(r: CheckResult): string {
   out.push(`backend ${formatBackend(s.backend)}${s.adapter ? ` · adapter ${s.adapter}` : ""}`);
   out.push(...formatIssues(r.issues));
   if (r.scene) out.push("", formatScene(r.scene, { maxNodes: 40 }));
+  if (r.a11y) out.push(...formatA11y(r.a11y));
   if (r.baseline) out.push(`baseline ${r.baseline.name}: ${r.baseline.status}${r.baseline.ratio !== undefined ? ` (${(r.baseline.ratio * 100).toFixed(2)}% changed)` : ""}${r.baseline.diffImage ? ` – diff: ${r.baseline.diffImage}` : ""}`);
   if (r.screenshot) out.push(`screenshot: ${r.screenshot}`);
   return out.join("\n");

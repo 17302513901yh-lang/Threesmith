@@ -306,8 +306,9 @@ export function buildProgram(): Command {
     .option("--ignore <text...>", "console messages containing this text are ignored")
     .option("--seed <n>", "deterministic clock: seed Math.random and pause time, so waits become fixed frames and every run draws the same pixels")
     .option("--fixed-dt <ms>", "deterministic clock: ms per frame (default 16.67)")
+    .option("--a11y", "also check canvas accessibility: a text alternative, motion with prefers-reduced-motion, keyboard reach (never fails the check)")
     .option("--json", "JSON output")
-    .action(async (target: string, o: { entry: string; root?: string; wait: string; width: string; height: string; baseline?: string; updateBaseline?: boolean; tolerance: string; webgpu?: boolean; inspect?: boolean; steps?: string; ignore?: string[]; seed?: string; fixedDt?: string; json?: boolean }) => {
+    .action(async (target: string, o: { entry: string; root?: string; wait: string; width: string; height: string; baseline?: string; updateBaseline?: boolean; tolerance: string; webgpu?: boolean; inspect?: boolean; steps?: string; ignore?: string[]; seed?: string; fixedDt?: string; a11y?: boolean; json?: boolean }) => {
       const wait = numberBetween("--wait", o.wait, 0);
       const width = positiveInt("--width", o.width);
       const height = positiveInt("--height", o.height);
@@ -326,6 +327,7 @@ export function buildProgram(): Command {
         ...(o.updateBaseline ? { updateBaseline: true } : {}),
         ...(o.webgpu ? { webgpu: true } : {}),
         ...(o.ignore ? { ignore: o.ignore } : {}),
+        ...(o.a11y ? { a11y: true } : {}),
         ...clockFrom(o),
       });
       out(o.json ? JSON.stringify(r, null, 2) : formatCheck(r));
