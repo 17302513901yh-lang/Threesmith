@@ -87,6 +87,7 @@ export async function ci(opts: CiOptions): Promise<CiResult> {
   }
   let pf: PerfResult | undefined;
   let pfError: string | undefined;
+  let loadUnjudged = false;
   if (opts.budget) {
     if (!opts.check) reasons.push("budget needs check (the page to measure)");
     else {
@@ -97,6 +98,11 @@ export async function ci(opts: CiOptions): Promise<CiResult> {
         const over = [...pf.budgets, ...(pf.loadBudgets ?? [])].filter((b) => !b.ok);
         if (over.length) reasons.push(`over budget: ${over.map((b) => `${b.metric} ${b.actual ?? "not reached"} (limit ${b.limit})`).join(", ")}`);
         else if (!pf.frames) reasons.push("budget: no animation frame ran, so nothing was measured");
+        else if (Object.keys(load).length && !pf.load) {
+          // perf calls that over budget too: a limit that could not be judged is not a pass
+          loadUnjudged = true;
+          reasons.push(`budget: the load could not be read from the page, so the load limits (${Object.keys(load).join(", ")}) were not judged`);
+        } else if (pf.verdict === "over budget") reasons.push("budget: perf reports over budget");
       } catch (e) {
         pfError = (e as Error).message.split("\n")[0];
         reasons.push(`budget could not be measured: ${pfError}`);
@@ -154,6 +160,7 @@ export async function ci(opts: CiOptions): Promise<CiResult> {
       for (const b of pf.budgets) lines.push(`- ${b.ok ? "✔" : "✖"} \`${b.metric}\` ${b.actual} (limit ${b.limit})`);
       for (const b of pf.loadBudgets ?? []) lines.push(`- ${b.ok ? "✔" : "✖"} \`${b.metric}\` ${b.actual ?? "not reached"} (limit ${b.limit})`);
       if (pf.load) lines.push("```text", ...formatLoad(pf.load), "```");
+      else if (loadUnjudged) lines.push("- ✖ load limits not judged: the load could not be read from the page");
     }
   }
   if (opts.compare) {

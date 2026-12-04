@@ -1,7 +1,7 @@
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import type { SourceFile } from "../review/source.js";
-import { modelProblem } from "../model/gltf.js";
+import { jsonText, modelProblem } from "../model/gltf.js";
 
 /**
  * The assets a three.js project loads, checked from the files alone: every model, texture, environment map, sound,
@@ -137,10 +137,10 @@ export function gltfExtensionInfo(path: string): { used: string[]; required: str
       if (head.length < 20 || head.readUInt32LE(0) !== 0x46546c67) return undefined;
       const len = head.readUInt32LE(12);
       if (head.readUInt32LE(16) !== 0x4e4f534a || len > 64 * 1024 * 1024) return undefined;
-      json = readHead(path, 20 + len).subarray(20).toString("utf8");
+      json = jsonText(readHead(path, 20 + len).subarray(20));
     } else {
       if (statSync(path).size > 64 * 1024 * 1024) return undefined;
-      json = readHead(path, statSync(path).size).toString("utf8");
+      json = jsonText(readHead(path, statSync(path).size));
     }
     const data = JSON.parse(json) as { extensionsUsed?: unknown; extensionsRequired?: unknown };
     const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);

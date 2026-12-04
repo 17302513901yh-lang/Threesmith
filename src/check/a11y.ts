@@ -43,8 +43,8 @@ export interface A11yReport {
   keyListeners: boolean;
   /** The page read `prefers-reduced-motion` (matchMedia, or a CSS media rule). */
   readsReducedMotion: boolean;
-  /** Share of canvas pixels that changed between two frames, normally and with reduced motion emulated; null when not measured. */
-  motion: { normal: number | null; reduced: number | null };
+  /** Share of canvas pixels that changed between two frames, normally and with reduced motion emulated; null when not measured. `canvas` names the canvas that was measured (the biggest). */
+  motion: { normal: number | null; reduced: number | null; canvas?: string | null };
   findings: A11yFinding[];
 }
 
@@ -160,7 +160,8 @@ export function a11yFindings(r: Omit<A11yReport, "findings">): A11yFinding[] {
   }
   const { normal, reduced } = r.motion;
   if (normal !== null && reduced !== null && normal > MOVING && reduced > MOVING) {
-    const first = r.canvases[0]?.name ?? "canvas";
+    // the canvas that was measured: the biggest one, as a11yProbe picks it
+    const first = r.motion.canvas ?? [...r.canvases].sort((a, b) => b.width * b.height - a.width * a.height)[0]?.name ?? "canvas";
     out.push({
       kind: "motion-no-reduced-motion",
       severity: "info",
@@ -179,7 +180,7 @@ export function a11yFindings(r: Omit<A11yReport, "findings">): A11yFinding[] {
 export async function a11yProbe(page: Page, wait: number): Promise<A11yReport> {
   const raw = (await page.evaluate(READ)) as Raw;
   const biggest = [...raw.canvases].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-  const motion: A11yReport["motion"] = { normal: null, reduced: null };
+  const motion: A11yReport["motion"] = { normal: null, reduced: null, canvas: biggest?.name ?? null };
   let media = raw.media;
   if (biggest) {
     motion.normal = await motionOf(page, biggest.index, 400);

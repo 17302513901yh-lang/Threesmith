@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { releasesHome } from "../compare/releases.js";
-import { customChunks } from "../review/parse.js";
+import { CHUNK_HISTORY, CHUNK_RENAMES, customChunks } from "../review/parse.js";
 import { describePatch, patchVerdict, shaderPatches } from "../review/patch-rules.js";
 import { shaderLibText, type ShaderLibText } from "../review/shader-lib.js";
 import { lineOf, lineText, type SourceFile } from "../review/source.js";
@@ -72,11 +72,15 @@ export function checkPatches(files: SourceFile[], from: number, to: number, inst
   const project = files.map((f) => f.text).join("\n");
   const own = customChunks(project);
   for (const p of patches) {
-    const v = patchVerdict(p, target, own, project);
+    // an `#include <x>` whose chunk the target release does not have: patchVerdict stays quiet there (in review the
+    // installed release still has it, and a self-reinserting replace has the literal twice), so name it here
+    const inc = /^\s*#include\s+<(\w+)>\s*$/.exec(p.literal)?.[1];
+    const gone = inc !== undefined && !p.foreign && !own.has(inc) && !target.chunks.has(inc);
+    const v = gone ? ({ kind: "missing" } as const) : patchVerdict(p, target, own, project);
     const d = v ? describePatch(p, v, to) : undefined;
     if (!d) continue;
-    const before = origin ? patchVerdict(p, origin, own, project) : undefined;
-    const worked = before?.kind === "ok";
+    const worked = gone ? !!origin?.chunks.has(inc) : (origin ? patchVerdict(p, origin, own, project) : undefined)?.kind === "ok";
+    if (gone) d.fix = chunkFix(inc, p.stage) ?? d.fix;
     const line = lineOf(p.file.text, p.at);
     out.notes.push({
       file: p.file.path,
@@ -91,6 +95,14 @@ export function checkPatches(files: SourceFile[], from: number, to: number, inst
     if (out.notes.length >= MAX_NOTES) break;
   }
   return out;
+}
+
+/** The fix for an include of a chunk three renamed or removed, worded like the chunk-rename migration entries. */
+function chunkFix(chunk: string, stage: string): string | undefined {
+  const h = CHUNK_HISTORY[chunk];
+  if (!h) return undefined;
+  if (h.to) return `three r${h.release} renamed \`<${chunk}>\` to \`<${h.to}>\`${h.note ? ` (${h.note})` : ""}: replace('#include <${h.to}>', ...) instead${CHUNK_RENAMES[chunk] ? "; three_fix renames it" : ""}.`;
+  return `three r${h.release} removed \`<${chunk}>\`${h.note ? `: ${h.note}` : ""}. Print the shader once (console.log(shader.${stage}Shader) in onBeforeCompile) and patch a line it really has.`;
 }
 
 export function formatPatches(c: PatchCheck, cap: number): string[] {

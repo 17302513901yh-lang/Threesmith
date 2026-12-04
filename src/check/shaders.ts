@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, posix, relative, resolve } from "node:path";
 import { findThree } from "../api/install.js";
 import type { ThreeInstall } from "../api/types.js";
@@ -116,7 +116,18 @@ function importedShader(root: string, use: ShaderMaterialUse, key: string): Stag
   if (!imp?.[1] || !GLSL_EXT.has(extname(imp[1]).toLowerCase())) return undefined;
   const rel = posix.normalize(posix.join(posix.dirname(use.file.path), imp[1]));
   if (rel.startsWith("..") || isAbsolute(rel)) return undefined;
-  const text = readLimited(join(root, ...rel.split("/")));
+  // as collect() reads the project: a link on the way (file or folder) is skipped, so nothing outside is read
+  let at = root;
+  for (const part of rel.split("/")) {
+    at = join(at, part);
+    try {
+      if (lstatSync(at).isSymbolicLink()) return undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  if (!statSync(at).isFile()) return undefined;
+  const text = readLimited(at);
   if (text === undefined) return undefined;
   const code = text.replace(/\r\n/g, "\n");
   return { code, file: rel, lines: code.split("\n").map((_l, i) => i + 1) };

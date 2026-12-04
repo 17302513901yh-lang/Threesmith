@@ -1,4 +1,5 @@
-import { relative, resolve, sep } from "node:path";
+import { lstatSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /**
  * Names a caller gives for a file Threesmith keeps under `.threesmith` (a baseline, a capture, a perf run): the name
@@ -26,4 +27,29 @@ export function insideDir(dir: string, what: string, ...parts: string[]): string
   const rel = relative(base, full);
   if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || rel.startsWith("../") || resolve(base, rel) !== full) throw new Error(`${what} would leave ${base}; nothing was written.`);
   return full;
+}
+
+/**
+ * Throws when `base` or anything on the way from it to `full` that exists is a symbolic link (or a junction). The
+ * state folder is inside the project, so a cloned repository decides what is there: a linked `.threesmith/capture`
+ * would make a recursive delete or a write land outside the project. `full` must lie inside `base`.
+ */
+export function assertNoLinks(base: string, full: string, what: string): void {
+  const root = resolve(base);
+  const target = resolve(full);
+  const rel = relative(root, target);
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error(`${what} would leave ${root}; nothing was written.`);
+  let at = root;
+  for (const part of ["", ...(rel ? rel.split(sep) : [])]) {
+    if (part) at = join(at, part);
+    let link: boolean;
+    try {
+      link = lstatSync(at).isSymbolicLink();
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code === "ENOENT" || code === "ENOTDIR") return; // the rest is created by Threesmith itself
+      throw e;
+    }
+    if (link) throw new Error(`${what}: ${at} is a symbolic link, and Threesmith does not delete or write through links in its state folder. Remove the link; nothing was changed.`);
+  }
 }

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,8 +9,9 @@ import { look } from "../src/check/look.js";
 import { MAX_ISSUES } from "../src/check/page.js";
 import { perf } from "../src/check/perf.js";
 import { play } from "../src/check/play.js";
-import { assertFileName, insideDir } from "../src/project/names.js";
+import { assertFileName, assertNoLinks, insideDir } from "../src/project/names.js";
 import { project } from "./helpers.js";
+import { CAN_SYMLINK } from "./model-helpers.js";
 
 const have = !!findChromium();
 const html = (script: string) => project({ "index.html": `<!doctype html><html><body><canvas></canvas><script>${script}</script></body></html>` });
@@ -32,6 +33,42 @@ describe("names that become files under .threesmith", () => {
     expect(captureName("intro shot")).toBe("intro-shot");
     for (const bad of ["..", ".", "../x", "a/b", "---"]) expect(() => captureName(bad), bad).toThrow();
   });
+});
+
+/** A project whose .threesmith/<folder> is a link to a folder outside it, which holds files of its own. */
+function linkedState(folder: string): { dir: string; keep: string } {
+  const victim = project({ "capture/keep.txt": "mine", "home.png": "mine" });
+  const dir = project({ "index.html": `<!doctype html><html><body><canvas width="64" height="64"></canvas><script>const g = document.querySelector('canvas').getContext('2d'); let i = 0; (function f() { g.fillStyle = 'hsl(' + (i++ % 360) + ',80%,50%)'; g.fillRect(0, 0, 64, 64); requestAnimationFrame(f); })();</script></body></html>` });
+  mkdirSync(join(dir, ".threesmith"), { recursive: true });
+  symlinkSync(victim, join(dir, ".threesmith", folder), "dir");
+  return { dir, keep: victim };
+}
+
+describe.skipIf(!CAN_SYMLINK)("links in the state folder", () => {
+  it("assertNoLinks refuses a linked state folder or a linked folder below it, and passes plain or missing ones", () => {
+    const { dir } = linkedState("capture");
+    const state = join(dir, ".threesmith");
+    expect(() => assertNoLinks(state, join(state, "capture", "capture"), "the capture folder")).toThrow(/symbolic link/);
+    expect(() => assertNoLinks(state, join(state, "baselines", "home.png"), "the baseline")).not.toThrow();
+    const outer = project({ "real/x.txt": "x" });
+    symlinkSync(join(outer, "real"), join(outer, "state"), "dir");
+    expect(() => assertNoLinks(join(outer, "state"), join(outer, "state", "capture"), "the capture folder")).toThrow(/symbolic link/);
+    expect(() => assertNoLinks(state, join(dir, "elsewhere"), "x")).toThrow(/would leave/);
+  });
+});
+
+describe.skipIf(!have || !CAN_SYMLINK)("page commands never delete or write through a link in .threesmith", () => {
+  it("capture refuses a linked capture folder and leaves what it points at alone", async () => {
+    const { dir, keep } = linkedState("capture");
+    await expect(capture({ target: dir, seconds: 0.1, fps: 10, wait: 100 })).rejects.toThrow(/symbolic link/);
+    expect(readFileSync(join(keep, "capture", "keep.txt"), "utf8")).toBe("mine");
+  }, 60_000);
+
+  it("a baseline is not written through a linked baselines folder", async () => {
+    const { dir, keep } = linkedState("baselines");
+    await expect(check({ target: dir, wait: 100, baseline: "home", updateBaseline: true })).rejects.toThrow(/symbolic link/);
+    expect(readFileSync(join(keep, "home.png"), "utf8")).toBe("mine");
+  }, 60_000);
 });
 
 describe("page commands", () => {

@@ -34,6 +34,16 @@ describe("a11y findings (pure)", () => {
     expect(a11yFindings({ ...base, canvases: [c], motion: { normal: 0.2, reduced: null } })).toEqual([]);
     expect(a11yFindings({ ...base, canvases: [c], motion: { normal: 0, reduced: null } })).toEqual([]);
   });
+
+  it("the motion finding names the canvas that was measured, not the first one", () => {
+    const mini = canvas({ name: "canvas#minimap", width: 64, height: 64, label: "map" });
+    const main = canvas({ name: "canvas#scene", width: 800, height: 600, label: "scene" });
+    const named = a11yFindings({ ...base, canvases: [mini, main], motion: { normal: 0.3, reduced: 0.3, canvas: "canvas#scene" } });
+    expect(named.map((f) => [f.canvas, f.message.split(" ")[0]])).toEqual([["canvas#scene", "canvas#scene"]]);
+    // a report without the name falls back to the biggest canvas, the one a11yProbe measures
+    const biggest = a11yFindings({ ...base, canvases: [mini, main], motion: { normal: 0.3, reduced: 0.3 } });
+    expect(biggest[0]!.canvas).toBe("canvas#scene");
+  });
 });
 
 function page(body: string, script: string): string {
@@ -88,5 +98,14 @@ spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;`);
     expect(r.a11y?.motion.normal).toBeGreaterThan(0.002);
     expect(r.a11y?.motion.reduced).toBe(0);
     expect((await check({ target: dir, wait: 300 })).a11y).toBeUndefined();
+  }, 120_000);
+
+  it("blames the big scene canvas for motion, not a small canvas that comes first", async () => {
+    const r = await check({ target: page('<canvas id="minimap" width="64" height="64" aria-label="map"></canvas>', scene("renderer.domElement.id = 'scene';")), wait: 500, a11y: true });
+    const f = r.a11y?.findings.find((x) => x.kind === "motion-no-reduced-motion");
+    expect(r.a11y?.canvases.map((c) => c.name)).toEqual(["canvas#minimap", "canvas#scene"]);
+    expect(r.a11y?.motion.canvas).toBe("canvas#scene");
+    expect(f?.canvas).toBe("canvas#scene");
+    expect(f?.message).toMatch(/^canvas#scene keeps moving/);
   }, 120_000);
 });

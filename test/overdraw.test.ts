@@ -119,4 +119,27 @@ const sprite = new THREE.Sprite(new THREE.SpriteMaterial()); sprite.name = 'spri
       await o.close();
     }
   }, 90_000);
+
+  it("measures meshes nested under another drawable on their own", async () => {
+    const { openRunPage } = await import("../src/check/play.js");
+    const { overdrawEval } = await import("../src/check/overdraw.js");
+    const dir = page(
+      scene(`add('ground', new THREE.PlaneGeometry(100, 100), new THREE.MeshBasicMaterial(), -3);
+const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshBasicMaterial());
+scene.add(body);
+for (let i = 0; i < 4; i++) { const w = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshBasicMaterial()); w.name = 'wheel'; w.position.set(i - 1.5, -1, 0); body.add(w); }`),
+    );
+    const o = await openRunPage({ target: dir });
+    try {
+      await o.page.waitForTimeout(500);
+      const od = (await o.page.evaluate(overdrawEval(4, 40))) as OverdrawReport;
+      expect(od.skipped).toBe(0);
+      const names = od.objects.map((x) => x.name).sort();
+      expect(names).toEqual(["Mesh", "ground", "wheel", "wheel #2", "wheel #3", "wheel #4"]);
+      for (const x of od.objects.filter((x) => x.name.startsWith("wheel"))) expect(x.fill).toBeGreaterThan(0);
+      expect(await o.page.evaluate("window.scene.children.every((c) => c.visible && c.material.type === 'MeshBasicMaterial')")).toBe(true);
+    } finally {
+      await o.close();
+    }
+  }, 90_000);
 });

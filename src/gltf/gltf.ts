@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { modelProblem } from "../model/gltf.js";
+import { jsonText, modelProblem } from "../model/gltf.js";
 import { addFallbackImages, formatTextureReport, measureTextures, processTextures, type TextureOptions, type TextureReport } from "./textures.js";
 
 /**
@@ -329,8 +329,8 @@ export async function optimizeGltf(file: string, opts: OptimizeOptions = {}): Pr
 function extensionsOf(data: Uint8Array): string[] {
   const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
   let json: string;
-  if (buf.length >= 20 && buf.readUInt32LE(0) === 0x46546c67) json = buf.subarray(20, 20 + buf.readUInt32LE(12)).toString("utf8");
-  else json = buf.toString("utf8");
+  if (buf.length >= 20 && buf.readUInt32LE(0) === 0x46546c67) json = jsonText(buf.subarray(20, 20 + buf.readUInt32LE(12)));
+  else json = jsonText(buf);
   const parsed = JSON.parse(json) as { extensionsUsed?: string[] };
   return parsed.extensionsUsed ?? [];
 }

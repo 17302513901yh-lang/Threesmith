@@ -79,6 +79,11 @@ export interface LoadedGltf {
 }
 
 const GLB_MAGIC = 0x46546c67;
+
+/** UTF-8 text of glTF JSON bytes, decoded as three's GLTFLoader and gltf-transform do (TextDecoder drops a leading BOM). */
+export function jsonText(bytes: Uint8Array): string {
+  return new TextDecoder().decode(bytes);
+}
 const CHUNK_JSON = 0x4e4f534a;
 const CHUNK_BIN = 0x004e4942;
 
@@ -123,7 +128,7 @@ function loadGlb(file: string, data: Buffer, dir: string): LoadedGltf {
     const type = data.readUInt32LE(pos + 4);
     const body = data.subarray(pos + 8, pos + 8 + size);
     if (body.length < size) throw new ModelError(`${file}: GLB is truncated`);
-    if (type === CHUNK_JSON && !json) json = parseJson(file, body.toString("utf8"));
+    if (type === CHUNK_JSON && !json) json = parseJson(file, jsonText(body));
     else if (type === CHUNK_BIN && !bin) bin = body;
     pos += 8 + size + ((4 - (size % 4)) % 4);
   }
@@ -133,7 +138,7 @@ function loadGlb(file: string, data: Buffer, dir: string): LoadedGltf {
 }
 
 function loadText(file: string, data: Buffer, dir: string): LoadedGltf {
-  const json = parseJson(file, data.toString("utf8"));
+  const json = parseJson(file, jsonText(data));
   const buffers = (json.buffers ?? []).map((b) => resolveBuffer(file, b.uri, dir, isFallback(b)));
   return { file, bytes: data.length, json, buffers, dir };
 }
@@ -223,8 +228,8 @@ export function modelProblem(bytes: Uint8Array, name: string): { message: string
     const size = data.readUInt32LE(12);
     if (data.readUInt32LE(16) !== CHUNK_JSON) return { message: "the first chunk of the GLB is not JSON", broken: true };
     if (size === 0 || 20 + size > data.length) return { message: `the JSON chunk of the GLB is ${size === 0 ? "empty" : "longer than the file"}`, broken: true };
-    text = data.subarray(20, 20 + size).toString("utf8");
-  } else text = data.toString("utf8");
+    text = jsonText(data.subarray(20, 20 + size));
+  } else text = jsonText(data);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);

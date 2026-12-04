@@ -5,6 +5,7 @@ import { WEBGL_ARGS } from "../check/browser.js";
 import { launchGuarded } from "../check/page.js";
 import { contactSheet } from "../check/capture.js";
 import { decodePng, encodePng, type Image } from "../check/png.js";
+import { jsonText } from "./gltf.js";
 
 /**
  * `model render`: a turntable picture of a .glb or .gltf, drawn by three.js itself. N views around the model on one
@@ -174,8 +175,8 @@ window.ready = true;
 function decodersOf(file: string): { draco: boolean; ktx2: boolean; meshopt: boolean } {
   const buf = readFileSync(file);
   let json = "";
-  if (buf.length >= 20 && buf.readUInt32LE(0) === 0x46546c67) json = buf.subarray(20, 20 + buf.readUInt32LE(12)).toString("utf8");
-  else json = buf.toString("utf8");
+  if (buf.length >= 20 && buf.readUInt32LE(0) === 0x46546c67) json = jsonText(buf.subarray(20, 20 + buf.readUInt32LE(12)));
+  else json = jsonText(buf);
   let used: string[] = [];
   try {
     const parsed = JSON.parse(json) as { extensionsUsed?: unknown };

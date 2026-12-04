@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -8,6 +8,7 @@ import { buildProgram } from "../src/program.js";
 import { findChromium } from "../src/check/browser.js";
 import { compileShaders, formatShaders, literalDefines, unescapeJs } from "../src/check/shaders.js";
 import { project, THREE_DIR } from "./helpers.js";
+import { CAN_SYMLINK } from "./model-helpers.js";
 
 const have = !!findChromium();
 
@@ -25,7 +26,7 @@ describe("shader compile: the static part", () => {
     expect(literalDefines("{ uniforms: {} }")).toEqual({});
   });
 
-  it("answers without a browser when there is nothing to compile, and says why a material is skipped", async () => {
+  it.skipIf(!CAN_SYMLINK)("answers without a browser when there is nothing to compile, and says why a material is skipped", async () => {
     const dir = withThree({
       "a.js": `import * as THREE from 'three';\nconst m = new THREE.ShaderMaterial({ vertexShader: build(), fragmentShader: \`void main() { gl_FragColor = vec4(\${r}); }\` });\nconst n = new THREE.ShaderMaterial(opts);\n`,
     });
@@ -38,10 +39,27 @@ describe("shader compile: the static part", () => {
     expect(formatShaders(none)).toContain("No `new ShaderMaterial({...})`");
     await expect(compileShaders({ path: project({ "c.js": "x" }), three: join(project({}), "nope") })).rejects.toThrow(/three is not installed/);
   });
+
+  it.skipIf(!CAN_SYMLINK)("skips a shader import that is a link, or goes through a linked folder, as collect() does", async () => {
+    const outside = project({ "netrc": "machine example.com login x password SECRET_TOKEN_123\n", "shaders/b.frag": "machine example.com password SECRET_TOKEN_456\n" });
+    const dir = withThree({
+      "src/a.js": "import * as THREE from 'three';\nimport frag from './x.frag';\nimport other from './linked/b.frag';\nexport const a = new THREE.ShaderMaterial({ fragmentShader: frag });\nexport const b = new THREE.ShaderMaterial({ fragmentShader: other });\n",
+    });
+    symlinkSync(join(outside, "netrc"), join(dir, "src", "x.frag"), "file");
+    symlinkSync(join(outside, "shaders"), join(dir, "src", "linked"), "dir");
+    const r = await compileShaders({ path: dir });
+    expect(r).toMatchObject({ ok: true, compiled: 0, failed: 0, skipped: 2 });
+    const all = `${formatShaders(r)}${JSON.stringify(r)}`;
+    expect(all).not.toContain("SECRET_TOKEN");
+    // the same import as a plain file inside the project is read
+    writeFileSync(join(dir, "src", "plain.frag"), "void main() { gl_FragColor = vec4(1.0); }\n");
+    writeFileSync(join(dir, "src", "c.js"), "import * as THREE from 'three';\nimport frag from './plain.frag';\nexport const c = new THREE.ShaderMaterial({ fragmentShader: frag });\n");
+    if (have) expect((await compileShaders({ path: join(dir, "src", "c.js") })).compiled).toBe(1);
+  }, 60_000);
 });
 
 describe.skipIf(!have)("shader compile: with the installed three in headless Chromium", () => {
-  it("maps compile errors to the file and line, through three's prefix and chunks", async () => {
+  it.skipIf(!CAN_SYMLINK)("maps compile errors to the file and line, through three's prefix and chunks", async () => {
     const dir = withThree({
       "src/good.js": `import * as THREE from 'three';
 const vertexShader = \`
@@ -111,7 +129,7 @@ export const d = new ShaderMaterial({ fragmentShader: \`
     expect(text).toContain("✓ 2 compile and link: src/bad.js:11, src/good.js:9");
   });
 
-  it("compiles one file, honours the limit and reports a link error", async () => {
+  it.skipIf(!CAN_SYMLINK)("compiles one file, honours the limit and reports a link error", async () => {
     const dir = withThree({
       "one.js": `import * as THREE from 'three';
 new THREE.ShaderMaterial({
@@ -130,7 +148,7 @@ new THREE.ShaderMaterial({ fragmentShader: \`void main() { gl_FragColor = vec4(1
     expect(formatShaders(r)).toContain("1 more material(s) were not compiled (limit).");
   });
 
-  it("is reachable over MCP (three_check shaders: true) and the CLI (check --shaders)", async () => {
+  it.skipIf(!CAN_SYMLINK)("is reachable over MCP (three_check shaders: true) and the CLI (check --shaders)", async () => {
     const dir = withThree({ "m.js": `import * as THREE from 'three';\nexport const m = new THREE.ShaderMaterial({ fragmentShader: \`void main() {\n  gl_FragColor = vec4(oops);\n}\` });\n` });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await createServer({ root: dir }).connect(b);

@@ -4,7 +4,7 @@ import { blankness, diff } from "./diff.js";
 import { decodePng, encodePng } from "./png.js";
 import type { Explanation } from "../explain/explain.js";
 import { PageStuckError, openPage } from "./page.js";
-import { assertFileName, insideDir } from "../project/names.js";
+import { assertFileName, assertNoLinks, insideDir } from "../project/names.js";
 import { runStep } from "./steps.js";
 import { settle } from "./clock.js";
 import { formatIssues } from "./util.js";
@@ -315,6 +315,7 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
 
     if (opts.baseline) {
       const file = insideDir(join(stateDir, "baselines"), "the baseline", `${opts.baseline}.png`);
+      assertNoLinks(stateDir, file, "the baseline");
       const baseline: NonNullable<CheckResult["baseline"]> = { name: opts.baseline, status: "match" };
       result.baseline = baseline;
       let existing: Buffer | undefined;
@@ -337,6 +338,7 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
         } else if (d.ratio > (opts.tolerance ?? 0.005)) {
           baseline.status = "diff";
           const diffPath = insideDir(join(stateDir, "diff"), "the baseline diff", `${opts.baseline}.png`);
+          assertNoLinks(stateDir, diffPath, "the baseline diff");
           mkdirSync(dirname(diffPath), { recursive: true });
           if (d.image) writeFileSync(diffPath, encodePng(d.image));
           baseline.diffImage = diffPath;

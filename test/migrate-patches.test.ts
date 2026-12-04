@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { formatMigrate } from "../src/migrate/format.js";
 import { migratePlan } from "../src/migrate/migrate.js";
-import { checkPatches, releaseOnDisk } from "../src/migrate/patches.js";
+import { checkPatches, formatPatches, releaseOnDisk } from "../src/migrate/patches.js";
 import { makeSourceFile } from "../src/review/source.js";
 import { patchTarget, shaderLibText } from "../src/review/shader-lib.js";
 import { project, THREE_DIR } from "./helpers.js";
@@ -91,6 +91,34 @@ describe("migrate checks onBeforeCompile literals against both releases", () => 
     const plain = migratePlan({ path: project({ "main.js": "import * as THREE from 'three';\nnew THREE.Scene();\n" }), from: "r160", three: THREE_DIR });
     expect(plain.patches).toBeUndefined();
     expect(formatMigrate(plain)).not.toContain("onBeforeCompile");
+  });
+
+  it("says BREAKS for an #include whose chunk the target release renamed or removed, also when the replace re-inserts it", () => {
+    const home = project({});
+    // r150 still called the chunk output_fragment; the target has opaque_fragment
+    release(home, "0.150.0", [["opaque_fragment", "output_fragment"]]);
+    release(home, "0.190.0");
+    // begin_vertex is gone in a later release
+    release(home, "0.191.0", [["begin_vertex", "start_vertex"]]);
+    const f = makeSourceFile(
+      "main.js",
+      "import * as THREE from 'three';\nconst m = new THREE.MeshStandardMaterial();\nm.onBeforeCompile = (shader) => {\n  shader.fragmentShader = shader.fragmentShader.replace('#include <output_fragment>', 'gl_FragColor = vec4( 1.0 );');\n};\n",
+    );
+    const renamed = checkPatches([f], 150, 190, undefined, home);
+    expect(renamed.notes.map((n) => `${n.file}:${n.line} ${n.status} r${n.release}`)).toEqual(["main.js:4 breaks r190"]);
+    expect(renamed.notes[0]!.message).toContain("does not include `<output_fragment>` in three r190");
+    expect(renamed.notes[0]!.fix).toContain("renamed `<output_fragment>` to `<opaque_fragment>`");
+    expect(formatPatches(renamed, 10).join("\n")).not.toContain("all match");
+    const again = makeSourceFile(
+      "v.js",
+      "import * as THREE from 'three';\nconst m = new THREE.MeshBasicMaterial();\nm.onBeforeCompile = (s) => {\n  s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\\ntransformed.y += 1.0;');\n};\n",
+    );
+    const removed = checkPatches([again], 190, 191, undefined, home);
+    expect(removed.notes.map((n) => `${n.file}:${n.line} ${n.status} ${n.stage}`)).toEqual(["v.js:4 breaks vertex"]);
+    expect(removed.notes[0]!.message).toContain("does not include `<begin_vertex>` in three r191");
+    // the chunk the project registers itself is its own business
+    const own = makeSourceFile("o.js", `THREE.ShaderChunk.begin_vertex = 'x';\n${again.text}`);
+    expect(checkPatches([own], 190, 191, undefined, home).notes).toEqual([]);
   });
 
   it("checkPatches is quiet when every literal matches in both releases", () => {

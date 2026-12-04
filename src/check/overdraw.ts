@@ -91,6 +91,9 @@ export function overdrawEval(n: number, maxObjects: number): string {
     return m;
   };
   const mats = [make(0), make(1), make(2)];
+  // the others are hidden with an invisible material, not Object3D.visible: three skips the subtree of an invisible
+  // object, so a mesh nested under another drawable would never be drawn on its own
+  const none = make(0); none.visible = false; mats.push(none);
   const sideOf = (m) => { const list = Array.isArray(m) ? m : [m]; let s = -1; for (const x of list) { const v = x && typeof x.side === 'number' ? x.side : 0; s = s < 0 ? v : s === v ? s : 2; } return s < 0 ? 0 : s; };
   // whole objects, as in three_look: the first named ancestor that does not hold everything
   const counts = new Map();
@@ -132,8 +135,8 @@ export function overdrawEval(n: number, maxObjects: number): string {
     for (const u of list) { const k = seen.get(u.name) || 0; seen.set(u.name, k + 1); if (k) u.name = u.name + ' #' + (k + 1); }
     if (list.length > 1 || out.skipped) {
       for (const u of list) {
-        for (const d of drawables) d.visible = false;
-        for (const m of u.meshes) m.visible = saved.visible.get(m);
+        for (const d of drawables) d.material = none;
+        for (const m of u.meshes) m.material = mats[sideOf(saved.materials.get(m))];
         pass();
         let s = 0, c = 0, mx = 0;
         for (let i = 0; i < N * 4; i += 4) { const v = buf[i]; if (v) { c++; s += v; if (v > mx) mx = v; } }

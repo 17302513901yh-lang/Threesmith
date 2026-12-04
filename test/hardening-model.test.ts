@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildModel } from "../src/build/run.js";
 import { triage } from "../src/doctor/triage.js";
 import { optimizeGltf, validateGltf } from "../src/gltf/gltf.js";
-import { MAX_NODE_DEPTH, modelProblem, nodeDepth } from "../src/model/gltf.js";
+import { loadGltfBytes, MAX_NODE_DEPTH, modelProblem, nodeDepth } from "../src/model/gltf.js";
 import { inspectModel, lintModelFile, modelJson, viewModel } from "../src/model/index.js";
 import { undoJournal, writeFiles } from "../src/project/journal.js";
 import { collect } from "../src/review/source.js";
@@ -107,6 +107,31 @@ describe("gltf validate on files that are no model", () => {
     expect(modelProblem(new TextEncoder().encode(chain(3)), "a.gltf")).toBeUndefined();
     expect(modelProblem(new TextEncoder().encode("{}"), "a.gltf")?.message).toContain("no asset.version");
     expect(modelProblem(new Uint8Array([1, 2, 3, 4]), "a.glb")?.message).toContain("not a GLB file");
+  });
+
+  it("a .gltf that starts with a UTF-8 BOM is read like three and gltf-transform read it", async () => {
+    const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    const uri = `data:application/octet-stream;base64,${Buffer.from(positions.buffer).toString("base64")}`;
+    const gltf = {
+      asset: { version: "2.0" },
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [{ mesh: 0 }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+      buffers: [{ byteLength: 36, uri }],
+      bufferViews: [{ buffer: 0, byteLength: 36 }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [0, 0, 0], max: [1, 1, 0] }],
+    };
+    const bytes = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(JSON.stringify(gltf))]);
+    expect(modelProblem(bytes, "bom.gltf")).toBeUndefined();
+    expect(loadGltfBytes(bytes, "bom.gltf").json.meshes).toHaveLength(1);
+    const dir = project({ "package.json": "{}", "src/main.js": "import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nnew GLTFLoader().load('/bom.gltf', () => {});\n" });
+    mkdirSync(join(dir, "public"), { recursive: true });
+    writeFileSync(join(dir, "public", "bom.gltf"), bytes);
+    expect(checkAssets(dir, collect(dir).files).problems.filter((p) => p.kind === "broken-model")).toEqual([]);
+    const r = await optimizeGltf(join(dir, "public", "bom.gltf"), { out: join(dir, "bom.optimized.glb") });
+    expect(r.data.length).toBeGreaterThan(0);
+    expect(r.after.vertices).toBe(3);
   });
 });
 

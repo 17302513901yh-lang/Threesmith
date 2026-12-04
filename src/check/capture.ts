@@ -5,7 +5,7 @@ import { advance, settle } from "./clock.js";
 import type { Issue } from "./check.js";
 import { diff } from "./diff.js";
 import type { PageOptions } from "./page.js";
-import { assertFileName, insideDir } from "../project/names.js";
+import { assertFileName, assertNoLinks, insideDir } from "../project/names.js";
 import { openRunPage, runSteps } from "./play.js";
 import { decodePng, encodePng, type Image } from "./png.js";
 import type { PlayStep } from "./steps.js";
@@ -113,6 +113,8 @@ export async function capture(opts: CaptureOptions): Promise<CaptureResult> {
     if (o.loaded) {
       await settle(o.page, opts.wait ?? 500);
       if (opts.steps?.length) await runSteps(o, opts.steps);
+      // never through a link: a linked .threesmith or capture/ folder would make this delete outside the project
+      assertNoLinks(o.stateDir, dir, "the capture folder");
       rmSync(dir, { recursive: true, force: true });
       mkdirSync(dir, { recursive: true });
       const marked = (await o.page.evaluate("(() => { const r = window.__threesmith && window.__threesmith.renderer; const c = (r && r.domElement) || document.querySelector('canvas'); if (!c) return false; c.setAttribute('data-ts-capture', ''); return true; })()")) as boolean;
