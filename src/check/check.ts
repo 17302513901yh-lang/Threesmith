@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { blankness, diff } from "./diff.js";
 import { decodePng, encodePng } from "./png.js";
 import type { Explanation } from "../explain/explain.js";
-import { openPage } from "./page.js";
+import { PageStuckError, openPage } from "./page.js";
+import { assertFileName, insideDir } from "../project/names.js";
 import { runStep } from "./steps.js";
 import { settle } from "./clock.js";
 import { formatIssues } from "./util.js";
@@ -84,7 +85,10 @@ export type IssueKind =
   | "scene"
   | "leak"
   | "load-failed"
-  | "webgpu-fallback";
+  | "webgpu-fallback"
+  | "page-hung"
+  | "page-crashed"
+  | "too-many-issues";
 
 export interface Issue {
   kind: IssueKind;
@@ -187,6 +191,7 @@ export const INIT = `(() => {
 })();`;
 
 export async function check(opts: CheckOptions): Promise<CheckResult> {
+  if (opts.baseline !== undefined) assertFileName(opts.baseline, "the baseline name");
   const opened = await openPage({ ...opts, init: [INIT, INSPECT_INIT] });
   const { page, url, issues } = opened;
   const stateDir = opened.stateDir;
@@ -299,8 +304,7 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
     }
 
     if (opts.baseline) {
-      const dir = join(stateDir, "baselines");
-      const file = join(dir, `${opts.baseline}.png`);
+      const file = insideDir(join(stateDir, "baselines"), "the baseline", `${opts.baseline}.png`);
       const baseline: NonNullable<CheckResult["baseline"]> = { name: opts.baseline, status: "match" };
       result.baseline = baseline;
       let existing: Buffer | undefined;
@@ -322,7 +326,7 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
           issues.push({ kind: "baseline-size", severity: "error", message: `Screenshot is ${img.width}x${img.height}, baseline is ${expected.width}x${expected.height}.` });
         } else if (d.ratio > (opts.tolerance ?? 0.005)) {
           baseline.status = "diff";
-          const diffPath = join(stateDir, "diff", `${opts.baseline}.png`);
+          const diffPath = insideDir(join(stateDir, "diff"), "the baseline diff", `${opts.baseline}.png`);
           mkdirSync(dirname(diffPath), { recursive: true });
           if (d.image) writeFileSync(diffPath, encodePng(d.image));
           baseline.diffImage = diffPath;
@@ -330,6 +334,14 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
           issues.push({ kind: "baseline-diff", severity: "error", message: `${(d.ratio * 100).toFixed(2)}% of pixels changed${box} (limit ${((opts.tolerance ?? 0.005) * 100).toFixed(2)}%).` });
         }
       }
+    }
+  } catch (e) {
+    // a page that hung or crashed is a failed check with that issue (already in the list), not a broken tool
+    if (opened.stopped && !(opened.stopped instanceof PageStuckError)) throw opened.stopped;
+    if (!opened.stopped) {
+      // a page too busy to give a screenshot or answer a step in time is the same finding
+      if ((e as Error)?.name !== "TimeoutError") throw e;
+      issues.push({ kind: "page-hung", severity: "error", message: `The page was too busy to answer in time (${(e as Error).message.split("\n")[0]}): its main thread is blocked, or it does far too much work per frame.` });
     }
   } finally {
     await opened.close();
