@@ -857,6 +857,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         size: z.number().int().min(64).max(320).optional().describe("width of the measuring frame in pixels (default 160)"),
         max_objects: z.number().int().min(1).max(80).optional().describe("objects to measure at most (default 40, the largest first)"),
         annotate: z.boolean().optional().describe("also return the frame with a numbered box and the name of each visible object (the same numbers as the text)"),
+        overdraw: z.union([z.boolean(), z.number().int().min(1).max(254)]).optional().describe('also count the surfaces on each pixel with an additive pass: layers per pixel (average, max), the share of the frame above N layers (true: N = 4, or give N) and the objects that fill the most pixels; claims "overdraw avg <= 2.5", "overdraw max <= 12", "overdraw over <= 20%"'),
         seed: seedParam,
         fixed_dt: dtParam,
       },
@@ -873,6 +874,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(a.size ? { size: a.size } : {}),
           ...(a.max_objects ? { maxObjects: a.max_objects } : {}),
           ...(a.annotate ? { annotate: true } : {}),
+          ...(a.overdraw !== undefined && a.overdraw !== false ? { overdraw: a.overdraw } : {}),
         });
         const t = formatLook(r, { maxObjects: tier === "cheap" ? 12 : 40 });
         return { content: [{ type: "text" as const, text: t }, ...(r.image ? [{ type: "image" as const, data: r.image.toString("base64"), mimeType: "image/png" }] : [])], ...(r.ok ? {} : { isError: true }) };

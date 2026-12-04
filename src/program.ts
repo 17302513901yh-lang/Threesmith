@@ -372,8 +372,9 @@ export function buildProgram(): Command {
     .option("--size <px>", "width of the measuring frame (64..320)", "160")
     .option("--seed <n>", "deterministic clock: seed for Math.random")
     .option("--annotate <file>", "also write the frame with numbered boxes and names to this .png")
+    .option("--overdraw [n]", 'also count the surfaces on each pixel (additive pass): average and max layers, the share of the frame above n layers (default 4), the objects that fill the most; claims "overdraw avg <= 2.5"')
     .option("--json", "JSON output")
-    .action(async (target: string, o: { entry: string; root?: string; wait: string; steps?: string; expect?: string[]; size: string; seed?: string; annotate?: string; json?: boolean }) => {
+    .action(async (target: string, o: { entry: string; root?: string; wait: string; steps?: string; expect?: string[]; size: string; seed?: string; annotate?: string; overdraw?: string | boolean; json?: boolean }) => {
       const r = await look({
         target,
         entry: o.entry,
@@ -384,9 +385,10 @@ export function buildProgram(): Command {
         ...(o.expect?.length ? { expect: o.expect } : {}),
         ...(o.seed !== undefined ? { seed: positiveInt("--seed", o.seed) } : {}),
         ...(o.annotate ? { annotate: true } : {}),
+        ...(o.overdraw === undefined || o.overdraw === false ? {} : { overdraw: o.overdraw === true ? true : wholeNumberBetween("--overdraw", o.overdraw, 1, 254) }),
       });
       if (o.annotate && r.image) writeFileSync(o.annotate, r.image);
-      out(o.json ? JSON.stringify({ ok: r.ok, report: r.report, verdicts: r.verdicts, claims: r.claims }, null, 2) : formatLook(r));
+      out(o.json ? JSON.stringify({ ok: r.ok, report: r.report, verdicts: r.verdicts, claims: r.claims, ...(r.overdraw ? { overdraw: r.overdraw } : {}) }, null, 2) : formatLook(r));
       if (!r.ok) process.exitCode = 1;
     });
 

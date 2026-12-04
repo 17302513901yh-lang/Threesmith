@@ -136,7 +136,7 @@ new THREE.ShaderMaterial({ fragmentShader: \`void main() { gl_FragColor = vec4(1
     await createServer({ root: dir }).connect(b);
     const c = new Client({ name: "test", version: "0" });
     await c.connect(a);
-    const r = (await c.callTool({ name: "three_check", arguments: { target: ".", shaders: true } })) as { isError?: boolean; content: { text?: string }[]; structuredContent: { ok: boolean; errors: number; findings: { file: string; line: number; rule: string; message: string }[] } };
+    const r = (await c.callTool({ name: "three_check", arguments: { target: ".", shaders: true } })) as unknown as { isError?: boolean; content: { text?: string }[]; structuredContent: { ok: boolean; errors: number; findings: { file: string; line: number; rule: string; message: string }[] } };
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toContain("✖ m.js:2 ShaderMaterial\n    m.js:3 fragment: 'oops' : undeclared identifier");
     expect(r.structuredContent).toMatchObject({ ok: false, errors: 1, backend: "webgl2", threeRevision: "187" });
