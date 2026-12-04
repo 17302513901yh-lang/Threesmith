@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { addFallbackImages, formatTextureReport, measureTextures, processTextures, type TextureOptions, type TextureReport } from "./textures.js";
 
 /**
  * three_gltf: validate a .glb/.gltf with the Khronos glTF-Validator and optimise it with gltf-transform. Both are
@@ -133,6 +134,8 @@ export interface OptimizeOptions {
   simplify?: number;
   /** Output path; default <name>.optimized.glb next to the input. */
   out?: string;
+  /** Resize and re-encode the textures (textures.ts). Without it they are kept and only measured. */
+  textures?: TextureOptions;
 }
 
 export interface OptimizeResult {
@@ -145,6 +148,8 @@ export interface OptimizeResult {
   /** The output validated, when gltf-validator is installed. */
   validation?: ValidationReport;
   notes: string[];
+  /** Every texture before and after: file bytes and estimated GPU memory. */
+  textures?: TextureReport;
 }
 
 type Core = typeof import("@gltf-transform/core");
@@ -237,11 +242,30 @@ export async function optimizeGltf(file: string, opts: OptimizeOptions = {}): Pr
     steps.push("meshopt compression (EXT_meshopt_compression, quantized): the page needs setMeshoptDecoder");
   }
   await doc.transform(...transforms);
-  const data = await io.writeBinary(doc);
+  const t = opts.textures;
+  const wantTextures = !!t && ((t.format !== undefined && t.format !== "keep") || !!t.maxSize || !!t.powerOfTwo);
+  let textures: TextureReport | undefined;
+  if (doc.getRoot().listTextures().length) {
+    if (wantTextures) {
+      textures = await processTextures(doc, ext, fn, t!);
+      const changed = textures.rows.filter((r) => r.changed).length;
+      steps.push(`textures: ${changed} of ${textures.rows.length} ${[t!.maxSize ? `scaled into ${t!.maxSize} px` : "", t!.powerOfTwo ? "sides to a power of two" : "", t!.format && t!.format !== "keep" ? `encoded as ${t!.format}` : ""].filter(Boolean).join(", ")}`);
+      notes.push(...textures.notes);
+    } else {
+      const rows = measureTextures(doc, fn);
+      const total = (k: "bytes" | "gpuBytes") => rows.reduce((a, r) => a + r.before[k], 0);
+      textures = { rows, bytesBefore: total("bytes"), bytesAfter: total("bytes"), gpuBefore: total("gpuBytes"), gpuAfter: total("gpuBytes"), skipped: [], notes: [], fallbacks: [] };
+    }
+  }
+  let data: Uint8Array = await io.writeBinary(doc);
+  if (textures?.fallbacks.length) {
+    data = addFallbackImages(data, textures.fallbacks).data;
+    textures.fallbacks = [];
+  }
   const after = stats(doc, data.byteLength);
   const out = opts.out ? resolve(opts.out) : join(dirname(file), `${basename(file, extname(file))}.optimized.glb`);
   if (compress !== "none") notes.push(`The page must set up the ${compress === "draco" ? "Draco" : "meshopt"} decoder for the new file: three_decoders (write: true) does it with the installed three's files.`);
-  notes.push("Textures are kept as they are: KTX2 needs KTX-Software (toktx) and WebP or resizing need sharp, e.g. npx @gltf-transform/cli etc1s in.glb out.glb.");
+  if (textures && !wantTextures) notes.push("Textures are kept as they are: textures (webp, ktx2-etc1s, ktx2-uastc), texture_max and texture_pot resize and re-encode them.");
   let validation: ValidationReport | undefined;
   try {
     validation = await validateBytes(data, basename(out), dirname(file));
@@ -249,7 +273,7 @@ export async function optimizeGltf(file: string, opts: OptimizeOptions = {}): Pr
     if (!(e instanceof OptionalMissing)) throw e;
     notes.push("Install gltf-validator to validate the output as well.");
   }
-  return { file, out, steps, before, after, data, ...(validation ? { validation } : {}), notes };
+  return { file, out, steps, before, after, data, ...(validation ? { validation } : {}), notes, ...(textures ? { textures } : {}) };
 }
 
 /** extensionsUsed of glb or gltf bytes, without loading buffers. */
@@ -274,6 +298,7 @@ export function formatOptimize(r: OptimizeResult, opts: { root?: string; written
     `  after:  ${row(r.after)}`,
     `steps: ${r.steps.join("; ")}.`,
   ];
+  if (r.textures) out.push(...formatTextureReport(r.textures));
   if (r.validation) out.push(formatValidation(r.validation, { label: "output", limit: 10 }));
   for (const n of r.notes) out.push(`note: ${n}`);
   out.push(opts.written ? `Written${opts.journal ? ` (journal ${opts.journal}; three_undo takes it back)` : ""}. Load the new file and run three_check against a baseline of the old one.` : "write: true (--write) saves it; the input stays as it is.");

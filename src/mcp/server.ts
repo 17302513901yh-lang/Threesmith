@@ -586,7 +586,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Validate or optimise a glTF model",
       description:
-        "op validate: the Khronos glTF-Validator report of a .glb/.gltf (errors, warnings, the JSON pointer of each). op optimize: gltf-transform dedup, prune and weld, with optional Draco or meshopt compression and meshoptimizer simplification; reports the measured size and triangles before and after and validates the output. A dry run unless write: true, which saves the new file (default <name>.optimized.glb; the input stays) as one undoable step. gltf-validator and @gltf-transform/* (with draco3dgltf, meshoptimizer) are optional packages: when one is missing the answer says what to install.",
+        "op validate: the Khronos glTF-Validator report of a .glb/.gltf (errors, warnings, the JSON pointer of each). op optimize: gltf-transform dedup, prune and weld, with optional Draco or meshopt compression and meshoptimizer simplification; reports the measured size and triangles before and after and validates the output. Textures: `texture_max` and `texture_pot` resize, `textures: webp` re-encodes in headless Chromium (no image library), `ktx2-etc1s`/`ktx2-uastc` with a toktx or basisu binary on PATH (reported as skipped without one), EXT_texture_webp / KHR_texture_basisu written (`texture_fallback` keeps a PNG/JPEG source); per texture the file bytes and estimated GPU memory before and after. A dry run unless write: true, which saves the new file (default <name>.optimized.glb; the input stays) as one undoable step. gltf-validator and @gltf-transform/* (with draco3dgltf, meshoptimizer) are optional packages: when one is missing the answer says what to install.",
       inputSchema: {
         op: z.enum(["validate", "optimize"]),
         file: z.string().describe(".glb or .gltf, relative to path"),
@@ -595,10 +595,15 @@ export function createServer(options: ServerOptions = {}): McpServer {
         out: z.string().optional().describe("optimize: output file, relative to path (default <name>.optimized.glb)"),
         write: z.boolean().optional().describe("optimize: save the output; default false only reports"),
         path: pathParam,
+        textures: z.enum(["keep", "webp", "ktx2-etc1s", "ktx2-uastc"]).optional().describe("optimize: re-encode the textures (default keep). webp needs Chromium (playwright-core); ktx2 needs toktx or basisu on PATH"),
+        texture_max: z.number().int().min(1).max(16384).optional().describe("optimize: largest texture side in pixels; larger ones are scaled down"),
+        texture_pot: z.boolean().optional().describe("optimize: round texture sides to a power of two"),
+        texture_quality: z.number().min(0.01).max(1).optional().describe("optimize: WebP/JPEG quality (default 0.85; 1 = lossless WebP)"),
+        texture_fallback: z.boolean().optional().describe("optimize: keep a PNG or JPEG as the core source next to WebP/KTX2, for loaders without the extension (larger file)"),
       },
       annotations: WRITES,
     },
-    async ({ op, file, compress, simplify, out, write, path }) =>
+    async ({ op, file, compress, simplify, out, write, path, textures, texture_max, texture_pot, texture_quality, texture_fallback }) =>
       guard(async () => {
         const base = where(path);
         const root = projectRootOf(base);
@@ -607,7 +612,8 @@ export function createServer(options: ServerOptions = {}): McpServer {
           const r = await validateGltf(full);
           return text(formatValidation({ ...r, file: relative(root, full) || file }, { limit: tier === "cheap" ? 15 : 60 }), r.errors > 0);
         }
-        const r = await optimizeGltf(full, { ...(compress ? { compress } : {}), ...(simplify !== undefined ? { simplify } : {}), ...(out ? { out: resolve(root, out) } : {}) });
+        const tex = { ...(textures ? { format: textures } : {}), ...(texture_max ? { maxSize: texture_max } : {}), ...(texture_pot ? { powerOfTwo: true } : {}), ...(texture_quality !== undefined ? { quality: texture_quality } : {}), ...(texture_fallback ? { fallback: true } : {}) };
+        const r = await optimizeGltf(full, { ...(compress ? { compress } : {}), ...(simplify !== undefined ? { simplify } : {}), ...(out ? { out: resolve(root, out) } : {}), ...(Object.keys(tex).length ? { textures: tex } : {}) });
         if (!write) return text(formatOptimize(r, { root }));
         const id = writeFiles(root, "three_gltf", `optimize ${relative(root, full)} -> ${relative(root, r.out)}`, [{ file: relative(root, r.out), data: r.data }]);
         return text(formatOptimize(r, { root, written: true, journal: id }));

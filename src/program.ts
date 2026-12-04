@@ -1016,8 +1016,13 @@ export function buildProgram(): Command {
     .option("--simplify <ratio>", "optimize: keep about this share of the triangles (0-1)")
     .option("-o, --out <file>", "optimize: output file (default <name>.optimized.glb)")
     .option("--write", "optimize: save the output, as one undoable step")
+    .option("--textures <format>", "optimize: re-encode textures: webp (in headless Chromium), ktx2-etc1s or ktx2-uastc (needs toktx or basisu on PATH), keep")
+    .option("--texture-max <px>", "optimize: largest texture side; larger ones are scaled down")
+    .option("--texture-pot", "optimize: round texture sides to a power of two")
+    .option("--texture-quality <q>", "optimize: WebP/JPEG quality from 0.01 to 1 (default 0.85; 1 = lossless WebP)")
+    .option("--texture-fallback", "optimize: keep a PNG or JPEG as the core source next to WebP/KTX2")
     .option("--json", "JSON output")
-    .action(async (op: string, file: string, o: { draco?: boolean; meshopt?: boolean; simplify?: string; out?: string; write?: boolean; json?: boolean }) => {
+    .action(async (op: string, file: string, o: { draco?: boolean; meshopt?: boolean; simplify?: string; out?: string; write?: boolean; textures?: string; textureMax?: string; texturePot?: boolean; textureQuality?: string; textureFallback?: boolean; json?: boolean }) => {
       existingPath(file);
       if (op === "validate") {
         const r = await validateGltf(file);
@@ -1029,7 +1034,16 @@ export function buildProgram(): Command {
       if (o.draco && o.meshopt) throw new Error("--draco and --meshopt cannot be combined");
       const simplify = o.simplify === undefined ? undefined : Number(o.simplify);
       if (simplify !== undefined && !(simplify > 0 && simplify < 1)) throw new Error(`--simplify must be a number between 0 and 1 (got "${o.simplify}")`);
-      const r = await optimizeGltf(file, { compress: o.draco ? "draco" : o.meshopt ? "meshopt" : "none", ...(simplify !== undefined ? { simplify } : {}), ...(o.out ? { out: o.out } : {}) });
+      const formats = ["keep", "webp", "ktx2-etc1s", "ktx2-uastc"] as const;
+      if (o.textures !== undefined && !(formats as readonly string[]).includes(o.textures)) throw new Error(`--textures must be one of ${formats.join(", ")} (got "${o.textures}")`);
+      const tex = {
+        ...(o.textures ? { format: o.textures as (typeof formats)[number] } : {}),
+        ...(o.textureMax !== undefined ? { maxSize: wholeNumberBetween("--texture-max", o.textureMax, 1, 16384) } : {}),
+        ...(o.texturePot ? { powerOfTwo: true } : {}),
+        ...(o.textureQuality !== undefined ? { quality: numberBetween("--texture-quality", o.textureQuality, 0.01, 1) } : {}),
+        ...(o.textureFallback ? { fallback: true } : {}),
+      };
+      const r = await optimizeGltf(file, { compress: o.draco ? "draco" : o.meshopt ? "meshopt" : "none", ...(simplify !== undefined ? { simplify } : {}), ...(o.out ? { out: o.out } : {}), ...(Object.keys(tex).length ? { textures: tex } : {}) });
       const root = projectRootOf(file);
       const id = o.write ? writeFiles(root, "gltf", `optimize ${relative(root, resolve(file))} -> ${relative(root, r.out)}`, [{ file: relative(root, r.out), data: r.data }]) : 0;
       if (o.json) out(JSON.stringify({ ...r, data: undefined, written: !!id, ...(id ? { journal: id } : {}) }, null, 2));
