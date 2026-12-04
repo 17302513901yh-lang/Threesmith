@@ -36,6 +36,14 @@ describe("examples shown on the site", () => {
     ]);
   });
 
+  it("layout-mistakes and -fixed: 100/100 in the review, their mistakes are in the world (docs/layout.md, test/layout.test.ts)", () => {
+    for (const dir of ["examples/layout-mistakes", "examples/layout-mistakes-fixed"]) {
+      const r = review({ path: dir });
+      expect(r.score, dir).toBe(100);
+      expect(r.findings, dir).toEqual([]);
+    }
+  });
+
   it("shader-mistakes-fixed: 100/100 and no findings", () => {
     const dir = "examples/shader-mistakes-fixed";
     const r = review({ path: dir });

@@ -8,6 +8,7 @@ import type { CheckResult } from "../check/check.js";
 import type { Triage } from "../doctor/triage.js";
 import type { ReviewResult } from "../review/review.js";
 import type { Finding } from "../review/types.js";
+import type { LayoutResult } from "../check/layout.js";
 
 const item = z.object({
   file: z.string().optional(),
@@ -106,5 +107,36 @@ export function doctorData(t: Triage, cap: number) {
     score: t.score,
     three: t.three,
     next: t.next,
+  };
+}
+
+export const LayoutOutput = {
+  ...common,
+  /** OK (nothing found), WARN (findings, every claim holds) or FAIL (a claim fails, an error, or no scene). */
+  status: z.enum(["OK", "WARN", "FAIL"]),
+  url: z.string(),
+  objects: z.number(),
+  size: z.number().nullable(),
+  tolerance: z.number().nullable(),
+  claims: z.array(z.object({ text: z.string(), ok: z.boolean(), value: z.string(), fix: z.string().optional() })),
+};
+
+const clip = (x: string): string => (x.length > 400 ? `${x.slice(0, 400)}...` : x);
+
+export function layoutData(r: LayoutResult, cap: number) {
+  const findings = r.findings.slice(0, cap).map((f) => strip({ severity: f.severity, rule: f.rule, message: f.message, fix: f.fix }) as Item);
+  return {
+    ok: r.ok,
+    errors: r.findings.filter((f) => f.severity === "error").length + r.claims.filter((c) => !c.ok).length + r.issues.filter((i) => i.severity === "error").length + (r.facts.found ? 0 : 1),
+    warnings: r.findings.filter((f) => f.severity === "warn").length,
+    findings,
+    truncated: Math.max(0, r.findings.length - cap) + Math.max(0, r.claims.length - 200),
+    status: (!r.ok ? "FAIL" : r.clean ? "OK" : "WARN") as "OK" | "WARN" | "FAIL",
+    url: r.url,
+    objects: r.facts.units.length,
+    size: r.facts.size ?? null,
+    tolerance: r.facts.tolerance ?? null,
+    // the failed claims first, at most 200, each cut at 400 characters
+    claims: [...r.claims.filter((c) => !c.ok), ...r.claims.filter((c) => c.ok)].slice(0, 200).map((c) => strip({ text: c.text, ok: c.ok, value: clip(c.value), fix: c.fix === undefined ? undefined : clip(c.fix) })),
   };
 }

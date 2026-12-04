@@ -90,6 +90,12 @@ the load (time to the first frame with something on it, shader compile waits, by
 calls of one frame, counts overdraw, times raycasts and checks canvas accessibility. Change a light or the camera
 live, and Threesmith writes the value back where your code sets it.
 
+`threesmith layout` checks that the world is built right, not only drawn: it reads every triangle of the live scene
+and names what floats above or is sunk into what it stands on, what cuts through another object, which surfaces
+z-fight, and what is far off its real size ("Tree is 0.09 units at its largest; a tree is 4-60 m"), each with the
+move that fixes it. Layout claims such as `"Crate on Table"`, `"Robot faces camera"` and `"Tree height 4..30"` pass
+or fail, from a JSON spec that CI runs. See [the layout guide](docs/layout.md).
+
 ### 3. Builds 3D models from code, no Blender
 
 <p align="center">
@@ -122,6 +128,7 @@ the run when the load or the draw calls go over a limit.
 | says "it works" | never opened the page | `three_check` opens it headless: errors with causes, blank frames, a screenshot, baselines |
 | gets a black screen | guesses: more light? move the camera? | `three_inspect` reads the live scene and says why each object is not visible |
 | says "it looks right" | cannot see the picture it made | `three_look` measures each object's share of the frame, place, cut and hidden parts; claims pass or fail |
+| places objects | a car half in the road, a crate above the table, a lamp post through the bench, a road that flickers, a tree the size of a mouse | `three_layout` reads every triangle in the live scene and names what floats, sinks, cuts through, z-fights or has the wrong size, with the move that fixes it; `"Crate on Table"` claims for CI |
 | tweaks the look | guesses a number, edits, reloads, guesses again | `three_tune` changes it live in the running page, then writes the value where the code sets it |
 | animates a model | a T-pose, a clip that never plays, feet in the floor | `three_animation` says why, poses the model at any time and sweeps a clip for the lowest point |
 | writes TSL | `uv().x * 8` and `if` on a node, as if it were GLSL | `three_tsl` finds them, and shows the node graph and the shader three generated in the page |
@@ -150,7 +157,7 @@ the run when the load or the draw calls go over a limit.
 
 | Client | How |
 | --- | --- |
-| **Claude Code** | `/plugin install threesmith@threesmith` after `/plugin marketplace add laaielichter/Threesmith` (MCP server, hooks incl. protected paths, 12 skills, 3 subagents, settings for tool sets and read-only) |
+| **Claude Code** | `/plugin install threesmith@threesmith` after `/plugin marketplace add laaielichter/Threesmith` (MCP server, hooks incl. protected paths, 13 skills, 3 subagents, settings for tool sets and read-only) |
 | **Claude Code, MCP only** | `claude mcp add threesmith -- npx -y threesmith mcp` |
 | **Codex** | `codex mcp add threesmith -- npx -y threesmith mcp --tier premium` |
 | **Cursor, VS Code** | the buttons at the top |
@@ -164,7 +171,7 @@ project. The browser tools need `playwright-core` and a Chromium (`npx playwrigh
 
 Clients without the plugin still get its workflows: the server offers the prompts `threesmith-doctor` (start with
 the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, `review`, `perf`, `ship`, `model`,
-`upgrade`, `webgpu`, `learn`, `dream`, `tune`), and every skill as a resource (`threesmith://skills/<name>`, Markdown).
+`upgrade`, `webgpu`, `learn`, `dream`, `tune`, `layout`), and every skill as a resource (`threesmith://skills/<name>`, Markdown).
 
 ### Made for agents: cheap calls, exact answers
 
@@ -173,7 +180,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 - **Tool sets.** `--tools core` loads 18 tools; add `run`, `live`, `build`, `model` when you need them, or name single
   tools. A tool list the client pays for in every turn stays small. The server instructions only ever name tools
   that are loaded.
-- **Lean mode.** `--lean` offers two tools instead of 45: `three` runs any tool by name
+- **Lean mode.** `--lean` offers two tools instead of 46: `three` runs any tool by name
   (`{"tool": "review", "args": {"only_new": true}}`) and `three_help` gives a tool's parameters when they are needed.
   Same tools, same results, same read-only refusals; the tool list drops from about 23,700 to about 2,700 tokens
   (estimated at 4 characters per token; `threesmith mcp --stats` prints the numbers for your options).
@@ -188,7 +195,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
   with `three_lesson_add` come back under the same error. `three_dream` looks back at past sessions and proposes
   project hints and lesson changes, each with its evidence. Only hashes, counters and scrubbed text, on this machine.
 
-## The 45 tools
+## The 46 tools
 
 **core** · read files, answer, fix
 
@@ -220,6 +227,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | `three_check` | The page in headless Chromium: errors with causes, shader errors at your line, failed requests, blank frames, screenshot, baselines; `shaders` compiles the source's shaders without a page, `a11y` checks canvas accessibility |
 | `three_inspect` | The live scene graph, draw calls, GPU memory, and why each object is not visible |
 | `three_look` | The frame as numbers per object: share, place, cut, hidden by what, too dark; claims, an annotated screenshot, and `overdraw` (layers per pixel) |
+| `three_layout` | Is the world built right: what floats, is sunk, cuts through another object, z-fights or is far off its real size, each with the move that fixes it; layout claims (`Crate on Table`, `Robot faces camera`, `Tree height 4..12`) from a spec file for CI |
 | `three_capture` | Frames 1/fps apart on a virtual clock: a contact sheet, still scenes and pops, an `.mp4` with ffmpeg |
 | `three_play` | Steps (click, press, drag, frames, until), watched values and claims judged frame by frame, raycasts timed; `seed` makes runs repeatable |
 | `three_scenario` | Keep a passing play run as a regression test; `ci` runs them and writes JUnit |
@@ -263,7 +271,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 Every tool explains itself in full to the agent (its MCP description); `threesmith <command> --help` does the same in the shell.
 
 CLI: `threesmith doctor | scan | api | search | review | types | fix | impact | migrate | tsl | rules | dream | undo | lessons | assets | decoders | gltf | check |
-inspect | look | capture | play | scenario | perf | device | leaks | compare | build | model <inspect|needs|code|view|render|lint|identify|brief|spec|kinds|recipes|library|build>
+inspect | look | layout | capture | play | scenario | perf | device | leaks | compare | build | model <inspect|needs|code|view|render|lint|identify|brief|spec|kinds|recipes|library|build>
 | explain | ci | hook | mcp`. `threesmith <command> --help` lists the options. Examples for each command: [docs/cli.md](docs/cli.md).
 
 ### The review
