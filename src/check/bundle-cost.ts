@@ -1,8 +1,11 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { findThree } from "../api/install.js";
 import { collect, lineOf, regexEnd, regexScan, type SourceFile } from "../review/source.js";
 import { round } from "./util.js";
+
+/** A name as a literal inside a regular expression. */
+const escapeRegExp = (s: string): string => s.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 
 /**
  * What three costs in the bundle, read from the source (no build needed) and, when the build wrote source maps, from
@@ -107,11 +110,16 @@ function addonSize(jsm: string, name: string): { bytes: number; files: number } 
     if (seen.has(rel) || seen.size > 400) return;
     const full = join(jsm, ...rel.split("/"));
     let text: string;
+    let fd: number | undefined;
     try {
-      if (statSync(full).size > MAX_FILE) return;
-      text = readFileSync(full, "utf8");
+      // one handle for the size check and the read, so the file cannot change in between
+      fd = openSync(full, "r");
+      if (fstatSync(fd).size > MAX_FILE) return;
+      text = readFileSync(fd, "utf8");
     } catch {
       return;
+    } finally {
+      if (fd !== undefined) closeSync(fd);
     }
     seen.add(rel);
     bytes += Buffer.byteLength(text);
@@ -207,7 +215,7 @@ export function importCost(projectDir: string, opts: { three?: string; files?: S
       let escapes = 0;
       let first = -1;
       let how = "";
-      const re = new RegExp(String.raw`(?<![\w$.])${name.replace(/\$/g, "\\$")}(?![\w$])`, "g");
+      const re = new RegExp(String.raw`(?<![\w$.])${escapeRegExp(name)}(?![\w$])`, "g");
       for (const u of code.matchAll(re)) {
         const i = u.index ?? 0;
         if (i < importEnd && i >= (m.index ?? 0)) continue;

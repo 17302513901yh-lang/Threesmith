@@ -8,6 +8,9 @@ import { collect, lineOf, readLimited } from "../review/source.js";
 import { customChunks, shaderMaterials, type GlslCode, type ShaderMaterialUse } from "../review/parse.js";
 import { launchGuarded } from "./page.js";
 
+/** A name as a literal inside a regular expression. */
+const escapeRegExp = (s: string): string => s.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+
 /**
  * Compiles the GLSL of every ShaderMaterial and RawShaderMaterial found in the source, without running the app: the
  * strings are read statically (a literal, a constant, a script tag, a .glsl/.vert/.frag file imported as text), then
@@ -112,7 +115,7 @@ function importedShader(root: string, use: ShaderMaterialUse, key: string): Stag
   const m = new RegExp(String.raw`(?<![\w$.])${key}\s*(?::\s*([A-Za-z_$][\w$]*)\s*)?(?=[,}])`).exec(use.options);
   if (!m) return undefined;
   const name = m[1] ?? key;
-  const imp = new RegExp(String.raw`\bimport\s+${name.replace(/\$/g, "\\$")}\s+from\s*["'](\.{1,2}/[\w./@ -]+?)(?:\?[\w=&-]*)?["']`).exec(use.file.text);
+  const imp = new RegExp(String.raw`\bimport\s+${escapeRegExp(name)}\s+from\s*["'](\.{1,2}/[\w./@ -]+?)(?:\?[\w=&-]*)?["']`).exec(use.file.text);
   if (!imp?.[1] || !GLSL_EXT.has(extname(imp[1]).toLowerCase())) return undefined;
   const rel = posix.normalize(posix.join(posix.dirname(use.file.path), imp[1]));
   if (rel.startsWith("..") || isAbsolute(rel)) return undefined;
