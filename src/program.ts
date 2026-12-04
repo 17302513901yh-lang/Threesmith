@@ -5,6 +5,7 @@ import { formatModelCode, modelCode } from "./model/code.js";
 import { publicDirOf } from "./scan/assets.js";
 import { formatOutline, live, outline } from "./tsl/tsl.js";
 import { formatLook, look } from "./check/look.js";
+import { AUTO_CHECKS, formatLayout, layout, parseLayoutSpec, type LayoutRule } from "./check/layout.js";
 import { formatImpact, impact } from "./impact/impact.js";
 import { applyDream, apiHintFor, dream, formatApply, formatDream, markDreamed } from "./dream/dream.js";
 import { recordApiMiss, recordUnexplained } from "./dream/signals.js";
@@ -399,6 +400,54 @@ export function buildProgram(): Command {
       if (o.annotate && r.image) writeFileSync(o.annotate, r.image);
       out(o.json ? JSON.stringify({ ok: r.ok, report: r.report, verdicts: r.verdicts, claims: r.claims, ...(r.overdraw ? { overdraw: r.overdraw } : {}) }, null, 2) : formatLook(r));
       if (!r.ok) process.exitCode = 1;
+    });
+
+  program
+    .command("layout")
+    .description("Is the world built right: objects that float, are sunk, cut through each other, z-fight or are far off their real size, with the move that fixes each; layout claims for CI")
+    .argument("<target>", "folder with the page, or an http(s) URL")
+    .option("--entry <file>", "HTML file inside the folder (default index.html)")
+    .option("--root <dir>", "folder to serve, when the page needs files above its own folder")
+    .option("--width <px>", "viewport width")
+    .option("--height <px>", "viewport height")
+    .option("--wait <ms>", "let the scene run this long (default 1500)")
+    .option("--steps <json|file>", "steps before reading the scene, as JSON (see play)")
+    .option("--expect <claim...>", '"Crate on Table" "Lamp left of Bench" "Robot faces camera" "Car upright" "Car real size" "Tree height 4..12" "count Tree* >= 3" "car visible >= 5%"')
+    .option("--spec <file>", "JSON spec: {expect, allow, checks, tolerance, wait, steps, seed, entry, root}; options given here win")
+    .option("--allow <glob...>", "objects the automatic checks leave alone (Drone, Cloud*)")
+    .option("--checks <list>", "automatic checks to run, comma separated: floating, sunk, intersecting, z-fighting, scale, black (default all)")
+    .option("--no-auto", "only judge the claims")
+    .option("--tolerance <n>", "distance that still counts as touching, in scene units (default 0.1% of the scene's size)")
+    .option("--max-objects <n>", "objects to check at most, the largest first (1..200, default 60)")
+    .option("--seed <n>", "deterministic clock: seed for Math.random")
+    .option("--strict", "exit 1 on any finding, not only on a failed claim")
+    .option("--json", "JSON output")
+    .action(async (target: string, o: { entry?: string; root?: string; width?: string; height?: string; wait?: string; steps?: string; expect?: string[]; spec?: string; allow?: string[]; checks?: string; auto: boolean; tolerance?: string; maxObjects?: string; seed?: string; strict?: boolean; json?: boolean }) => {
+      const spec = o.spec ? parseLayoutSpec(readFileSync(o.spec, "utf8"), o.spec) : {};
+      // a root in the spec is relative to the spec file
+      if (o.spec && spec.root) spec.root = resolve(dirname(o.spec), spec.root);
+      const checks = o.checks?.split(",").map((c) => c.trim()).filter(Boolean);
+      for (const c of checks ?? []) if (!(AUTO_CHECKS as readonly string[]).includes(c)) throw new Error(`--checks: unknown check "${c}" (${AUTO_CHECKS.join(", ")})`);
+      const width = o.width ?? (spec.width !== undefined ? String(spec.width) : undefined);
+      const height = o.height ?? (spec.height !== undefined ? String(spec.height) : undefined);
+      const r = await layout({
+        target,
+        ...((o.entry ?? spec.entry) ? { entry: o.entry ?? spec.entry } : {}),
+        ...((o.root ?? spec.root) ? { root: o.root ?? spec.root } : {}),
+        ...(width !== undefined ? { width: positiveInt("--width", width) } : {}),
+        ...(height !== undefined ? { height: positiveInt("--height", height) } : {}),
+        ...(o.wait !== undefined ? { wait: numberBetween("--wait", o.wait, 0, 30000) } : spec.wait !== undefined ? { wait: spec.wait } : {}),
+        ...(o.steps ? { steps: parsePlaySteps(JSON.parse(o.steps.trim().startsWith("[") || o.steps.trim().startsWith("{") ? o.steps : readFileSync(o.steps, "utf8"))) } : spec.steps ? { steps: spec.steps } : {}),
+        expect: [...(spec.expect ?? []), ...(o.expect ?? [])],
+        allow: [...(spec.allow ?? []), ...(o.allow ?? [])],
+        ...((checks ?? spec.checks) ? { checks: (checks ?? spec.checks) as LayoutRule[] } : {}),
+        ...(o.auto === false ? { auto: false } : {}),
+        ...(o.tolerance !== undefined ? { tolerance: numberBetween("--tolerance", o.tolerance, 0, 1e6) } : spec.tolerance !== undefined ? { tolerance: spec.tolerance } : {}),
+        maxObjects: o.maxObjects !== undefined ? wholeNumberBetween("--max-objects", o.maxObjects, 1, 200) : (spec.maxObjects ?? 60),
+        ...(o.seed !== undefined ? { seed: wholeNumberBetween("--seed", o.seed, 0, 2 ** 31) } : spec.seed !== undefined ? { seed: spec.seed } : {}),
+      });
+      out(o.json ? JSON.stringify({ ok: r.ok, clean: r.clean, url: r.url, findings: r.findings, claims: r.claims, facts: r.facts, issues: r.issues }, null, 2) : formatLayout(r, { maxObjects: 20 }));
+      if (!r.ok || (o.strict && !r.clean)) process.exitCode = 1;
     });
 
   program

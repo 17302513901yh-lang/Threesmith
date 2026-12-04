@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -77,11 +77,12 @@ import { fileAnimations, formatFileAnimations, formatMixers, formatSweep, mixers
 import { clearTweaks, formatSave, formatSet, formatTweaks, planSave, projectOf, tuneReset, tuneSet, tweaksOf } from "../tune/tune.js";
 import { formatOutline, live, outline } from "../tsl/tsl.js";
 import { formatLook, look } from "../check/look.js";
+import { AUTO_CHECKS, CLAIM_SHAPES, formatLayout, layout, LayoutSpecError, parseLayoutSpec, type LayoutRule, type LayoutSpec } from "../check/layout.js";
 import { formatImpact, impact } from "../impact/impact.js";
 import { applyDream, apiHintFor, dream, formatApply, formatDream, markDreamed } from "../dream/dream.js";
 import { recordApiMiss, recordUnexplained } from "../dream/signals.js";
 import { renderInstructions, type Tier } from "./instructions.js";
-import { CheckOutput, DoctorOutput, ReviewOutput, checkData, doctorData, reviewData } from "./structured.js";
+import { CheckOutput, DoctorOutput, LayoutOutput, ReviewOutput, checkData, doctorData, layoutData, reviewData } from "./structured.js";
 import { ALL_TOOLS, WRITE_ONLY_TOOLS, enabledTools, readOnlyRefusal } from "./toolsets.js";
 import { LEAN_NOTE, catalogue, checkArgs, findTool, help, unknownTool, type LeanTool } from "./lean.js";
 import { doctorPrompt, fillSkill, loadSkills } from "./prompts.js";
@@ -925,6 +926,66 @@ export function createServer(options: ServerOptions = {}): McpServer {
         });
         const t = formatLook(r, { maxObjects: tier === "cheap" ? 12 : 40 });
         return { content: [{ type: "text" as const, text: t }, ...(r.image ? [{ type: "image" as const, data: r.image.toString("base64"), mimeType: "image/png" }] : [])], ...(r.ok ? {} : { isError: true }) };
+      }),
+  );
+
+  tool(
+    "three_layout",
+    {
+      title: "Is the world built right: floating, sunk, cutting through, z-fighting, wrong size; layout claims",
+      description:
+        "After you place, move or scale objects. Opens the page headless, reads every object's world-space triangles and finds: objects that float above or are sunk into what is under them, surfaces that cut through each other, surfaces in one plane that z-fight, a size far from the real thing its name says (\"Tree\" 0.09 tall), and metal or unlit objects that render black. Each finding names the objects and the move that fixes it. `expect` claims pass or fail with what was measured and a fix: \"Crate on Table\", \"Lamp above|below|left of|right of|in front of|behind|inside|near|touches Bench\", \"Robot faces camera\", \"Car upright\", \"Car grounded\", \"Car real size\", \"Tree height 4..12\", \"count Tree* >= 3\", plus three_look's \"car visible >= 5%\". `spec`: a JSON file with expect, allow, checks, tolerance and steps, for CI. Read-only.",
+      inputSchema: {
+        ...pageParams,
+        wait: z.number().int().min(0).max(30000).optional(),
+        steps: playStep,
+        expect: z.array(z.string().max(300)).max(200).optional().describe(`claims: ${CLAIM_SHAPES.slice(0, 6).join("; ")}; ... (glob names like Tree* apply to every match)`),
+        spec: z.string().optional().describe("JSON spec file (relative to the project): {expect, allow, checks, tolerance, wait, steps, seed, entry, root}; arguments given here win"),
+        allow: z.array(z.string().max(200)).max(100).optional().describe("object names or globs the automatic checks leave alone (a drone that flies, clouds)"),
+        checks: z.array(z.enum(AUTO_CHECKS as unknown as [LayoutRule, ...LayoutRule[]])).optional().describe(`automatic checks to run (default all): ${AUTO_CHECKS.join(", ")}`),
+        auto: z.boolean().optional().describe("false: judge only the claims (default true)"),
+        tolerance: z.number().min(0).max(1e6).optional().describe("distance in scene units that still counts as touching (default 0.1% of the scene's size)"),
+        max_objects: z.number().int().min(1).max(200).optional().describe("objects to check at most (default 60, the largest first)"),
+        limit: z.number().int().min(1).max(200).optional().describe("findings in the answer at most (default 20 cheap, 60 premium)"),
+        seed: seedParam,
+        fixed_dt: dtParam,
+      },
+      outputSchema: LayoutOutput,
+      annotations: { ...READ, idempotentHint: false, openWorldHint: true },
+    },
+    async (a) =>
+      guard(async () => {
+        let spec: LayoutSpec = {};
+        if (a.spec) {
+          // a spec is a .json file inside the project (also after following links)
+          const file = where(a.spec);
+          if (!/\.json$/i.test(file)) return failure(`spec must be a .json file: ${a.spec}`);
+          if (!existsSync(file) || !statSync(file).isFile()) return failure(`spec not found: ${a.spec}`);
+          const inside = relative(realpathSync(base), realpathSync(file));
+          if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return failure(`spec must be inside the project (${base}): ${a.spec}`);
+          if (statSync(file).size > 1_000_000) return failure(`spec is larger than 1 MB: ${a.spec}`);
+          try {
+            spec = parseLayoutSpec(readFileSync(file, "utf8"), a.spec);
+            if (spec.root) spec.root = resolve(dirname(file), spec.root);
+          } catch (e) {
+            if (e instanceof LayoutSpecError) return failure(e.message);
+            throw e;
+          }
+        }
+        const r = await layout({
+          ...pageOpts({ ...a, entry: a.entry ?? spec.entry, root: a.root ?? spec.root, width: a.width ?? spec.width, height: a.height ?? spec.height }),
+          ...clockOpts({ seed: a.seed ?? spec.seed, fixed_dt: a.fixed_dt }),
+          ...(a.wait !== undefined ? { wait: a.wait } : spec.wait !== undefined ? { wait: spec.wait } : {}),
+          ...(a.steps ? { steps: parsePlaySteps(a.steps) } : spec.steps ? { steps: spec.steps } : {}),
+          expect: [...(spec.expect ?? []), ...(a.expect ?? [])],
+          allow: [...(spec.allow ?? []), ...(a.allow ?? [])],
+          ...(a.checks ?? spec.checks ? { checks: a.checks ?? spec.checks } : {}),
+          ...(a.auto === false ? { auto: false } : {}),
+          ...(a.tolerance ?? spec.tolerance ? { tolerance: a.tolerance ?? spec.tolerance } : {}),
+          ...(a.max_objects ?? spec.maxObjects ? { maxObjects: a.max_objects ?? spec.maxObjects } : {}),
+        });
+        const cap = a.limit ?? (tier === "cheap" ? 20 : 60);
+        return result(formatLayout(r, { maxObjects: tier === "cheap" ? 12 : 40, maxFindings: cap }), layoutData(r, cap));
       }),
   );
 
