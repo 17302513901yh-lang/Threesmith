@@ -52,7 +52,7 @@ pre.cfg { background: #070b10; color: #d6dee6; border: 1px solid var(--line); bo
 <section><div class="wrap stack">
   <div class="card client" id="claude-code">
     <h3>Claude Code: the plugin (recommended)</h3>
-    <p>The MCP server plus hooks (each edited three.js file is reviewed, broken asset paths named, errors in command output explained), 12 skills and 3 subagents.</p>
+    <p>The MCP server plus hooks (each edited three.js file is reviewed, broken asset paths named, errors in command output explained), 13 skills and 3 subagents.</p>
     <pre class="cfg">/plugin marketplace add laaielichter/Threesmith
 /plugin install threesmith@threesmith</pre>
     <p>MCP server only: <code>claude mcp add threesmith -- npx -y threesmith mcp</code>. Hooks off: <code>THREESMITH_HOOKS=0</code>.</p>
@@ -108,7 +108,7 @@ pre.cfg { background: #070b10; color: #d6dee6; border: 1px solid var(--line); bo
   </div>
   <div class="card client" id="browser">
     <h3>Browser tools</h3>
-    <p>The tools that open the page (<code>three_check</code>, <code>three_inspect</code>, <code>three_look</code>, <code>three_capture</code>, <code>three_play</code>, <code>three_scenario</code>, <code>three_perf</code>, <code>three_device</code>, <code>three_leaks</code>, <code>three_compare</code>, <code>three_session</code>, <code>three_page</code>, <code>three_tune</code>, <code>three_animation</code>, <code>three_build</code>) need <code>playwright-core</code> and a Chromium, and so do <code>three_check</code> with <code>shaders</code>, <code>three_model_view</code> with <code>render</code> and WebP textures in <code>three_gltf</code>:</p>
+    <p>The tools that open the page (<code>three_check</code>, <code>three_inspect</code>, <code>three_look</code>, <code>three_layout</code>, <code>three_capture</code>, <code>three_play</code>, <code>three_scenario</code>, <code>three_perf</code>, <code>three_device</code>, <code>three_leaks</code>, <code>three_compare</code>, <code>three_session</code>, <code>three_page</code>, <code>three_tune</code>, <code>three_animation</code>, <code>three_build</code>) need <code>playwright-core</code> and a Chromium, and so do <code>three_check</code> with <code>shaders</code>, <code>three_model_view</code> with <code>render</code> and WebP textures in <code>three_gltf</code>:</p>
     <pre class="cfg">npm i -D playwright-core
 npx playwright-core install chromium
 npx threesmith doctor --env     # what is missing</pre>

@@ -213,6 +213,7 @@ Objects (share of the frame it really shows; place; cut by the edge; hidden):
       <tr><td>upgrades three</td><td class="no">merges the "bump three" PR blind</td><td><code>three_compare</code>: the page on both releases, each change with the migration note that explains it</td></tr>
       <tr><td>makes it fast</td><td class="no">changes things and hopes</td><td><code>three_perf</code>: draw calls, triangles, programs against a budget, the load, one frame's draw calls; <code>three_leaks</code>: what is never disposed</td></tr>
       <tr><td>ships it</td><td class="no">builds, deploys, sees a 404</td><td><code>three_build</code>: copies of three, missing assets, sub-path URLs, then the built page headless</td></tr>
+      <tr><td>places objects</td><td class="no">a car half in the road, a crate above the table, a lamp post through the bench</td><td><code>three_layout</code> names what floats, sinks, cuts through, z-fights or has the wrong size, with the move that fixes it</td></tr>
       <tr><td>says "it looks right"</td><td class="no">cannot see the picture it made</td><td><code>three_look</code>: per object the share of the frame, its place, cut or hidden, too dark; claims judged on the numbers</td></tr>
       <tr><td>tweaks the look</td><td class="no">guesses a number, edits, reloads, guesses again</td><td><code>three_tune</code>: changes it live in the running page, then writes the value where the code sets it</td></tr>
       <tr><td>animates a model</td><td class="no">a T-pose, a clip that never plays, feet in the floor</td><td><code>three_animation</code>: why it does not play, the pose at any time, the lowest point per step</td></tr>
@@ -224,7 +225,7 @@ Objects (share of the frame it really shows; place; cut by the edge; hidden):
 </div></section>
 
 <section id="tools"><div class="wrap">
-  <h2>45 MCP tools, one CLI</h2>
+  <h2>46 MCP tools, one CLI</h2>
   <p class="sub">Load the sets you need: <code>--tools core,run</code>. Most tools are also CLI commands (<code>threesmith &lt;command&gt; --help</code>).</p>
   <div class="tools">
     <div><h4>core</h4><ul>
@@ -246,6 +247,7 @@ Objects (share of the frame it really shows; place; cut by the edge; hidden):
       <li><code>three_check</code> headless page, shaders, a11y</li>
       <li><code>three_inspect</code> why objects are invisible</li>
       <li><code>three_look</code> the frame as numbers, overdraw</li>
+      <li><code>three_layout</code> floating, sunk, cutting through, z-fighting, size</li>
       <li><code>three_capture</code> frames, contact sheet, video</li>
       <li><code>three_play</code> steps, watch, claims</li>
       <li><code>three_scenario</code> regression tests</li>
