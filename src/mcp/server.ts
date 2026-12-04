@@ -85,6 +85,9 @@ import { CheckOutput, DoctorOutput, ReviewOutput, checkData, doctorData, reviewD
 import { ALL_TOOLS, WRITE_ONLY_TOOLS, enabledTools, readOnlyRefusal } from "./toolsets.js";
 import { LEAN_NOTE, catalogue, checkArgs, findTool, help, unknownTool, type LeanTool } from "./lean.js";
 import { doctorPrompt, fillSkill, loadSkills } from "./prompts.js";
+import { compileShaders, formatShaders, shaderData } from "../check/shaders.js";
+import { splitBudget } from "../check/load.js";
+import { formatTrace, trace } from "../check/trace.js";
 
 export type { Tier } from "./instructions.js";
 
@@ -617,7 +620,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Validate or optimise a glTF model",
       description:
-        "op validate: the Khronos glTF-Validator report of a .glb/.gltf (errors, warnings, the JSON pointer of each). op optimize: gltf-transform dedup, prune and weld, with optional Draco or meshopt compression and meshoptimizer simplification; reports the measured size and triangles before and after and validates the output. A dry run unless write: true, which saves the new file (default <name>.optimized.glb; the input stays) as one undoable step. gltf-validator and @gltf-transform/* (with draco3dgltf, meshoptimizer) are optional packages: when one is missing the answer says what to install.",
+        "op validate: the Khronos glTF-Validator report of a .glb/.gltf (errors, warnings, the JSON pointer of each). op optimize: gltf-transform dedup, prune and weld, with optional Draco or meshopt compression and meshoptimizer simplification; reports the measured size and triangles before and after and validates the output. Textures: `texture_max` and `texture_pot` resize, `textures: webp` re-encodes in headless Chromium (no image library), `ktx2-etc1s`/`ktx2-uastc` with a toktx or basisu binary on PATH (reported as skipped without one), EXT_texture_webp / KHR_texture_basisu written (`texture_fallback` keeps a PNG/JPEG source); per texture the file bytes and estimated GPU memory before and after. A dry run unless write: true, which saves the new file (default <name>.optimized.glb; the input stays) as one undoable step. gltf-validator and @gltf-transform/* (with draco3dgltf, meshoptimizer) are optional packages: when one is missing the answer says what to install.",
       inputSchema: {
         op: z.enum(["validate", "optimize"]),
         file: z.string().describe(".glb or .gltf, relative to path"),
@@ -626,10 +629,15 @@ export function createServer(options: ServerOptions = {}): McpServer {
         out: z.string().optional().describe("optimize: output file, relative to path (default <name>.optimized.glb)"),
         write: z.boolean().optional().describe("optimize: save the output; default false only reports"),
         path: pathParam,
+        textures: z.enum(["keep", "webp", "ktx2-etc1s", "ktx2-uastc"]).optional().describe("optimize: re-encode the textures (default keep). webp needs Chromium (playwright-core); ktx2 needs toktx or basisu on PATH"),
+        texture_max: z.number().int().min(1).max(16384).optional().describe("optimize: largest texture side in pixels; larger ones are scaled down"),
+        texture_pot: z.boolean().optional().describe("optimize: round texture sides to a power of two"),
+        texture_quality: z.number().min(0.01).max(1).optional().describe("optimize: WebP/JPEG quality (default 0.85; 1 = lossless WebP)"),
+        texture_fallback: z.boolean().optional().describe("optimize: keep a PNG or JPEG as the core source next to WebP/KTX2, for loaders without the extension (larger file)"),
       },
       annotations: WRITES,
     },
-    async ({ op, file, compress, simplify, out, write, path }) =>
+    async ({ op, file, compress, simplify, out, write, path, textures, texture_max, texture_pot, texture_quality, texture_fallback }) =>
       guard(async () => {
         const base = where(path);
         const root = projectRootOf(base);
@@ -638,7 +646,8 @@ export function createServer(options: ServerOptions = {}): McpServer {
           const r = await validateGltf(full);
           return text(formatValidation({ ...r, file: relative(root, full) || file }, { limit: tier === "cheap" ? 15 : 60 }), r.errors > 0);
         }
-        const r = await optimizeGltf(full, { ...(compress ? { compress } : {}), ...(simplify !== undefined ? { simplify } : {}), ...(out ? { out: resolve(root, out) } : {}) });
+        const tex = { ...(textures ? { format: textures } : {}), ...(texture_max ? { maxSize: texture_max } : {}), ...(texture_pot ? { powerOfTwo: true } : {}), ...(texture_quality !== undefined ? { quality: texture_quality } : {}), ...(texture_fallback ? { fallback: true } : {}) };
+        const r = await optimizeGltf(full, { ...(compress ? { compress } : {}), ...(simplify !== undefined ? { simplify } : {}), ...(out ? { out: resolve(root, out) } : {}), ...(Object.keys(tex).length ? { textures: tex } : {}) });
         if (!write) return text(formatOptimize(r, { root }));
         const id = writeFiles(root, "three_gltf", `optimize ${relative(root, full)} -> ${relative(root, r.out)}`, [{ file: relative(root, r.out), data: r.data }]);
         return text(formatOptimize(r, { root, written: true, journal: id }));
@@ -665,7 +674,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Run a three.js page headless",
       description:
-        "Open the page in headless Chromium (software WebGL 2) and report what a user would see go wrong: console and page errors (each with its likely cause and fix; shader errors point at your file and line), failed requests, no canvas or WebGL context, lost context, blank frames, the three revision, and a screenshot. `baseline` compares with an approved screenshot (created on first run) and reports the changed share with a diff image. `steps` interact first. When the frame is blank it also inspects the scene. Run it before you call a change done.",
+        "Open the page in headless Chromium (software WebGL 2) and report what a user would see go wrong: console and page errors (each with its likely cause and fix; shader errors point at your file and line), failed requests, no canvas or WebGL context, lost context, blank frames, the three revision, and a screenshot. `baseline` compares with an approved screenshot (created on first run) and reports the changed share with a diff image. `steps` interact first. When the frame is blank it also inspects the scene. Run it before you call a change done. `shaders: true` runs no page: it compiles every ShaderMaterial and RawShaderMaterial string found in the source (target: the project folder or one file) with the installed three's prefix and chunks, and maps each compile or link error to your file:line.",
       inputSchema: {
         target: targetParam,
         entry: z.string().optional().describe("HTML file in the folder (default index.html)"),
@@ -684,12 +693,18 @@ export function createServer(options: ServerOptions = {}): McpServer {
         seed: seedParam,
         fixed_dt: dtParam,
         a11y: z.boolean().optional().describe("Also check canvas accessibility: text alternative, motion under prefers-reduced-motion, keyboard reach. Never fails the check."),
+        shaders: z.boolean().optional().describe("compile the ShaderMaterial strings in the source instead of opening the page (target: project folder or a source file)"),
       },
       outputSchema: CheckOutput,
       annotations: { ...WRITES, openWorldHint: true },
     },
     async (a) =>
       guard(async () => {
+        if (a.shaders) {
+          if (/^https?:/.test(a.target)) return failure("shaders: true reads the source files: pass the project folder (or a file) as target, not a URL.");
+          const sr = await compileShaders({ path: where(a.target) });
+          return result(formatShaders(sr, { limit: tier === "cheap" ? 12 : 40 }), shaderData(sr, profile.findings));
+        }
         const r = await check({
           target: /^https?:/.test(a.target) ? a.target : where(a.target),
           ...(a.entry ? { entry: a.entry } : {}),
@@ -886,6 +901,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         size: z.number().int().min(64).max(320).optional().describe("width of the measuring frame in pixels (default 160)"),
         max_objects: z.number().int().min(1).max(80).optional().describe("objects to measure at most (default 40, the largest first)"),
         annotate: z.boolean().optional().describe("also return the frame with a numbered box and the name of each visible object (the same numbers as the text)"),
+        overdraw: z.union([z.boolean(), z.number().int().min(1).max(254)]).optional().describe('also count the surfaces on each pixel with an additive pass: layers per pixel (average, max), the share of the frame above N layers (true: N = 4, or give N) and the objects that fill the most pixels; claims "overdraw avg <= 2.5", "overdraw max <= 12", "overdraw over <= 20%"'),
         seed: seedParam,
         fixed_dt: dtParam,
       },
@@ -902,6 +918,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(a.size ? { size: a.size } : {}),
           ...(a.max_objects ? { maxObjects: a.max_objects } : {}),
           ...(a.annotate ? { annotate: true } : {}),
+          ...(a.overdraw !== undefined && a.overdraw !== false ? { overdraw: a.overdraw } : {}),
         });
         const t = formatLook(r, { maxObjects: tier === "cheap" ? 12 : 40 });
         return { content: [{ type: "text" as const, text: t }, ...(r.image ? [{ type: "image" as const, data: r.image.toString("base64"), mimeType: "image/png" }] : [])], ...(r.ok ? {} : { isError: true }) };
@@ -949,29 +966,43 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Measure frames, draw calls and GPU resources",
       description:
-        "Measure a page for some seconds (after optional steps): draw calls and triangles per frame, shader programs, geometries and textures (exact, the same on every GPU), JS heap, and frame-time percentiles with the slowest frames and their cause (shader compile, GPU upload, draw calls, JS). Checks `budget` and compares with the last run of the same name (kept in .threesmith/perf/). Frame times come from software rendering: use them before/after on the same machine, not as real fps. Measure before and after every performance change.",
+        "Measure a page for some seconds (after optional steps): draw calls and triangles per frame, shader programs, geometries and textures (exact, the same on every GPU), JS heap, and frame-time percentiles with the slowest frames and their cause (shader compile, GPU upload, draw calls, JS). Checks `budget` and compares with the last run of the same name (kept in .threesmith/perf/). Frame times come from software rendering: use them before/after on the same machine, not as real fps. Measure before and after every performance change. `load: true` adds the load (first non-blank frame, shader compile waits, long tasks, bytes per asset type); `trace: true` lists the draw calls of one frame instead.",
       inputSchema: {
         ...pageParams,
         wait: z.number().int().min(0).max(30000).optional(),
         steps: playStep,
         seconds: z.number().min(0.5).max(60).optional().describe("how long to measure (default 5)"),
         budget: z
-          .object({ frameMs: z.number().optional(), calls: z.number().optional(), triangles: z.number().optional(), textures: z.number().optional(), geometries: z.number().optional(), programs: z.number().optional() })
+          .object({
+            frameMs: z.number().optional(), calls: z.number().optional(), triangles: z.number().optional(), textures: z.number().optional(), geometries: z.number().optional(), programs: z.number().optional(),
+            firstFrameMs: z.number().optional(), longTaskMs: z.number().optional(), blockingMs: z.number().optional(), shaderMs: z.number().optional(), loadKb: z.number().optional(), scriptKb: z.number().optional(), modelKb: z.number().optional(), textureKb: z.number().optional(), requests: z.number().optional(),
+          })
           .optional()
-          .describe("limits: frameMs (p95), calls and triangles (max per frame), textures, geometries, programs"),
+          .describe("limits: frameMs (p95), calls and triangles (max per frame), textures, geometries, programs; load limits (they turn load on): firstFrameMs, longTaskMs (longest), blockingMs (over 50 ms per task, summed), shaderMs (waited on compiles), loadKb, scriptKb, modelKb, textureKb, requests"),
         name: z.string().optional().describe("name of the measurement for the comparison (default: the entry file)"),
         save: z.boolean().optional().describe("keep this run for the next comparison (default true)"),
+        load: z.boolean().optional().describe("also measure the load: ms to the first non-blank frame, waits on shader compiles, long tasks, bytes per asset type (model, texture, script, wasm)"),
+        trace: z.boolean().optional().describe("instead of measuring: the draw calls of one frame in order (three object, material, program, triangles, target, GL state set before it), with hints: same geometry + material (instance), one material on many geometries (merge), program ping-pong, redundant state calls"),
+        trace_offset: z.number().int().min(0).optional().describe("trace: first draw to list (default 0)"),
+        trace_limit: z.number().int().min(1).max(200).optional().describe("trace: draws to list (default 40)"),
       },
       annotations: { ...WRITES, openWorldHint: true },
     },
     async (a) =>
       guard(async () => {
+        if (a.trace) {
+          const t = await trace({ ...pageOpts(a), ...(a.wait !== undefined ? { wait: a.wait } : {}), ...(a.steps ? { steps: parsePlaySteps(a.steps) } : {}), ...(a.trace_offset !== undefined ? { offset: a.trace_offset } : {}), limit: a.trace_limit ?? (tier === "cheap" ? 25 : 60) });
+          return text(formatTrace(t), !t.ok);
+        }
+        const both = splitBudget(a.budget);
         const r = await perf({
           ...pageOpts(a),
           ...(a.wait !== undefined ? { wait: a.wait } : {}),
           ...(a.steps ? { steps: parsePlaySteps(a.steps) } : {}),
           ...(a.seconds ? { seconds: a.seconds } : {}),
-          ...(a.budget ? { budget: a.budget as PerfBudget } : {}),
+          ...(Object.keys(both.rest).length ? { budget: both.rest as PerfBudget } : {}),
+          ...(Object.keys(both.load).length ? { loadBudget: both.load } : {}),
+          ...(a.load ? { load: true } : {}),
           ...(a.name ? { name: a.name } : {}),
           ...(a.save === false || options.readOnly ? { save: false } : {}),
         });
@@ -1102,7 +1133,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Build and check what will be deployed",
       description:
-        "Run the project's own build script (npm/pnpm/yarn/bun run build; this runs the project's code), then check the output folder: how many copies of three are bundled and its size, assets the bundle or a .gltf refers to that are missing or differ in case, root-absolute URLs that break under a sub-path host such as GitHub Pages (with the base to set), Draco/KTX2 decoder files, then open the built page headless (served under its base). `build: false` checks the output that is already there. Use it before you call a page ready to deploy.",
+        "Run the project's own build script (npm/pnpm/yarn/bun run build; this runs the project's code), then check the output folder: how many copies of three are bundled and its size (per addon, with source maps), what the source imports from three with file:line (an `import * as THREE` that escapes and blocks tree-shaking, 'three' next to 'three/webgpu', a second three install), assets the bundle or a .gltf refers to that are missing or differ in case, root-absolute URLs that break under a sub-path host such as GitHub Pages (with the base to set), Draco/KTX2 decoder files, then open the built page headless (served under its base). `build: false` checks the output that is already there. Use it before you call a page ready to deploy.",
       inputSchema: {
         path: pathParam,
         script: z.string().optional().describe("package.json script (default build)"),

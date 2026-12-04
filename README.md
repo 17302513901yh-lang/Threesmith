@@ -322,7 +322,7 @@ CI: `threesmith ci --check dist --compare previous --impact origin/main --junit 
   `gltf-validator` (Khronos glTF-Validator, Apache-2.0) for `validate`; `@gltf-transform/core`, `extensions` and
   `functions` (MIT) for `optimize`, with `draco3dgltf` (Google Draco, Apache-2.0) for Draco and `meshoptimizer` (MIT)
   for meshopt and simplification. Threesmith does not bundle them; their licences apply when you install them.
-  `optimize` leaves textures as they are (KTX2 needs KTX-Software's `toktx`, WebP and resizing need `sharp`).
+  `optimize` also resizes textures (`texture_max`, `texture_pot`) and re-encodes them as WebP in headless Chromium or as KTX2 with a `toktx`/`basisu` binary on PATH, with the file bytes and estimated GPU memory per texture.
 
 ## FAQ
 
