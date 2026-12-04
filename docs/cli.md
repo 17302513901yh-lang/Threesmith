@@ -4,12 +4,14 @@ One real example and its output for each command, in the order of `threesmith --
 Run from the repository root, after `npm ci && npm run build`; `node dist/cli.js` is
 the same as `threesmith`.
 
-Two projects are used, so every reader can repeat each command:
+Three projects are used, so every reader can repeat each command:
 
 - `examples/agent-mistakes` — a small project full of typical mistakes. The commands
   that diagnose a project run on it, so you see real findings.
 - `examples/demo` — a small working scene. The commands that measure a running page
   run on it, so you see real numbers.
+- `examples/layout-mistakes` — a street corner whose code is fine and whose world is not
+  (`layout` runs on it; `examples/layout-mistakes-fixed` is the same scene fixed).
 
 The outputs below are real, run against three r187. Long outputs are cut to the first
 10 to 15 lines, marked with `...`. Ports (`127.0.0.1:5173`) and frame timings change
@@ -279,6 +281,65 @@ Most pixels filled (screens, all layers; share of the frame covered; most layers
 
 Claims work on it too: `"overdraw avg <= 2.5"`, `"overdraw max <= 12"`,
 `"overdraw over <= 20%"`.
+
+## layout
+
+Is the world built right, not only drawn? Reads every triangle of the live scene and
+names what floats above or is sunk into what it stands on, what cuts through another
+object, which surfaces z-fight and what is far off its real size, each with the move
+that fixes it; the claims of a spec file pass or fail. `examples/layout-mistakes` is a
+street corner that renders without an error and scores 100/100 in the review:
+
+```sh
+threesmith layout examples/layout-mistakes --spec examples/layout-mistakes/layout.json
+```
+
+```
+Threesmith layout: FAIL – http://127.0.0.1:5173/examples/layout-mistakes/index.html
+10 object(s), scene 56.83 across, tolerance 0.057; 640 triangles read; ground: Ground
+▲ [sunk] Car is sunk 0.75 into Road (50% of its height of 1.5).
+    fix: its origin is at its centre (BoxGeometry, SphereGeometry and most primitives are centred): raise it by half its height, Car.position.y += 0.75, or move the geometry up once with geometry.translate(0, 0.75, 0)
+▲ [floating] Crate floats 0.3 above Table: none of its 4 lowest points touches it.
+    fix: lower Crate by 0.3 (world y; Crate.position.y -= 0.3 when its parent is not scaled)
+▲ [intersecting] Lamp post and Bench cut through each other deeply: their surfaces cross 32+ time(s) around (-5.97, 0.45, 2.08), overlap 0.5 x 0.95 x 0.3.
+    fix: move Lamp post by +0.3 along z (or Bench by -0.3) to clear their boxes
+▲ [z-fighting] Road and Ground lie in one plane (y = 0) over about 240 square units: the depth buffer cannot tell them apart and they flicker.
+    fix: move Road 0.03 off the plane (along its normal [0, 1, 0]), or set polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 on its material
+▲ [scale] Tree is 0.09 units at its largest; a tree is 4-60 m: about 44x too small.
+    fix: Tree.scale.multiplyScalar(44) (or fix the units where the model is exported)
+▲ [black] Robot renders black (luma 1/255) although its material colour is light (0.723) and the frame is not dark: it is metal (metalness 1) with no environment map to reflect, so it shows black.
+    fix: give the scene an environment (scene.environment = pmrem.fromScene(new RoomEnvironment()).texture) or lower Robot's metalness
+Claims: 4/10 hold
+  ✗ Car on Road (0.75 into Road)
+      fix: raise Car by 0.75
+  ✗ Crate on Table (0.3 above Table)
+      fix: lower Crate by 0.3
+  ✓ Lamp post near Bench within 2 (boxes touch or overlap)
+  ✗ Lamp post not intersecting Bench (surfaces cross, overlap 0.3 along z)
+      fix: move Lamp post by +0.36 along z to clear Bench
+  ✗ Robot faces camera (165° off, measured on its +Z)
+      fix: Robot.lookAt(camera.position), or turn it to rotation.y ≈ -0.266 rad in world space (a model made facing -Z needs + Math.PI)
+  ✗ Robot lit (luma 1/255)
+      fix: light Robot: a light that reaches it, scene.environment, or check its normals and metalness
+  ✗ Tree height 4..30 (height 0.09)
+      fix: Tree.scale.multiplyScalar(44.4) for height 4
+  ✓ Car real size (4.2 at its largest; a car is 3.4-5.3 m)
+  ✓ Bench left of Car (x -6 vs 0 across the view)
+  ✓ count Wheel == 4 (4 match)
+Objects (size w x h x d; bottom; resting on):
+  Ground: 40 x 0 x 40; y 0; ground
+  Road: 6 x 0 x 40; y 0; on Ground
+  Car: 4.2 x 1.5 x 1.9; y -0.75; 0.75 into Road
+  ...
+```
+
+Exit code 1: six claims of the spec failed. On `examples/layout-mistakes-fixed` the same
+spec gives `Threesmith layout: OK`, no findings and 10/10 claims.
+Worth knowing: `--expect <claim...>` adds claims (`"Crate on Table"`, `"Lamp left of
+Bench"`, `"Robot faces camera"`, `"Car upright"`, `"Car real size"`, `"Tree height 4..12"`,
+`"count Tree* >= 3"`, and `look`'s `"car visible >= 5%"`); `--allow <glob...>` leaves
+objects alone that float on purpose; `--checks floating,sunk` picks the automatic checks;
+`--strict` exits 1 on any finding. The guide: [layout.md](layout.md).
 
 ## inspect
 
