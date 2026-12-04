@@ -39,8 +39,12 @@ export interface LayoutUnit {
   /** Centre in camera space: x right, y up, depth in front of the camera. */
   cam?: Vec3 | null;
   points?: number;
-  /** Nothing under any of its lowest points: it is (part of) the ground. */
+  /** Nothing under any of its lowest points, nothing over them, and it is the lowest such object: it is (part of) the ground. */
   ground?: boolean;
+  /** Nothing under its lowest points, but it is this high above the ground: in the air or past the edge of the ground. */
+  air?: number;
+  /** Nothing under its lowest points, and this object lies over them: it is buried. */
+  buried?: string;
   /** Under its lowest points: the closest surface (on), the smallest and largest gap; a negative gap is below the surface. */
   support?: { on: string; min: number; max: number; hits: number };
   below?: { name: string; gap: number }[];
@@ -220,11 +224,16 @@ function things(f: LayoutFacts): Thing[] {
 }
 
 /** Objects first, then parts; exact, then any case, then (for a glob) every match, then the first name that contains it. */
-function findAll(all: Thing[], name: string): Thing[] {
+function findAll(all: Thing[], name: string, loose = true): Thing[] {
   const n = name.trim();
   if (isGlob(n)) return all.filter((t) => globMatch(n, t.name));
-  const exact = all.find((t) => t.name === n) ?? all.find((t) => t.name.toLowerCase() === n.toLowerCase()) ?? all.find((t) => t.name.toLowerCase().includes(n.toLowerCase()));
+  const exact = all.find((t) => t.name === n) ?? all.find((t) => t.name.toLowerCase() === n.toLowerCase()) ?? (loose ? all.find((t) => wordsOf(t.name).includes(wordsOf(n))) : undefined);
   return exact ? [exact] : [];
+}
+
+/** " car body " for "CarBody_2": the words of a name, for matching whole words ("Car" is not in "Carpet"). */
+function wordsOf(name: string): string {
+  return ` ${name.slice(0, 200).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join(" ")} `;
 }
 
 function nearestNames(all: Thing[], name: string): string {
@@ -254,7 +263,7 @@ export interface RealSize {
 
 /** How big a thing with this name is in the real world (the archetype library), and how far off the object is. */
 export function realSize(name: string, box: Box6): RealSize | undefined {
-  const words = name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.#\d]+/g, " ").trim();
+  const words = name.slice(0, 120).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.#\d]+/g, " ").trim();
   if (!words || GENERIC.has(words.toLowerCase())) return undefined;
   const id = identify(words);
   const m = id.matches[0];
@@ -284,8 +293,16 @@ export function layoutFindings(f: LayoutFacts, look?: LookReport, opts: { allow?
   const byName = new Map(f.units.map((u) => [u.name, u]));
 
   for (const u of f.units) {
-    if (!u.box || !u.support || u.ground || allowed(allow, u.name)) continue;
-    const h = u.box[4] - u.box[1];
+    if (!u.box || allowed(allow, u.name)) continue;
+    const h0 = u.box[4] - u.box[1];
+    if (u.buried && on.has("sunk")) {
+      out.push({ severity: "warn", rule: "sunk", objects: [u.name, u.buried], message: `${u.name} is buried: it lies inside or under ${u.buried}, with nothing to stand on.`, fix: `raise ${u.name} above ${u.buried}'s surface, or remove it` });
+    }
+    if (u.air !== undefined && !u.buried && on.has("floating") && u.air > tol && u.air <= Math.max(2 * h0, tol * 4)) {
+      out.push({ severity: "warn", rule: "floating", objects: [u.name], message: `${u.name} hangs ${n(u.air)} above the ground with nothing under it (past the edge of the ground, or no surface below).`, fix: `lower ${u.name} by ${n(u.air)} onto a surface, or add one under it` });
+    }
+    if (!u.support || u.ground) continue;
+    const h = h0;
     const s = u.support;
     // floating: no lowest point touches; near enough to be a mistake (higher than twice its height is in the air on purpose)
     if (on.has("floating") && s.min > tol && s.min <= Math.max(2 * h, tol * 4)) {
@@ -321,7 +338,8 @@ export function layoutFindings(f: LayoutFacts, look?: LookReport, opts: { allow?
       // an object sunk into the thing it stands on is already reported as sunk
       if ((A?.support?.on === x.b && A.support.max < -tol) || (B?.support?.on === x.a && B.support.max < -tol)) continue;
       const smaller = A?.box && B?.box ? Math.min(...dims(A.box), ...dims(B.box)) : 0;
-      const deep = smaller > 0 && x.depth >= 0.25 * smaller;
+      const pen = Math.min(...x.overlap.filter((o) => o > tol), x.depth);
+      const deep = smaller > 0 && pen >= 0.25 * smaller;
       const dir = x.sign > 0 ? "+" : "-";
       out.push({
         severity: "warn",
@@ -448,7 +466,9 @@ export function parseRange(text: string): Range | undefined {
       const a = num(t.slice(op.length));
       if (!Number.isFinite(a)) return undefined;
       const test = op === ">=" ? (x: number) => x >= a : op === "<=" ? (x: number) => x <= a : op === ">" ? (x: number) => x > a : op === "<" ? (x: number) => x < a : (x: number) => Math.abs(x - a) <= Math.max(1e-6, Math.abs(a) * 0.01);
-      return { test, text: `${op} ${a}`, nearest: (x) => (test(x) ? x : a) };
+      // a strict bound is never reached: aim just past it (1%)
+      const past = Math.max(1e-6, Math.abs(a) * 0.01);
+      return { test, text: `${op} ${a}`, nearest: (x) => (test(x) ? x : op === ">" ? a + past : op === "<" ? a - past : a) };
     }
   }
   let pctAt = t.indexOf("±");
@@ -680,8 +700,9 @@ function unaryJudge(what: Unary, A: Thing, f: LayoutFacts, look: LookReport | un
     case "floats": {
       const u = A.unit;
       if (!u) return { ok: false, value: "a part: name the whole object" };
-      if (u.ground) return { ok: true, value: "it is the ground (nothing under it)" };
-      if (!u.support) return { ok: false, value: "nothing measured under it" };
+      if (u.buried) return { ok: false, value: `buried: inside or under ${u.buried}`, ...(what === "grounded" ? { fix: `raise ${A.name} above ${u.buried}'s surface` } : {}) };
+      if (u.ground) return { ok: what === "grounded", value: "it is the ground (nothing under it)" };
+      if (!u.support) return { ok: what === "floats" && u.air !== undefined, value: u.air !== undefined ? `${n(u.air)} above the ground, nothing under it` : "nothing measured under it", ...(what === "grounded" && u.air !== undefined ? { fix: `lower ${A.name} by ${n(u.air)} onto a surface, or add one under it` } : {}) };
       const g = u.support.min;
       const grounded = g <= tol && u.support.max >= -tol;
       const ok = what === "grounded" ? grounded : g > tol;
@@ -722,9 +743,12 @@ export function judgeLayout(f: LayoutFacts, look: LookReport | undefined, claims
     }
     if (p.kind === "count") {
       const k = all.filter((t) => globMatch(p.glob, t.name)).length;
-      return { text, ok: p.range.test(k), value: `${k} match` };
+      const ok = p.range.test(k);
+      // only the largest objects are read (max_objects): the count is of those
+      return { text, ok, value: `${k} match${f.skipped ? ` (of the ${f.units.length} objects read; ${f.skipped} smaller ones were not)` : ""}`, ...(!ok && f.skipped ? { fix: "raise max_objects (up to 200) so every object is read" } : {}) };
     }
     const As = findAll(all, p.a);
+    const LIMIT = 200;
     if (p.kind === "unary" && (p.what === "exists" || p.what === "missing")) {
       const exists = As.length > 0;
       const want = (p.what === "exists") !== p.not;
@@ -734,12 +758,14 @@ export function judgeLayout(f: LayoutFacts, look: LookReport | undefined, claims
     let Bs: Thing[] = [];
     let toCamera = false;
     if (p.kind === "relation") {
-      Bs = findAll(all, p.b);
+      // "camera" is the camera unless an object is named exactly that
+      Bs = findAll(all, p.b, false);
       if (!Bs.length && p.b.toLowerCase() === "camera" && f.camera) toCamera = true;
-      else if (!Bs.length) return { text, ok: false, value: `no object "${p.b}"${nearestNames(all, p.b)}` };
+      else if (!Bs.length) Bs = findAll(all, p.b);
+      if (!Bs.length && !toCamera) return { text, ok: false, value: `no object "${p.b}"${nearestNames(all, p.b)}` };
     }
     const results: { a: string; ok: boolean; value: string; fix?: string }[] = [];
-    for (const A of As.slice(0, 50)) {
+    for (const A of As.slice(0, LIMIT)) {
       let r: { ok: boolean; value: string; fix?: string };
       if (p.kind === "measure") {
         if (!A.box) r = { ok: false, value: "no triangles to measure" };
@@ -760,7 +786,7 @@ export function judgeLayout(f: LayoutFacts, look: LookReport | undefined, claims
         if (!others.length) r = { ok: false, value: `${A.name} is ${p.b}` };
         else {
           // against several objects (a glob), a relation holds when it holds against all of them; "not" when against none
-          const each = others.slice(0, 50).map((B) => ({ B, r: relate(p.rel, A, B, f, p.within) }));
+          const each = others.slice(0, LIMIT).map((B) => ({ B, r: relate(p.rel, A, B, f, p.within) }));
           const bad = p.not ? each.find((x) => x.r.ok) : each.find((x) => !x.r.ok);
           r = bad ? { ok: false, value: `${others.length > 1 ? `${bad.B.name}: ` : ""}${bad.r.value}`, ...(!p.not && bad.r.fix ? { fix: bad.r.fix } : {}) } : { ok: true, value: each[0]!.r.value };
           if (p.not) r = bad ? { ok: false, value: r.value, fix: notFix(p.rel, A.name, bad.B.name, f) } : { ok: true, value: each[0]!.r.value };
@@ -771,9 +797,10 @@ export function judgeLayout(f: LayoutFacts, look: LookReport | undefined, claims
     }
     const failed = results.filter((x) => !x.ok);
     const many = results.length > 1;
-    if (!failed.length) return { text, ok: true, value: many ? `all ${results.length} hold` : results[0]!.value };
+    const unseen = As.length - results.length;
+    if (!failed.length) return { text, ok: true, value: many ? `all ${results.length} hold${unseen > 0 ? ` (${unseen} more matches not checked)` : ""}` : results[0]!.value };
     const first = failed[0]!;
-    return { text, ok: false, value: many ? `${failed.length} of ${results.length} fail; ${first.a}: ${first.value}` : first.value, ...(first.fix ? { fix: first.fix } : {}) };
+    return { text, ok: false, value: many ? `${failed.length} of ${results.length} fail${unseen > 0 ? ` (${unseen} more not checked)` : ""}; ${first.a}: ${first.value}` : first.value, ...(first.fix ? { fix: first.fix } : {}) };
   });
 }
 
@@ -861,6 +888,35 @@ export function parseLayoutSpec(text: string, file = "spec"): LayoutSpec {
 
 /* ------------------------------------------------------------------------------------------------ run */
 
+const NAME_MAX = 120;
+
+/** Object names come from the page and can be any length: cut every one short before anything walks or prints them. */
+export function boundFacts(f: LayoutFacts): LayoutFacts {
+  const c = (x: string): string => (typeof x === "string" && x.length > NAME_MAX ? `${x.slice(0, NAME_MAX)}...` : x);
+  for (const u of f.units ?? []) {
+    u.name = c(u.name);
+    if (u.support) u.support.on = c(u.support.on);
+    if (u.buried) u.buried = c(u.buried);
+    if (u.below) for (const b of u.below) b.name = c(b.name);
+  }
+  for (const n of f.nodes ?? []) {
+    n.name = c(n.name);
+    if (n.of) n.of = c(n.of);
+  }
+  for (const x of f.intersections ?? []) {
+    x.a = c(x.a);
+    x.b = c(x.b);
+  }
+  for (const z of f.zfight ?? []) {
+    z.a = c(z.a);
+    z.b = c(z.b);
+    z.meshA = c(z.meshA);
+    z.meshB = c(z.meshB);
+  }
+  if (f.triangles?.capped) f.triangles.capped = f.triangles.capped.map(c);
+  return f;
+}
+
 /** Opens the page headless, lets it run (and the steps), reads the world and the frame, and judges both. */
 export async function layout(opts: LayoutOptions): Promise<LayoutResult> {
   const o = await openRunPage(opts);
@@ -872,7 +928,7 @@ export async function layout(opts: LayoutOptions): Promise<LayoutResult> {
       await settle(o.page, opts.wait ?? 1500);
       if (opts.steps?.length) await runSteps(o, opts.steps);
       await settle(o.page, 50);
-      facts = (await o.page.evaluate(layoutEval({ maxObjects, tolerance: opts.tolerance ?? 0, triangleCap: opts.triangleCap ?? 300_000 }))) as LayoutFacts;
+      facts = boundFacts((await o.page.evaluate(layoutEval({ maxObjects, tolerance: opts.tolerance ?? 0, triangleCap: opts.triangleCap ?? 300_000 }))) as LayoutFacts);
       // the frame (three_look's numbers) only when something needs it: the black check, or a claim about light or the frame
       const lookClaims = (opts.expect ?? []).some((c) => { const p = parseLayoutClaim(c); return p.kind === "look" || (p.kind === "unary" && p.what === "lit"); });
       // the frame costs a render per object: only when an object can render black (metal without an environment, no normals)
@@ -911,10 +967,14 @@ export function formatLayout(r: Pick<LayoutResult, "ok" | "clean" | "url" | "fac
   if (f.found && f.units.length && !r.findings.some((x) => x.severity !== "info")) out.push("No layout problems found: nothing floats, sinks, cuts through, z-fights or is far off its real size.");
   if (r.claims.length) {
     out.push(`Claims: ${r.claims.filter((c) => c.ok).length}/${r.claims.length} hold`);
-    for (const c of r.claims) {
-      out.push(`  ${c.ok ? "✓" : "✗"} ${c.text} (${c.value})`);
-      if (!c.ok && c.fix) out.push(`      fix: ${c.fix}`);
+    // the failed ones first, at most 100 lines of claims, each cut at 400 characters
+    const clip = (x: string): string => (x.length > 400 ? `${x.slice(0, 400)}...` : x);
+    const shown = [...r.claims.filter((c) => !c.ok), ...r.claims.filter((c) => c.ok)].slice(0, 100);
+    for (const c of shown) {
+      out.push(`  ${c.ok ? "✓" : "✗"} ${clip(c.text)} (${clip(c.value)})`);
+      if (!c.ok && c.fix) out.push(`      fix: ${clip(c.fix)}`);
     }
+    if (r.claims.length > shown.length) out.push(`  +${r.claims.length - shown.length} more claim(s)`);
   }
   const objs = f.units.filter((u) => u.box);
   const ocap = opts.maxObjects ?? 12;
@@ -922,7 +982,7 @@ export function formatLayout(r: Pick<LayoutResult, "ok" | "clean" | "url" | "fac
     out.push("Objects (size w x h x d; bottom; resting on):");
     for (const u of objs.slice(0, ocap)) {
       const d = dims(u.box!);
-      const rest = u.ground ? "ground" : u.support ? (u.support.min > (f.tolerance ?? 0) ? `${n(u.support.min)} above ${u.support.on}` : u.support.max < -(f.tolerance ?? 0) ? `${n(-u.support.min)} into ${u.support.on}` : `on ${u.support.on}`) : "-";
+      const rest = u.ground ? "ground" : u.buried ? `buried in ${u.buried}` : u.air !== undefined ? `${n(u.air)} above the ground, nothing under it` : u.support ? (u.support.min > (f.tolerance ?? 0) ? `${n(u.support.min)} above ${u.support.on}` : u.support.max < -(f.tolerance ?? 0) ? `${n(-u.support.min)} into ${u.support.on}` : `on ${u.support.on}`) : "-";
       out.push(`  ${u.name}: ${d.map(n).join(" x ")}; y ${n(u.box![1])}; ${rest}`);
     }
     if (objs.length > ocap) out.push(`  +${objs.length - ocap} more`);

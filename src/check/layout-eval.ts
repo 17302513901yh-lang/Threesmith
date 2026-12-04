@@ -162,12 +162,17 @@ ${unitsJs(max)}
       const e = -1e-7;
       if (l1 < e || l2 < e || l3 < e) continue;
       const y = l1 * ay + l2 * by + l3 * cy;
-      const inRange = dir < 0 ? y <= y0 + tol * 0.01 : y > y0 + tol * 0.01 && y <= yMax;
-      // the nearer surface; on a tie (a road on the ground) the object with the smaller footprint
-      const tie = who >= 0 && Math.abs(y - best) <= tol * 0.01 && footprint(u) < footprint(who);
+      // upward, a surface level with y0 counts too: a bottom face there is the object's own footing, and a point on it is
+      // not inside the object above
+      const inRange = dir < 0 ? y <= y0 + tol * 0.01 : y > y0 - tol * 0.5 && y <= yMax;
+      const candUp = ((bz - az) * (cx - ax) - (bx - ax) * (cz - az)) > 0;
+      const same = who >= 0 && Math.abs(y - best) <= tol * 0.01;
+      // the nearer surface; on a tie (a road on the ground) the object with the smaller footprint; going up, a down-facing
+      // surface wins a tie (the ground under a bench's bottom face does not make a pole through the bench sunk)
+      const tie = same && (footprint(u) < footprint(who) || (dir > 0 && !candUp && up));
       if (inRange && (tie || (dir < 0 ? y > best + tol * 0.01 : y < best - tol * 0.01) || who < 0)) {
         best = y; who = u;
-        up = ((bz - az) * (cx - ax) - (bx - ax) * (cz - az)) > 0;
+        up = candUp;
       }
     }
     return who < 0 ? null : { y: best, unit: who, up };
@@ -211,7 +216,7 @@ ${unitsJs(max)}
       for (let i = 0; chosen.size < 24 && i < 20; i++) chosen.add(Math.floor((i + 0.5) * pts.length / 20));
       pick = [...chosen].map((i) => pts[i]);
     }
-    let dMin = Infinity, dMax = -Infinity, hits = 0, bestAbs = Infinity, on = -1;
+    let dMin = Infinity, dMax = -Infinity, hits = 0, bestAbs = Infinity, on = -1, coverAt = -1;
     const below = new Map();
     for (const p of pick) {
       // inside or under another object's up-facing surface: sunk by the distance to it; else the gap to the surface below
@@ -227,7 +232,13 @@ ${unitsJs(max)}
       if (!prev) below.set(hit.unit, [d, d]); else { prev[0] = Math.min(prev[0], d); prev[1] = Math.max(prev[1], d); }
     }
     entry.points = pick.length;
-    entry.ground = hits === 0;
+    // nothing under it: the ground, unless something solid lies over its base (buried) or it is not the lowest (in the air)
+    entry.ground = false;
+    if (!hits) {
+      entry.bare = true;
+      for (const p of pick) { const cover = ray(p[0], p[2], p[1], ui, 1, Infinity); if (cover && cover.up) { coverAt = cover.unit; break; } }
+      if (coverAt >= 0) entry.buried = list[coverAt].name;
+    }
     if (hits) {
       entry.support = { on: list[on].name, min: r(dMin), max: r(dMax), hits };
       // per object under it: the gap (lowest point above its surface), or how deep (every point under its surface, negative)
@@ -235,6 +246,15 @@ ${unitsJs(max)}
       entry.below = [...below].sort((a, b) => Math.abs(gapOf(a[1])) - Math.abs(gapOf(b[1]))).slice(0, 4).map(([k, m]) => ({ name: list[k].name, gap: r(gapOf(m)) }));
     }
     unitsOut.push(entry);
+  }
+  // the ground is the lowest of the objects with nothing under them and nothing over them; the others with nothing under
+  // them are in the air (or past the edge of the ground), by how much higher than the ground
+  let groundY = Infinity;
+  for (const e of unitsOut) if (e.bare && !e.buried && e.box) groundY = Math.min(groundY, e.box[1]);
+  for (const e of unitsOut) {
+    if (!e.bare || e.buried) continue;
+    if (e.box[1] <= groundY + tol * 5) e.ground = true;
+    else e.air = r(e.box[1] - groundY);
   }
   out.units = unitsOut;
   // named parts inside objects (and the objects themselves), for claims about a part
@@ -285,7 +305,18 @@ ${unitsJs(max)}
       const a = unitInfo[i].box, b = unitInfo[j].box;
       const R = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2]), Math.min(a[3], b[3]), Math.min(a[4], b[4]), Math.min(a[5], b[5])];
       const ov = [R[3] - R[0], R[4] - R[1], R[5] - R[2]];
-      if (ov[0] <= tol || ov[1] <= tol || ov[2] <= tol) continue;
+      // the boxes overlap by more than the tolerance on every axis, or (a plane, a pane, a sign) on all but one axis along
+      // which one of them is itself flat
+      const thinAx = [0, 1, 2].filter((k) => ov[k] <= tol);
+      if (thinAx.length > 1) continue;
+      if (thinAx.length === 1) {
+        // the flat one must be spanned by the other (a pole through a wall); resting on it or sunk into it by less than the tolerance is not a cut
+        const k = thinAx[0];
+        const fa = a[k + 3] - a[k] <= tol, fb = b[k + 3] - b[k] <= tol;
+        if (!fa && !fb) continue;
+        const F = fa ? a : b, O = fa ? b : a;
+        if (!(O[k] < F[k] - tol && O[k + 3] > F[k + 3] + tol)) continue;
+      }
       const ta = [], tb = [];
       for (let t = unitInfo[i].start; t < unitInfo[i].end; t++) if (triIn(t, R)) ta.push(t);
       for (let t = unitInfo[j].start; t < unitInfo[j].end; t++) if (triIn(t, R)) tb.push(t);
@@ -310,10 +341,16 @@ ${unitsJs(max)}
         }
       }
       if (!found) continue;
-      // the smallest push that separates the boxes
-      let axis = 0; for (let k = 1; k < 3; k++) if (ov[k] < ov[axis]) axis = k;
-      const ca = center(a), cb = center(b);
-      out.intersections.push({ a: A.name, b: B.name, depth: r(ov[axis]), axis: 'xyz'[axis], sign: ca[axis] >= cb[axis] ? 1 : -1, at: at.map((x) => r(x / found)), crossings: found, overlap: ov.map(r) });
+      // the smallest push of A that separates the boxes (along an axis they overlap on by more than the tolerance)
+      let axis = -1, push = Infinity, sign = 1;
+      for (let k = 0; k < 3; k++) {
+        if (ov[k] <= tol) continue;
+        const up = b[k + 3] - a[k], down = a[k + 3] - b[k];
+        const m = Math.min(up, down);
+        if (m < push) { push = m; axis = k; sign = up <= down ? 1 : -1; }
+      }
+      if (axis < 0) continue;
+      out.intersections.push({ a: A.name, b: B.name, depth: r(push), axis: 'xyz'[axis], sign, at: at.map((x) => r(x / found)), crossings: found, overlap: ov.map(r) });
       if (out.intersections.length >= 60) break;
     }
     if (out.intersections.length >= 60) break;

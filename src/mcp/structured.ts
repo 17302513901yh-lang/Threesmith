@@ -121,19 +121,22 @@ export const LayoutOutput = {
   claims: z.array(z.object({ text: z.string(), ok: z.boolean(), value: z.string(), fix: z.string().optional() })),
 };
 
+const clip = (x: string): string => (x.length > 400 ? `${x.slice(0, 400)}...` : x);
+
 export function layoutData(r: LayoutResult, cap: number) {
   const findings = r.findings.slice(0, cap).map((f) => strip({ severity: f.severity, rule: f.rule, message: f.message, fix: f.fix }) as Item);
   return {
     ok: r.ok,
-    errors: r.findings.filter((f) => f.severity === "error").length + r.claims.filter((c) => !c.ok).length,
+    errors: r.findings.filter((f) => f.severity === "error").length + r.claims.filter((c) => !c.ok).length + r.issues.filter((i) => i.severity === "error").length + (r.facts.found ? 0 : 1),
     warnings: r.findings.filter((f) => f.severity === "warn").length,
     findings,
-    truncated: Math.max(0, r.findings.length - cap),
+    truncated: Math.max(0, r.findings.length - cap) + Math.max(0, r.claims.length - 200),
     status: (!r.ok ? "FAIL" : r.clean ? "OK" : "WARN") as "OK" | "WARN" | "FAIL",
     url: r.url,
     objects: r.facts.units.length,
     size: r.facts.size ?? null,
     tolerance: r.facts.tolerance ?? null,
-    claims: r.claims.slice(0, 200).map((c) => strip({ text: c.text, ok: c.ok, value: c.value, fix: c.fix })),
+    // the failed claims first, at most 200, each cut at 400 characters
+    claims: [...r.claims.filter((c) => !c.ok), ...r.claims.filter((c) => c.ok)].slice(0, 200).map((c) => strip({ text: c.text, ok: c.ok, value: clip(c.value), fix: c.fix === undefined ? undefined : clip(c.fix) })),
   };
 }

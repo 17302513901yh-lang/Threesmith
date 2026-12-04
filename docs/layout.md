@@ -87,7 +87,7 @@ Exit codes: 1 when a claim fails, the page has an error or there is no scene; wi
 | `sunk` | Every lowest point is inside or under another object's upward surface; the fix says when the origin is at the centre (half its height) | a ray up from each lowest point: an up-facing surface first means it is buried, a down-facing one (a bench seat) means it is in the open |
 | `intersecting` | The surfaces of two objects cross (a lamp post through a bench); an object inside a hollow one (a chair in a house) is fine | triangle against triangle in the region where their boxes overlap, with the smallest move that clears the boxes |
 | `z-fighting` | Two surfaces of different meshes lie in one plane and overlap, closer than the depth buffer can tell apart at that distance | triangle planes grouped by normal and offset, overlap sampled, against four steps of the 24-bit depth buffer of the camera (perspective, orthographic or logarithmic) |
-| `scale`, `scene-scale` | An object far (4x or more) from the real size of the thing its name says, or a whole scene in centimetres | the archetype library of `threesmith model identify` (car 3.4-5.3 m, tree 4-60 m, ...), only for names it knows exactly |
+| `scale` | An object far (4x or more) from the real size of the thing its name says, or a whole scene in centimetres | the archetype library of `threesmith model identify` (car 3.4-5.3 m, tree 4-60 m, ...), only for names it knows exactly |
 | `black` | A lit object with a light material colour that renders black in a frame that is not dark | the frame of `threesmith look`, measured when an object is metal without an environment map or has no normals |
 
 Objects are named the way `look` names them: a named object counts as one (a loaded model, a group called `Car`), so

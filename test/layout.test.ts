@@ -1,11 +1,13 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { findChromium } from "../src/check/browser.js";
 import {
+  boundFacts,
   formatLayout,
   globMatch,
   judgeLayout,
@@ -21,6 +23,7 @@ import {
 } from "../src/check/layout.js";
 import type { LookReport } from "../src/check/look.js";
 import { createServer } from "../src/mcp/server.js";
+import { layoutData } from "../src/mcp/structured.js";
 import { gamePage } from "./run-helpers.js";
 
 const have = !!findChromium();
@@ -241,6 +244,76 @@ describe("layout: claims judged on facts", () => {
   });
 });
 
+describe("layout: review fixes", () => {
+  const thing = (u: LayoutUnit[], c: string[], ex: Partial<LayoutFacts> = {}) => judgeLayout(facts(u, ex), undefined, c);
+
+  it("grounded and floats tell the ground from objects with nothing under them, and buried ones are reported", () => {
+    const air = unit("Box2", [39, 3, -1, 41, 5, 1], { air: 3, ground: false });
+    const crate = unit("Crate", [-0.5, -1.7, -0.5, 0.5, -0.7, 0.5], { buried: "Ground", ground: false });
+    const c = thing([ground, air, crate], ["Ground grounded", "Ground floats", "Box2 grounded", "Box2 floats", "Crate grounded", "Crate floats"]);
+    expect(c.map((x) => x.ok)).toEqual([true, false, false, true, false, false]);
+    expect(c[4]!.value).toContain("buried");
+    const f = layoutFindings(facts([ground, air, crate]));
+    expect(f.map((x) => `${x.rule} ${x.objects[0]}`).sort()).toEqual(["floating Box2", "sunk Crate"]);
+    expect(f.find((x) => x.objects[0] === "Box2")!.fix).toContain("lower Box2 by 3");
+  });
+
+  it("an intersection with a flat surface is pushed out by the separating move, not the overlap length", () => {
+    const f = layoutFindings(facts([ground, unit("Bench", [-0.9, 0, -0.25, 0.9, 0.9, 0.25], { support: { on: "Ground", min: 0, max: 0, hits: 4 } }), unit("Pole", [-0.05, 0, -0.05, 0.05, 4, 0.05], { support: { on: "Ground", min: 0, max: 0, hits: 4 } })], { intersections: [{ a: "Pole", b: "Bench", depth: 0.95, axis: "x", sign: 1, at: [0, 0.5, 0], crossings: 8, overlap: [0.1, 0.9, 0.1] }] }));
+    expect(f[0]!.fix).toContain("move Pole by +0.95 along x");
+  });
+
+  it("strict ranges aim past the bound, and the fix passes the claim", () => {
+    const r = parseRange("> 4")!;
+    expect(r.test(r.nearest(2))).toBe(true);
+    const l = parseRange("< 4")!;
+    expect(l.test(l.nearest(6))).toBe(true);
+  });
+
+  it("names match whole words, and 'camera' is the camera unless an object is named exactly that", () => {
+    const carpet = unit("Carpet", [0, 0, 0, 1, 0.02, 1], { support: { on: "Ground", min: 0, max: 0, hits: 4 } });
+    expect(thing([ground, carpet], ["Car missing"])[0]!.ok).toBe(true);
+    expect(thing([ground, carpet], ["Car exists"])[0]!.ok).toBe(false);
+    expect(thing([ground, carpet], ["carpet exists"])[0]!.ok).toBe(true);
+    const robot = unit("Robot", [0, 0, 0, 1, 2, 1], { position: [0, 1, 0], forward: [0, 0, 1], support: { on: "Ground", min: 0, max: 0, hits: 4 } });
+    const sec = unit("Security Camera", [0, 2, -10, 0.5, 2.5, -9.5], { position: [0, 2, -10] });
+    const f = facts([ground, robot, sec], { camera: { type: "PerspectiveCamera", position: [0, 1, 10], forward: [0, 0, -1], near: 0.1, far: 100, ortho: false, logDepth: false } });
+    expect(judgeLayout(f, undefined, ["Robot faces camera"])[0]!.ok).toBe(true);
+  });
+
+  it("count says when objects were skipped; globs report how many matches were not checked", () => {
+    const trees = Array.from({ length: 3 }, (_, i) => unit(`Tree${i}`, [i, 0, 0, i + 1, 4, 1], { support: { on: "Ground", min: 0, max: 0, hits: 4 } }));
+    const c = thing([ground, ...trees], ["count Tree* == 70"], { skipped: 11 })[0]!;
+    expect(c.ok).toBe(false);
+    expect(c.value).toContain("11 smaller");
+    expect(c.fix).toContain("max_objects");
+  });
+
+  it("the structured answer counts page errors, lists failed claims first and flags cut claims", () => {
+    const claims = Array.from({ length: 250 }, (_, i) => ({ text: `c${i}`, ok: i !== 249, value: "v" }));
+    const d = layoutData({ ok: false, clean: false, url: "u", facts: facts([ground]), findings: [], claims, issues: [{ severity: "error", kind: "page-error", message: "boom" } as never] }, 20);
+    expect(d.status).toBe("FAIL");
+    expect(d.errors).toBe(2);
+    expect(d.claims).toHaveLength(200);
+    expect(d.claims[0]!.ok).toBe(false);
+    expect(d.truncated).toBe(50);
+  });
+
+  it("names from the page are cut short, and long claims and values do not flood the text", () => {
+    const long = "Tree ".repeat(100_000);
+    const u = unit(long, [0, 0, 0, 1, 1, 1], { support: { on: long, min: 0.5, max: 0.5, hits: 4 } });
+    const f = boundFacts(facts([u], { intersections: [{ a: long, b: long, depth: 1, axis: "x", sign: 1, at: [0, 0, 0], crossings: 1, overlap: [1, 1, 1] }] }));
+    expect(f.units[0]!.name.length).toBeLessThan(130);
+    expect(f.intersections[0]!.a.length).toBeLessThan(130);
+    const t = formatLayout({ ok: false, clean: false, url: "u", facts: f, findings: [], claims: Array.from({ length: 400 }, (_, i) => ({ text: `claim ${i}`, ok: false, value: "x".repeat(5000) })), issues: [] });
+    expect(t.length).toBeLessThan(100 * 900);
+    expect(t).toContain("+300 more claim(s)");
+    const t0 = Date.now();
+    realSize(long, [0, 0, 0, 1, 1, 1]);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+});
+
 describe.skipIf(!have)("layout (needs Chromium)", () => {
   const repo = resolve(".");
 
@@ -328,7 +401,50 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera));
     expect(log.findings).toEqual([]);
   });
 
-  it("runs from the CLI with a spec, and over MCP with structured output and a spec confined to the project", async () => {
+  it("reads buried and out-of-bounds objects, flat surfaces that are cut through, and the push that separates two boxes", async () => {
+    const dir = gamePage(`import * as THREE from 'three';
+const renderer = new THREE.WebGLRenderer();
+renderer.setSize(400, 300);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 4 / 3, 0.1, 200);
+camera.position.set(0, 12, 30);
+camera.lookAt(0, 0, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+const m = (c) => new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide });
+const add = (name, geo, x, y, z, rot) => { const o = new THREE.Mesh(geo, m(0x778899)); o.name = name; o.position.set(x, y, z); if (rot) o.rotation.x = rot; scene.add(o); return o; };
+add('Ground', new THREE.PlaneGeometry(60, 60), 0, 0, 0, -Math.PI / 2);
+add('Floater', new THREE.BoxGeometry(2, 2, 2), 40, 3, 0);
+add('Crate', new THREE.BoxGeometry(1, 1, 1), -20, -1.2, 10);
+add('Wall', new THREE.PlaneGeometry(6, 3), 10, 1.5, -10);
+add('Pole', new THREE.BoxGeometry(0.2, 0.2, 4), 10, 1, -10);
+add('Bench', new THREE.BoxGeometry(1.8, 0.9, 0.5), -10, 0.45, -10);
+add('Post', new THREE.BoxGeometry(0.1, 4, 0.1), -10, 2, -10);
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+`);
+    const r = await layout({ target: dir, wait: 400, expect: ["Ground grounded", "Floater grounded", "Floater floats", "Crate grounded", "Crate floats", "Pole intersects Wall", "Pole not intersecting Wall"] });
+    expect(r.claims.map((c) => [c.text, c.ok])).toEqual([
+      ["Ground grounded", true],
+      ["Floater grounded", false],
+      ["Floater floats", true],
+      ["Crate grounded", false],
+      ["Crate floats", false],
+      ["Pole intersects Wall", true],
+      ["Pole not intersecting Wall", false],
+    ]);
+    const by = (rule: string, a: string) => r.findings.find((x) => x.rule === rule && x.objects[0] === a);
+    expect(by("sunk", "Crate")!.message).toContain("buried");
+    expect(by("floating", "Floater")).toBeDefined();
+    // the post stands on the ground through the bench: it cuts through it, it is not sunk into it
+    expect(r.findings.some((x) => x.rule === "sunk" && x.objects[0] === "Post")).toBe(false);
+    const cut = r.facts.intersections.find((x) => [x.a, x.b].includes("Post") && [x.a, x.b].includes("Bench"))!;
+    expect(cut).toBeDefined();
+    // the post is inside the bench's footprint: the push that clears the boxes is 0.25 + 0.05 along z, not its own 0.1 width
+    expect(cut.axis).toBe("z");
+    expect(cut.depth).toBeCloseTo(0.3, 2);
+  });
+
+  it.skipIf(!existsSync("dist/cli.js"))("runs from the CLI with a spec (needs npm run build)", () => {
     const cli = spawnSync("node", ["dist/cli.js", "layout", "examples/layout-mistakes", "--spec", "examples/layout-mistakes/layout.json", "--json"], { encoding: "utf8" });
     expect(cli.status).toBe(1);
     const j = JSON.parse(cli.stdout) as { ok: boolean; claims: { ok: boolean }[]; findings: { rule: string }[] };
@@ -336,7 +452,9 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera));
     expect(j.claims.filter((c) => c.ok).length).toBe(4);
     expect(spawnSync("node", ["dist/cli.js", "layout", "examples/layout-mistakes-fixed", "--spec", "examples/layout-mistakes-fixed/layout.json", "--strict"], { encoding: "utf8" }).status).toBe(0);
     expect(spawnSync("node", ["dist/cli.js", "layout", "examples/demo", "--checks", "gravity"], { encoding: "utf8" }).stderr).toContain('unknown check "gravity"');
+  });
 
+  it("answers over MCP with structured output and a spec confined to the project", async () => {
     const [a, b] = InMemoryTransport.createLinkedPair();
     await createServer({ root: repo }).connect(b);
     const c = new Client({ name: "test", version: "0" });
@@ -348,8 +466,16 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera));
     expect(data.findings.map((x) => x.rule)).toEqual(["floating"]);
     expect(data.findings[0]!.fix).toContain("lower Crate by 0.3");
     expect(data.claims).toHaveLength(10);
-    const outside = await c.callTool({ name: "three_layout", arguments: { target: "examples/demo", spec: "../outside.json" } });
-    expect(outside.isError).toBe(true);
+    // confinement is checked first: the same answer whether the file outside the project exists or not
+    const real = join(mkdtempSync(join(tmpdir(), "tsl-")), "outside.json");
+    writeFileSync(real, "{}");
+    for (const spec of [real, "../no-such-outside.json"]) {
+      const outside = await c.callTool({ name: "three_layout", arguments: { target: "examples/demo", spec } });
+      expect(outside.isError).toBe(true);
+      expect((outside.content as { text: string }[])[0]!.text).toContain("spec must be inside the project");
+    }
+    const none = await c.callTool({ name: "three_layout", arguments: { target: "examples/demo", spec: "examples/no-such.json" } });
+    expect((none.content as { text: string }[])[0]!.text).toContain("spec not found");
     const bad = await c.callTool({ name: "three_layout", arguments: { target: "examples/demo", spec: "package.json" } });
     expect((bad.content as { text: string }[])[0]!.text).toContain('unknown key "name"');
     const missing = await c.callTool({ name: "three_layout", arguments: { target: "examples/no-such-page" } });

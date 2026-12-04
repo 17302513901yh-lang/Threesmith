@@ -944,7 +944,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         allow: z.array(z.string().max(200)).max(100).optional().describe("object names or globs the automatic checks leave alone (a drone that flies, clouds)"),
         checks: z.array(z.enum(AUTO_CHECKS as unknown as [LayoutRule, ...LayoutRule[]])).optional().describe(`automatic checks to run (default all): ${AUTO_CHECKS.join(", ")}`),
         auto: z.boolean().optional().describe("false: judge only the claims (default true)"),
-        tolerance: z.number().min(0).max(1e6).optional().describe("distance in scene units that still counts as touching (default 0.1% of the scene's size)"),
+        tolerance: z.number().min(0).max(1e6).optional().describe("distance in scene units that still counts as touching (0 or left out: 0.1% of the scene's size)"),
         max_objects: z.number().int().min(1).max(200).optional().describe("objects to check at most (default 60, the largest first)"),
         limit: z.number().int().min(1).max(200).optional().describe("findings in the answer at most (default 20 cheap, 60 premium)"),
         seed: seedParam,
@@ -960,9 +960,14 @@ export function createServer(options: ServerOptions = {}): McpServer {
           // a spec is a .json file inside the project (also after following links)
           const file = where(a.spec);
           if (!/\.json$/i.test(file)) return failure(`spec must be a .json file: ${a.spec}`);
+          // confinement first, so the answer does not say whether a file outside the project exists
+          const outside = (root: string, x: string): boolean => {
+            const inside = relative(root, x);
+            return inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside);
+          };
+          if (outside(base, resolve(file))) return failure(`spec must be inside the project (${base}): ${a.spec}`);
           if (!existsSync(file) || !statSync(file).isFile()) return failure(`spec not found: ${a.spec}`);
-          const inside = relative(realpathSync(base), realpathSync(file));
-          if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return failure(`spec must be inside the project (${base}): ${a.spec}`);
+          if (outside(realpathSync(base), realpathSync(file))) return failure(`spec must be inside the project (${base}): ${a.spec}`);
           if (statSync(file).size > 1_000_000) return failure(`spec is larger than 1 MB: ${a.spec}`);
           try {
             spec = parseLayoutSpec(readFileSync(file, "utf8"), a.spec);
@@ -972,6 +977,8 @@ export function createServer(options: ServerOptions = {}): McpServer {
             throw e;
           }
         }
+        // 0 is the default (0.1% of the scene's size), also when it is the argument and the spec has a value
+        const tolerance = a.tolerance || spec.tolerance;
         const r = await layout({
           ...pageOpts({ ...a, entry: a.entry ?? spec.entry, root: a.root ?? spec.root, width: a.width ?? spec.width, height: a.height ?? spec.height }),
           ...clockOpts({ seed: a.seed ?? spec.seed, fixed_dt: a.fixed_dt }),
@@ -981,7 +988,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           allow: [...(spec.allow ?? []), ...(a.allow ?? [])],
           ...(a.checks ?? spec.checks ? { checks: a.checks ?? spec.checks } : {}),
           ...(a.auto === false ? { auto: false } : {}),
-          ...(a.tolerance ?? spec.tolerance ? { tolerance: a.tolerance ?? spec.tolerance } : {}),
+          ...(tolerance ? { tolerance } : {}),
           ...(a.max_objects ?? spec.maxObjects ? { maxObjects: a.max_objects ?? spec.maxObjects } : {}),
         });
         const cap = a.limit ?? (tier === "cheap" ? 20 : 60);
