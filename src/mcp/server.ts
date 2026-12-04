@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -966,11 +966,26 @@ export function createServer(options: ServerOptions = {}): McpServer {
             return inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside);
           };
           if (outside(base, resolve(file))) return failure(`spec must be inside the project (${base}): ${a.spec}`);
-          if (!existsSync(file) || !statSync(file).isFile()) return failure(`spec not found: ${a.spec}`);
-          if (outside(realpathSync(base), realpathSync(file))) return failure(`spec must be inside the project (${base}): ${a.spec}`);
-          if (statSync(file).size > 1_000_000) return failure(`spec is larger than 1 MB: ${a.spec}`);
+          let real: string;
           try {
-            spec = parseLayoutSpec(readFileSync(file, "utf8"), a.spec);
+            real = realpathSync(file);
+          } catch {
+            return failure(`spec not found: ${a.spec}`);
+          }
+          if (outside(realpathSync(base), real)) return failure(`spec must be inside the project (${base}): ${a.spec}`);
+          // open once and look at the open file, not the path
+          let text: string;
+          const fd = openSync(real, "r");
+          try {
+            const st = fstatSync(fd);
+            if (!st.isFile()) return failure(`spec not found: ${a.spec}`);
+            if (st.size > 1_000_000) return failure(`spec is larger than 1 MB: ${a.spec}`);
+            text = readFileSync(fd, "utf8");
+          } finally {
+            closeSync(fd);
+          }
+          try {
+            spec = parseLayoutSpec(text, a.spec);
             if (spec.root) spec.root = resolve(dirname(file), spec.root);
           } catch (e) {
             if (e instanceof LayoutSpecError) return failure(e.message);
