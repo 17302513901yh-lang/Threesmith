@@ -665,7 +665,7 @@ export function buildProgram(): Command {
       if (!r.ok) process.exitCode = 1;
     });
 
-  const model = program.command("model").description("3D models for three.js without Blender: inspect, view, lint, identify, brief, spec, kinds, recipes, library, build");
+  const model = program.command("model").description("3D models for three.js without Blender: code, inspect, needs, view, render, lint, identify, brief, spec, kinds, recipes, library, build");
   model
     .command("code")
     .description("Code that loads a .glb with the decoders it needs and hands back its parts, materials and animations: an ES module, or a React Three Fiber component (--r3f)")
