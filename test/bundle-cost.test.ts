@@ -5,6 +5,7 @@ import { rolldown } from "rolldown";
 import { buildCheck, formatBuild } from "../src/check/build.js";
 import { blankStrings, formatImportCost, importCost, threeParts } from "../src/check/bundle-cost.js";
 import { project, THREE_DIR } from "./helpers.js";
+import { CAN_SYMLINK } from "./model-helpers.js";
 
 function withThree(files: Record<string, string>): string {
   const dir = project(files);
@@ -14,7 +15,7 @@ function withThree(files: Record<string, string>): string {
 }
 
 describe("import cost of three, from the source", () => {
-  it("lists the addons with their size and where they are imported", () => {
+  it.skipIf(!CAN_SYMLINK)("lists the addons with their size and where they are imported", () => {
     const dir = withThree({
       "src/main.js": `import { Scene } from 'three';\nimport { OrbitControls } from 'three/addons/controls/OrbitControls.js';\nimport { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';\n// import { X } from 'three/addons/nope.js';\n`,
       "src/other.js": `import { OrbitControls } from 'three/addons/controls/OrbitControls.js';\nconst { EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js');\n`,
@@ -35,7 +36,7 @@ describe("import cost of three, from the source", () => {
     expect(formatImportCost(c).join("\n")).toMatch(/addons imported .*loaders\/GLTFLoader\.js [\d.]+ KB in \d+ files \(src\/main\.js:3\)/);
   });
 
-  it("flags a namespace that escapes, with file:line, and stays quiet for static members", () => {
+  it.skipIf(!CAN_SYMLINK)("flags a namespace that escapes, with file:line, and stays quiet for static members", () => {
     const dir = withThree({
       "src/ok.js": `import * as THREE from 'three';\nconst m = new THREE.Mesh();\nconsole.log('THREE is loaded', "THREE");\nconst o = { THREE: 1 };\nconst t = \`THREE \${1}\`;\n`,
       "src/bad.js": `import * as THREE from 'three';\nconst m = new THREE.Mesh();\nwindow.THREE = THREE;\nconst K = THREE[name];\n`,
@@ -50,7 +51,7 @@ describe("import cost of three, from the source", () => {
     expect(formatImportCost(c).join("\n")).toContain("1 `import * as THREE` file(s) use only static members");
   });
 
-  it("is right about tree-shaking: the escaping namespace bundles more (measured with rolldown)", async () => {
+  it.skipIf(!CAN_SYMLINK)("is right about tree-shaking: the escaping namespace bundles more (measured with rolldown)", async () => {
     const dir = withThree({
       "a.js": `import * as THREE from 'three';\nconsole.log(new THREE.Vector3(1, 2, 3).length());\n`,
       "b.js": `import * as THREE from 'three';\nglobalThis.T = THREE;\nconsole.log(new THREE.Vector3(1, 2, 3).length());\n`,
@@ -67,7 +68,7 @@ describe("import cost of three, from the source", () => {
     expect(c.issues.map((i) => i.at)).toEqual(["b.js:2"]);
   });
 
-  it("flags 'three' next to 'three/webgpu', and a second three install", () => {
+  it.skipIf(!CAN_SYMLINK)("flags 'three' next to 'three/webgpu', and a second three install", () => {
     const dir = withThree({
       "src/a.js": `import { Mesh } from 'three';\n`,
       "src/b.js": `\nimport { WebGPURenderer } from 'three/webgpu';\nimport { color } from 'three/tsl';\n`,
@@ -114,7 +115,7 @@ describe("import cost of three, from the source", () => {
     ]);
   });
 
-  it("is part of the build check: findings and the bytes per addon from the source map", async () => {
+  it.skipIf(!CAN_SYMLINK)("is part of the build check: findings and the bytes per addon from the source map", async () => {
     const code = "aaaaaaaaaa;bbbbbbbbbbbbbbbbbbbb;";
     // two segments: columns 0 and 11, sources 0 and 1
     const map = { version: 3, sources: ["../node_modules/three/build/three.core.js", "../node_modules/three/examples/jsm/controls/OrbitControls.js"], mappings: "AAAA,WCAA" };

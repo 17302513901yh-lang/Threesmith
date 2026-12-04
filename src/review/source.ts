@@ -31,10 +31,23 @@ const REGEX_AFTER = new Set(["(", ",", "=", ":", "[", "!", "&", "|", "?", "{", "
 const REGEX_AFTER_WORD = /(?:^|[^\w$.])(?:return|typeof|case|in|of|void|delete|throw|new|else|do|yield|await)$/;
 
 /**
- * The end (exclusive) of the regular expression literal that starts at `i`, or -1 when the `/` there is a division
- * (or the closing `/` of a tag). A literal ends on its own line; `/` inside a `[...]` class does not end it.
+ * What regexEnd learned about one text, for a caller that walks it front to back: the last class that ran to the end
+ * of its line without a `]`. Without it a long line of `(/[` is scanned again from every `/`: quadratic.
  */
-export function regexEnd(src: string, i: number): number {
+export interface RegexScan {
+  from: number;
+  to: number;
+}
+
+/** A fresh RegexScan: make one per pass over a text, and pass it to every regexEnd call of that pass. */
+export const regexScan = (): RegexScan => ({ from: -1, to: -1 });
+
+/**
+ * The end (exclusive) of the regular expression literal that starts at `i`, or -1 when the `/` there is a division
+ * (or the closing `/` of a tag). A literal ends on its own line; `/` inside a `[...]` class does not end it. `scan`,
+ * made by regexScan() for this text, keeps a walk over the whole text linear.
+ */
+export function regexEnd(src: string, i: number, scan?: RegexScan): number {
   const next = src[i + 1];
   if (next === undefined || next === "/" || next === "*" || next === ">" || next === "\n") return -1;
   let k = i - 1;
@@ -44,17 +57,30 @@ export function regexEnd(src: string, i: number): number {
     if (!/[a-z]/.test(prev) || !REGEX_AFTER_WORD.test(src.slice(Math.max(0, k - 10), k + 1))) return -1;
   } else if (prev === ">" && src[k - 1] !== "=") return -1; // a tag or a comparison, not `=> /re/`
   let inClass = false;
-  for (let j = i + 1; j < src.length; j++) {
+  let classAt = -1;
+  let j = i + 1;
+  for (; j < src.length; j++) {
     const c = src[j];
-    if (c === "\n") return -1;
+    if (c === "\n") break;
     if (c === "\\") j++;
-    else if (c === "[") inClass = true;
-    else if (c === "]") inClass = false;
+    else if (c === "[") {
+      if (!inClass) {
+        // an earlier scan of this text was inside a class from before here to the end of the line, without a `]`:
+        // this class cannot close either (both scans read the same escapes from here on), so do not scan again
+        if (scan && j >= scan.from && j < scan.to) return -1;
+        classAt = j;
+      }
+      inClass = true;
+    } else if (c === "]") inClass = false;
     else if (c === "/" && !inClass) {
       j++;
       while (j < src.length && /[a-z]/.test(src[j] as string)) j++;
       return j;
     }
+  }
+  if (inClass && scan) {
+    scan.from = classAt;
+    scan.to = Math.min(j, src.length);
   }
   return -1;
 }
@@ -105,6 +131,7 @@ function scanSource(src: string): Scanned {
   let i = 0;
   let from = 0; // start of the pending run of text that is copied as it is
   const n = src.length;
+  const regexes = regexScan();
   while (i < n) {
     const c = src.charCodeAt(i);
     if (c === 47 /* / */) {
@@ -123,7 +150,7 @@ function scanSource(src: string): Scanned {
         i = end;
         from = i;
       } else {
-        const end = regexEnd(src, i);
+        const end = regexEnd(src, i, regexes);
         i = end === -1 ? i + 1 : end;
       }
     } else if (c === 96 /* ` */) {

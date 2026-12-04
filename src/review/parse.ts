@@ -371,13 +371,13 @@ export function loopBodies(f: SourceFile): { start: number; end: number }[] {
 function readLoopBodies(f: SourceFile): { start: number; end: number }[] {
   const out: { start: number; end: number }[] = [];
   const res = [
-    new RegExp(String.raw`function\s+(?:${LOOP_NAMES})\w*\s*\([^)]*\)\s*\{`, "g"),
-    new RegExp(String.raw`(?:const|let|var)\s+(?:${LOOP_NAMES})\w*\s*=\s*(?:async\s*)?(?:function\s*\w*\s*)?\([^)]*\)\s*(?:=>\s*)?\{`, "g"),
-    new RegExp(String.raw`^\s*(?:async\s+)?(?:${LOOP_NAMES})\w*\s*\([^)]*\)\s*\{`, "gm"),
-    /setAnimationLoop\(\s*(?:async\s*)?(?:function\s*\w*\s*)?\([^)]*\)\s*(?:=>\s*)?\{/g,
-    /requestAnimationFrame\(\s*(?:async\s*)?(?:function\s*\w*\s*)?\([^)]*\)\s*(?:=>\s*)?\{/g,
+    new RegExp(String.raw`function\s+(?:${LOOP_NAMES})\w*\s*\([^)]{0,400}\)\s*\{`, "g"),
+    new RegExp(String.raw`(?:const|let|var)\s+(?:${LOOP_NAMES})\w*\s*=\s*(?:async\s*)?(?:function\s*\w*\s*)?\([^)]{0,400}\)\s*(?:=>\s*)?\{`, "g"),
+    new RegExp(String.raw`^\s*(?:async\s+)?(?:${LOOP_NAMES})\w*\s*\([^)]{0,400}\)\s*\{`, "gm"),
+    /setAnimationLoop\(\s*(?:async\s*)?(?:function\s*\w*\s*)?\([^)]{0,400}\)\s*(?:=>\s*)?\{/g,
+    /requestAnimationFrame\(\s*(?:async\s*)?(?:function\s*\w*\s*)?\([^)]{0,400}\)\s*(?:=>\s*)?\{/g,
     // React Three Fiber runs useFrame callbacks every frame
-    /\buseFrame\(\s*(?:async\s*)?(?:function\s*\w*\s*\([^)]*\)|\([^)]*\)\s*=>|[\w$]+\s*=>)\s*\{/g,
+    /\buseFrame\(\s*(?:async\s*)?(?:function\s*\w*\s*\([^)]{0,400}\)|\([^)]{0,400}\)\s*=>|[\w$]+\s*=>)\s*\{/g,
   ];
   for (const re of res) {
     for (const m of f.text.matchAll(re)) {

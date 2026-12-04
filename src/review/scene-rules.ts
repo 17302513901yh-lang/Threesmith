@@ -81,8 +81,8 @@ export function tslImports(f: SourceFile): Map<string, string> {
 function componentBodies(f: SourceFile): { start: number; end: number }[] {
   const out: { start: number; end: number }[] = [];
   const res = [
-    /function\s+[A-Z][\w$]*\s*\([^)]*\)\s*(?::[^{]+)?\{/g,
-    /(?:const|let)\s+[A-Z][\w$]*\s*(?::[^=]+)?=\s*(?:(?:React\.)?(?:memo|forwardRef)\s*\(\s*)?(?:function\s*[\w$]*\s*\([^)]*\)|\([^)]*\)\s*(?::[^=]+)?=>|[\w$]+\s*=>)\s*\{/g,
+    /function\s+[A-Z][\w$]*\s*\([^)]{0,400}\)\s*(?::[^{;]{0,120})?\{/g,
+    /(?:const|let)\s+[A-Z][\w$]*\s*(?::[^=]{0,120})?=\s*(?:(?:React\.)?(?:memo|forwardRef)\s*\(\s*)?(?:function\s*[\w$]*\s*\([^)]{0,400}\)|\([^)]{0,400}\)\s*(?::[^=]{0,120})?=>|[\w$]+\s*=>)\s*\{/g,
   ];
   for (const re of res) {
     for (const m of f.text.matchAll(re)) {

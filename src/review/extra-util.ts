@@ -1,5 +1,5 @@
 import { closeOf, loopBodies, stringEnd } from "./parse.js";
-import { regexEnd, type SourceFile } from "./source.js";
+import { regexEnd, regexScan, type SourceFile } from "./source.js";
 import type { Ctx } from "./types.js";
 
 /**
@@ -15,11 +15,12 @@ export interface Range {
 /** `text` with the contents of every string and regular expression literal blanked (quotes and newlines kept, same length). */
 export function maskStrings(text: string): string {
   const out = text.split("");
+  const regexes = regexScan();
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (c === "/") {
       // a regular expression literal is not code either, and a quote inside one (/"/g) opens no string
-      const end = regexEnd(text, i);
+      const end = regexEnd(text, i, regexes);
       if (end < 0) continue;
       const close = text.lastIndexOf("/", end - 1);
       for (let j = i + 1; j < close; j++) out[j] = " ";

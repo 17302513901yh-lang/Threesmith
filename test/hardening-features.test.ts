@@ -16,7 +16,7 @@ import { play } from "../src/check/play.js";
 import { compileShaders, formatShaders } from "../src/check/shaders.js";
 import { trace } from "../src/check/trace.js";
 import { chromiumCoder, formatTextureReport, type TextureReport } from "../src/gltf/textures.js";
-import { createServer, type ServerOptions } from "../src/mcp/server.js";
+import { createServer, TRACE_LIMIT, type ServerOptions } from "../src/mcp/server.js";
 import { checkData } from "../src/mcp/structured.js";
 import { buildModel } from "../src/model/index.js";
 import { renderModel } from "../src/model/render.js";
@@ -50,6 +50,7 @@ const textOf = (r: unknown): string => (r as { content: { type: string; text?: s
 const isError = (r: unknown): boolean => (r as { isError?: boolean }).isError === true;
 const missingFolder = (): string => join(mkdtempSync(join(tmpdir(), "ts-missing-")), "nope");
 const html = (script: string) => project({ "index.html": `<!doctype html><html><body><canvas id="c" width="300" height="200"></canvas><script>${script}</script></body></html>` });
+/** Links the installed three into `dir`: only in tests that skip without CAN_SYMLINK (Windows without link rights). */
 const withThree = (dir: string): string => {
   mkdirSync(join(dir, "node_modules"), { recursive: true });
   symlinkSync(THREE_DIR, join(dir, "node_modules", "three"), "dir");
@@ -246,7 +247,7 @@ describe("the page limits hold for the probes that start their own Chromium", ()
     return c.signal;
   };
 
-  it("a cancelled call starts no browser", async () => {
+  it.skipIf(!CAN_SYMLINK)("a cancelled call starts no browser", async () => {
     const dir = withThree(project({ "a.js": SHADER }));
     await expect(withSignal(aborted(), () => compileShaders({ path: dir }))).rejects.toBeInstanceOf(CancelledError);
     await expect(withSignal(aborted(), () => renderModel(barrel(dir)))).rejects.toBeInstanceOf(CancelledError);
@@ -257,7 +258,7 @@ describe("the page limits hold for the probes that start their own Chromium", ()
     expect(liveBrowsers()).toBe(0);
   });
 
-  it.skipIf(!have)("a call cancelled while it runs closes its browser", async () => {
+  it.skipIf(!have || !CAN_SYMLINK)("a call cancelled while it runs closes its browser", async () => {
     const dir = withThree(project({ "a.js": SHADER }));
     const runs: (() => Promise<unknown>)[] = [() => compileShaders({ path: dir }), () => renderModel(barrel(dir), { views: 16, size: 256 }), () => chromiumCoder().convert({ data: png(), mime: "image/png", width: 4, height: 4, out: "image/webp", quality: 0.8 })];
     for (const run of runs) {
@@ -270,7 +271,7 @@ describe("the page limits hold for the probes that start their own Chromium", ()
     }
   }, 60_000);
 
-  it.skipIf(!have)("the deadline ends the shader compile, the model render and the texture coder", async () => {
+  it.skipIf(!have || !CAN_SYMLINK)("the deadline ends the shader compile, the model render and the texture coder", async () => {
     const dir = withThree(project({ "a.js": SHADER }));
     process.env.THREESMITH_PAGE_DEADLINE_MS = "1";
     await expect(compileShaders({ path: dir })).rejects.toThrow(/took more than .* and was stopped/);
@@ -541,7 +542,7 @@ describe("answers of the new features are capped", () => {
     expect(data.a11y).toHaveLength(10);
   });
 
-  it.skipIf(!have)("a draw trace is paged, through the MCP tool too", async () => {
+  it.skipIf(!have || !CAN_SYMLINK)("a draw trace is paged, through the MCP tool too", async () => {
     const dir = withThree(
       project({
         "index.html": `<!doctype html><html><body><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script><script type="module">
@@ -560,6 +561,11 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera));
     const text = textOf(await c.callTool({ name: "three_perf", arguments: { target: ".", trace: true, trace_limit: 5, trace_offset: 20 } }));
     expect(text).toMatch(/draws 21-25 of 120: offset 25 shows the next 5/);
     expect(text.length).toBeLessThan(6000);
+    // without trace_limit each tier lists what the schema text says
+    for (const tier of ["cheap", "premium"] as const) {
+      const p = await client({ root: dir, tier });
+      expect(textOf(await p.callTool({ name: "three_perf", arguments: { target: ".", trace: true } })), tier).toContain(`draws 1-${TRACE_LIMIT[tier]} of 120`);
+    }
     expect(liveBrowsers()).toBe(0);
   }, 120_000);
 });

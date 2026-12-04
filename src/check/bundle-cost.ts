@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { findThree } from "../api/install.js";
-import { collect, lineOf, regexEnd, type SourceFile } from "../review/source.js";
+import { collect, lineOf, regexEnd, regexScan, type SourceFile } from "../review/source.js";
 import { round } from "./util.js";
 
 /**
@@ -52,6 +52,7 @@ export function blankStrings(text: string): string {
   const out = text.split("");
   let i = 0;
   const n = text.length;
+  const regexes = regexScan();
   while (i < n) {
     const q = text[i];
     if (q === '"' || q === "'" || q === "`") {
@@ -69,7 +70,7 @@ export function blankStrings(text: string): string {
       i = j + 1;
     } else if (q === "/") {
       // a regular expression literal: a quote inside one (/"/g) opens no string
-      const end = regexEnd(text, i);
+      const end = regexEnd(text, i, regexes);
       if (end < 0) i++;
       else {
         const close = text.lastIndexOf("/", end - 1);

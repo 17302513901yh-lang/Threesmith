@@ -155,6 +155,9 @@ export function strictInput(tool: string, shape: Record<string, z.ZodType>): z.Z
   });
 }
 
+/** Draws three_perf's trace lists when trace_limit is not given, per tier (the schema text says the same). */
+export const TRACE_LIMIT: Record<Tier, number> = { cheap: 25, premium: 60 };
+
 /** Characters of spec JSON per answer of three_model_spec. */
 const SPEC_PAGE = 40_000;
 
@@ -984,14 +987,14 @@ export function createServer(options: ServerOptions = {}): McpServer {
         load: z.boolean().optional().describe("also measure the load: ms to the first non-blank frame, waits on shader compiles, long tasks, bytes per asset type (model, texture, script, wasm)"),
         trace: z.boolean().optional().describe("instead of measuring: the draw calls of one frame in order (three object, material, program, triangles, target, GL state set before it), with hints: same geometry + material (instance), one material on many geometries (merge), program ping-pong, redundant state calls"),
         trace_offset: z.number().int().min(0).optional().describe("trace: first draw to list (default 0)"),
-        trace_limit: z.number().int().min(1).max(200).optional().describe("trace: draws to list (default 40)"),
+        trace_limit: z.number().int().min(1).max(200).optional().describe(`trace: draws to list (default ${TRACE_LIMIT.cheap} on the cheap tier, ${TRACE_LIMIT.premium} on premium)`),
       },
       annotations: { ...WRITES, openWorldHint: true },
     },
     async (a) =>
       guard(async () => {
         if (a.trace) {
-          const t = await trace({ ...pageOpts(a), ...(a.wait !== undefined ? { wait: a.wait } : {}), ...(a.steps ? { steps: parsePlaySteps(a.steps) } : {}), ...(a.trace_offset !== undefined ? { offset: a.trace_offset } : {}), limit: a.trace_limit ?? (tier === "cheap" ? 25 : 60) });
+          const t = await trace({ ...pageOpts(a), ...(a.wait !== undefined ? { wait: a.wait } : {}), ...(a.steps ? { steps: parsePlaySteps(a.steps) } : {}), ...(a.trace_offset !== undefined ? { offset: a.trace_offset } : {}), limit: a.trace_limit ?? TRACE_LIMIT[tier] });
           return text(formatTrace(t), !t.ok);
         }
         const both = splitBudget(a.budget);
@@ -1704,10 +1707,10 @@ export function createServer(options: ServerOptions = {}): McpServer {
       {
         title: "Run a Threesmith tool",
         description: `Run one of Threesmith's three.js tools by name: {"tool": "review", "args": {"only_new": true}}. The tools, by set, as name (what it is for):\n${catalogue(leanTools)}\nRead a tool's parameters first with three_help {"tool": name}; a call with a wrong or unknown argument answers with the parameters. Results are the tool's own.`,
-        inputSchema: {
+        inputSchema: strictInput("three", {
           tool: z.string().describe("the tool to run, e.g. review, check, api, doctor (with or without three_)"),
           args: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().describe("the tool's arguments as an object (a JSON string also works), as three_help lists them"),
-        },
+        }),
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       },
       (async ({ tool: name, args }: { tool: string; args?: Record<string, unknown> | string }, extra: unknown) => {
@@ -1724,10 +1727,10 @@ export function createServer(options: ServerOptions = {}): McpServer {
         title: "Threesmith tools and their parameters",
         description:
           'What a Threesmith tool does and takes. {"tool": "review"}: its description and parameters, to read before the first call. {"query": "black screen"}: the tools that match the words, the best one in full. No arguments: every tool, by set. Read-only.',
-        inputSchema: {
+        inputSchema: strictInput("three_help", {
           tool: z.string().optional().describe("a tool name, e.g. review or three_review"),
           query: z.string().optional().describe("words for what you want to do"),
-        },
+        }),
         annotations: READ,
       },
       (async (input: { tool?: string; query?: string }) => {
