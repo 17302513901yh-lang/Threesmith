@@ -2,6 +2,7 @@ import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { findThree } from "../api/install.js";
 import { CHUNK_RENAMES, customChunks, esc, stringEnd } from "./parse.js";
+import { BUFFER_GEOMETRY_PREFIXES } from "./renames.js";
 import { tslImports } from "./scene-rules.js";
 import { collect, type SourceFile } from "./source.js";
 
@@ -52,7 +53,7 @@ const chunk = (old: string, env: Env): string | undefined => (customChunks(env.a
 const CHUNKS = Object.keys(CHUNK_RENAMES).join("|");
 const TSL: Record<string, [string, number]> = { directionToColor: ["packNormalToRGB", 185], colorToDirection: ["unpackRGBToNormal", 185], directionToFaceDirection: ["negateOnBackSide", 185], PI2: ["TWO_PI", 181] };
 
-const BUFFER = "Box|Sphere|Plane|Cylinder|Circle|Cone|Torus|TorusKnot|Ring|Lathe|Extrude|Shape|Tube|Icosahedron|Octahedron|Tetrahedron|Dodecahedron|Polyhedron|Parametric|Capsule|Edges|Wireframe";
+const BUFFER = BUFFER_GEOMETRY_PREFIXES;
 
 export const FIXES: Fix[] = [
   { rule: "buffer-geometry-alias", re: new RegExp(String.raw`\b(${BUFFER})BufferGeometry\b`, "g"), replace: (m) => `${m[1]}Geometry` },

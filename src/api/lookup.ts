@@ -1,5 +1,6 @@
 import { firstSentence } from "./jsdoc.js";
 import type { ApiIndex } from "./index-builder.js";
+import { renamedName } from "../review/renames.js";
 import type { ApiEntry, Member } from "./types.js";
 
 export function levenshtein(a: string, b: string, max = 3): number {
@@ -29,6 +30,21 @@ export function suggest(index: ApiIndex, name: string, limit = 3): string[] {
     if (d <= 3 && (d <= Math.max(1, Math.floor(name.length / 4)) || n.toLowerCase().includes(lower))) scored.push({ n, d });
   }
   return scored.sort((a, b) => a.d - b.d || a.n.length - b.n.length).slice(0, limit).map((s) => s.n);
+}
+
+/**
+ * What the review rules know about a name that is not exported: renamed (with the import of the new name, offered only
+ * when the installed three has it) or removed without a successor. Undefined for a plain typo.
+ */
+export function renamed(index: ApiIndex, name: string): { text: string; to?: string } | undefined {
+  const r = renamedName(name);
+  if (!r) return undefined;
+  if (r.to) {
+    const ref = index.exports.get(r.to);
+    if (!ref) return undefined;
+    return { to: r.to, text: `\`${name}\` was renamed to \`${r.to}\` (removed in r${r.removedIn}). import { ${r.to} } from '${ref.importPath}';` };
+  }
+  return { text: `\`${name}\` was removed (in r${r.removedIn}) and does not exist in three r${index.install.release}. ${r.fix ?? ""}`.trim() };
 }
 
 export function hasSymbol(index: ApiIndex, name: string): boolean {
@@ -66,6 +82,8 @@ export interface LookupResult {
   text: string;
   /** For a miss: the names the installed three suggested, best first. */
   suggestions?: string[];
+  /** For a miss on a name three renamed: the current name. */
+  renamedTo?: string;
 }
 
 function importLine(e: ApiEntry): string {
@@ -91,6 +109,10 @@ export function lookup(index: ApiIndex, query: string, opts: { inherited?: boole
   const header = `three r${index.install.release} (${index.install.version})`;
   const r = resolve(index, clsName);
   if (!r) {
+    const known = renamed(index, clsName);
+    if (known) {
+      return { found: false, text: known.text, suggestions: known.to ? [known.to] : [], ...(known.to ? { renamedTo: known.to } : {}) };
+    }
     const s = suggest(index, clsName);
     return {
       found: false,
