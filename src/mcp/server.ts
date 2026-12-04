@@ -82,6 +82,8 @@ import { ALL_TOOLS, WRITE_ONLY_TOOLS, enabledTools, readOnlyRefusal } from "./to
 import { LEAN_NOTE, catalogue, checkArgs, findTool, help, unknownTool, type LeanTool } from "./lean.js";
 import { doctorPrompt, fillSkill, loadSkills } from "./prompts.js";
 import { compileShaders, formatShaders, shaderData } from "../check/shaders.js";
+import { splitBudget } from "../check/load.js";
+import { formatTrace, trace } from "../check/trace.js";
 
 export type { Tier } from "./instructions.js";
 
@@ -922,29 +924,43 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Measure frames, draw calls and GPU resources",
       description:
-        "Measure a page for some seconds (after optional steps): draw calls and triangles per frame, shader programs, geometries and textures (exact, the same on every GPU), JS heap, and frame-time percentiles with the slowest frames and their cause (shader compile, GPU upload, draw calls, JS). Checks `budget` and compares with the last run of the same name (kept in .threesmith/perf/). Frame times come from software rendering: use them before/after on the same machine, not as real fps. Measure before and after every performance change.",
+        "Measure a page for some seconds (after optional steps): draw calls and triangles per frame, shader programs, geometries and textures (exact, the same on every GPU), JS heap, and frame-time percentiles with the slowest frames and their cause (shader compile, GPU upload, draw calls, JS). Checks `budget` and compares with the last run of the same name (kept in .threesmith/perf/). Frame times come from software rendering: use them before/after on the same machine, not as real fps. Measure before and after every performance change. `load: true` adds the load (first non-blank frame, shader compile waits, long tasks, bytes per asset type); `trace: true` lists the draw calls of one frame instead.",
       inputSchema: {
         ...pageParams,
         wait: z.number().int().min(0).max(30000).optional(),
         steps: playStep,
         seconds: z.number().min(0.5).max(60).optional().describe("how long to measure (default 5)"),
         budget: z
-          .object({ frameMs: z.number().optional(), calls: z.number().optional(), triangles: z.number().optional(), textures: z.number().optional(), geometries: z.number().optional(), programs: z.number().optional() })
+          .object({
+            frameMs: z.number().optional(), calls: z.number().optional(), triangles: z.number().optional(), textures: z.number().optional(), geometries: z.number().optional(), programs: z.number().optional(),
+            firstFrameMs: z.number().optional(), longTaskMs: z.number().optional(), blockingMs: z.number().optional(), shaderMs: z.number().optional(), loadKb: z.number().optional(), scriptKb: z.number().optional(), modelKb: z.number().optional(), textureKb: z.number().optional(), requests: z.number().optional(),
+          })
           .optional()
-          .describe("limits: frameMs (p95), calls and triangles (max per frame), textures, geometries, programs"),
+          .describe("limits: frameMs (p95), calls and triangles (max per frame), textures, geometries, programs; load limits (they turn load on): firstFrameMs, longTaskMs (longest), blockingMs (over 50 ms per task, summed), shaderMs (waited on compiles), loadKb, scriptKb, modelKb, textureKb, requests"),
         name: z.string().optional().describe("name of the measurement for the comparison (default: the entry file)"),
         save: z.boolean().optional().describe("keep this run for the next comparison (default true)"),
+        load: z.boolean().optional().describe("also measure the load: ms to the first non-blank frame, waits on shader compiles, long tasks, bytes per asset type (model, texture, script, wasm)"),
+        trace: z.boolean().optional().describe("instead of measuring: the draw calls of one frame in order (three object, material, program, triangles, target, GL state set before it), with hints: same geometry + material (instance), one material on many geometries (merge), program ping-pong, redundant state calls"),
+        trace_offset: z.number().int().min(0).optional().describe("trace: first draw to list (default 0)"),
+        trace_limit: z.number().int().min(1).max(200).optional().describe("trace: draws to list (default 40)"),
       },
       annotations: { ...WRITES, openWorldHint: true },
     },
     async (a) =>
       guard(async () => {
+        if (a.trace) {
+          const t = await trace({ ...pageOpts(a), ...(a.wait !== undefined ? { wait: a.wait } : {}), ...(a.steps ? { steps: parsePlaySteps(a.steps) } : {}), ...(a.trace_offset !== undefined ? { offset: a.trace_offset } : {}), limit: a.trace_limit ?? (tier === "cheap" ? 25 : 60) });
+          return text(formatTrace(t), !t.ok);
+        }
+        const both = splitBudget(a.budget);
         const r = await perf({
           ...pageOpts(a),
           ...(a.wait !== undefined ? { wait: a.wait } : {}),
           ...(a.steps ? { steps: parsePlaySteps(a.steps) } : {}),
           ...(a.seconds ? { seconds: a.seconds } : {}),
-          ...(a.budget ? { budget: a.budget as PerfBudget } : {}),
+          ...(Object.keys(both.rest).length ? { budget: both.rest as PerfBudget } : {}),
+          ...(Object.keys(both.load).length ? { loadBudget: both.load } : {}),
+          ...(a.load ? { load: true } : {}),
           ...(a.name ? { name: a.name } : {}),
           ...(a.save === false || options.readOnly ? { save: false } : {}),
         });

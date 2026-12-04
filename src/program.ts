@@ -82,6 +82,9 @@ import { formatCompact } from "./review/compact.js";
 import { join, relative, resolve } from "node:path";
 import { statSync } from "node:fs";
 import { compileShaders, formatShaders } from "./check/shaders.js";
+import { LOAD_BUDGET_KEYS, splitBudget } from "./check/load.js";
+import { formatTrace, trace } from "./check/trace.js";
+import type { PerfBudget } from "./check/perf.js";
 
 const ascii = useAscii();
 
@@ -537,15 +540,27 @@ export function buildProgram(): Command {
   )
     .option("--step <json...>", "steps before measuring (see play)")
     .option("--seconds <n>", `how long to measure, ${PERF_SECONDS.min} to ${PERF_SECONDS.max}`, "5")
-    .option("--budget <list>", "limits, e.g. frameMs=20,calls=200,triangles=500000,textures=64")
+    .option("--budget <list>", "limits, e.g. frameMs=20,calls=200,triangles=500000,textures=64; load limits (they turn --load on): firstFrameMs=3000,longTaskMs=200,blockingMs=600,shaderMs=500,loadKb=8000,scriptKb=900,modelKb=4000,textureKb=3000,requests=60")
     .option("--name <name>", "name for the comparison with the last run")
     .option("--no-save", "do not keep this run")
+    .option("--load", "also measure the load: time to the first non-blank frame, waits on shader compiles, long tasks, bytes per asset type")
+    .option("--trace", "instead of measuring: list the draw calls of one frame (object, material, program, geometry, state changes) with instancing, merge and redundant-state hints")
+    .option("--trace-offset <n>", "with --trace: first draw to list", "0")
+    .option("--trace-limit <n>", "with --trace: draws to list (1 to 200)", "40")
     .option("--json", "JSON output")
-    .action(async (target: string, o: { step?: string[]; seconds: string; budget?: string; name?: string; save: boolean; json?: boolean } & Record<string, string | boolean | undefined>) => {
+    .action(async (target: string, o: { step?: string[]; seconds: string; budget?: string; name?: string; save: boolean; load?: boolean; trace?: boolean; traceOffset: string; traceLimit: string; json?: boolean } & Record<string, string | boolean | undefined>) => {
       const seconds = numberBetween("--seconds", o.seconds, PERF_SECONDS.min, PERF_SECONDS.max);
       const steps = stepsFrom(o.step);
-      const budget = budgetFrom(o.budget, PERF_BUDGET_KEYS);
-      const r = await perf({ ...pageFrom(target, o as never), seconds, ...(steps ? { steps } : {}), ...(budget ? { budget } : {}), ...(o.name ? { name: o.name } : {}), save: o.save });
+      if (o.trace) {
+        const t = await trace({ ...pageFrom(target, o as never), ...(steps ? { steps } : {}), offset: wholeNumberBetween("--trace-offset", o.traceOffset, 0, 1_000_000), limit: wholeNumberBetween("--trace-limit", o.traceLimit, 1, 200) });
+        out(o.json ? JSON.stringify(t, null, 2) : formatTrace(t));
+        if (!t.ok) process.exitCode = 1;
+        return;
+      }
+      const both = splitBudget(budgetFrom(o.budget, [...PERF_BUDGET_KEYS, ...LOAD_BUDGET_KEYS]));
+      const budget = Object.keys(both.rest).length ? (both.rest as PerfBudget) : undefined;
+      const loadBudget = Object.keys(both.load).length ? both.load : undefined;
+      const r = await perf({ ...pageFrom(target, o as never), seconds, ...(steps ? { steps } : {}), ...(budget ? { budget } : {}), ...(loadBudget ? { loadBudget } : {}), ...(o.load ? { load: true } : {}), ...(o.name ? { name: o.name } : {}), save: o.save });
       out(o.json ? JSON.stringify(r, null, 2) : formatPerf(r));
       if (!r.ok) process.exitCode = 1;
     });
@@ -812,11 +827,14 @@ export function buildProgram(): Command {
     .option("--impact <ref>", "also say what the change touches against this git ref (e.g. origin/main)")
     .option("--junit <file>", "write the scenario results as JUnit XML")
     .option("--sarif <file>", "write the review findings as SARIF 2.1.0")
+    .option("--budget <list>", "also measure the --check page and fail over a limit: frameMs, calls, triangles, textures, geometries, programs, and the load: firstFrameMs, longTaskMs, blockingMs, shaderMs, loadKb, scriptKb, modelKb, textureKb, requests (e.g. firstFrameMs=3000,loadKb=8000,calls=200)")
     .option("--summary <file>", "append the markdown receipt to this file (use $GITHUB_STEP_SUMMARY)")
     .option("--out <file>", "write the markdown receipt to this file")
     .option("--json", "JSON output")
-    .action(async (path: string, o: { three?: string; minScore?: string; failOn: string; check?: string; entry: string; root?: string; baseline?: string; updateBaseline?: boolean; wait: string; disable?: string; scenarios: boolean; compare?: string; impact?: string; junit?: string; sarif?: string; summary?: string; out?: string; json?: boolean }) => {
+    .action(async (path: string, o: { three?: string; minScore?: string; failOn: string; check?: string; entry: string; root?: string; baseline?: string; updateBaseline?: boolean; wait: string; disable?: string; scenarios: boolean; compare?: string; impact?: string; junit?: string; sarif?: string; summary?: string; out?: string; json?: boolean; budget?: string }) => {
       existingPath(path);
+      const ciBudget = o.budget !== undefined ? splitBudget(budgetFrom(o.budget, [...PERF_BUDGET_KEYS, ...LOAD_BUDGET_KEYS])) : undefined;
+      if (ciBudget && !o.check) throw new Error("--budget needs --check <target>: the page to measure");
       const disable = o.disable ? parseRuleList(o.disable, "--disable") : undefined;
       const checkOptions = o.check
         ? { target: o.check, entry: o.entry, ...(o.root ? { root: o.root } : {}), wait: numberBetween("--wait", o.wait, 0), ...(o.baseline ? { baseline: o.baseline } : {}), ...(o.updateBaseline ? { updateBaseline: true } : {}) }
@@ -831,6 +849,7 @@ export function buildProgram(): Command {
         ...(o.minScore !== undefined ? { minScore: Number(o.minScore) } : {}),
         ...(disable ? { disable } : {}),
         ...(checkOptions ? { check: checkOptions } : {}),
+        ...(ciBudget ? { budget: { ...(ciBudget.rest as PerfBudget), ...ciBudget.load } } : {}),
       });
       if (o.junit) {
         mkdirSync(dirname(o.junit), { recursive: true });
