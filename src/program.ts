@@ -81,6 +81,9 @@ import {
 import { formatCompact } from "./review/compact.js";
 import { join, relative, resolve } from "node:path";
 import { statSync } from "node:fs";
+import { basename } from "node:path";
+import { formatRender, renderModel, RENDER_LIMITS } from "./model/render.js";
+import { safeName } from "./check/util.js";
 
 const ascii = useAscii();
 
@@ -758,6 +761,40 @@ export function buildProgram(): Command {
       const shown = all.slice(0, positiveInt("--limit", o.limit));
       out(o.json ? JSON.stringify(shown.map(({ spec: _spec, ...rest }) => rest), null, 2) : formatAssetList(shown, all.length).trimEnd());
       if (!all.length) process.exitCode = 1;
+    });
+  model
+    .command("render")
+    .description("A turntable picture of a .glb/.gltf drawn by the project's three.js: N views around the model on one contact sheet, fixed lighting")
+    .argument("<file>")
+    .option("--views <n>", "views around the model, 1 to 16", "8")
+    .option("--size <px>", "pixels per view, 64 to 512", "256")
+    .option("--elevation <deg>", "camera height above the horizon, -80 to 80", "20")
+    .option("--three <dir>", "the three package to draw with (default: node_modules/three above the model)")
+    .option("-o, --out <file>", "where to write the .png (default: .threesmith/renders/<name>.png in the project)")
+    .option("--json", "JSON output (without the picture bytes)")
+    .action(async (file: string, o: { views: string; size: string; elevation: string; three?: string; out?: string; json?: boolean }) => {
+      const views = numberBetween("--views", o.views, RENDER_LIMITS.views[0], RENDER_LIMITS.views[1]);
+      const size = numberBetween("--size", o.size, RENDER_LIMITS.size[0], RENDER_LIMITS.size[1]);
+      const elevation = numberBetween("--elevation", o.elevation, RENDER_LIMITS.elevation[0], RENDER_LIMITS.elevation[1]);
+      if (!Number.isInteger(views) || !Number.isInteger(size)) throw new Error("--views and --size must be whole numbers");
+      if (o.out !== undefined && !o.out.toLowerCase().endsWith(".png")) throw new Error(`--out must end in .png (got "${o.out}"); model render writes a PNG`);
+      const r = await renderModel(file, { views, size, elevation, ...(o.three ? { three: o.three } : {}) });
+      let where: string | undefined;
+      if (r.sheet) {
+        if (o.out) {
+          const root = projectRootOf(dirname(resolve(o.out)));
+          writeFiles(root, "model render", `render ${relative(root, resolve(file))}`, [{ file: relative(root, resolve(o.out)), data: r.sheet }]);
+          where = o.out;
+        } else {
+          const dir = join(projectRootOf(dirname(resolve(file))), ".threesmith", "renders");
+          mkdirSync(dir, { recursive: true });
+          where = join(dir, `${safeName(basename(file).replace(/\.gl(?:b|tf)$/i, ""))}.png`);
+          writeFileSync(where, r.sheet);
+        }
+      }
+      const { sheet: _sheet, ...rest } = r;
+      out(o.json ? JSON.stringify({ ...rest, ...(where ? { picture: where } : {}) }, null, 2) : formatRender(r, where));
+      if (!r.ok) process.exitCode = 1;
     });
   model
     .command("build")
