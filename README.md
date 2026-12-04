@@ -195,7 +195,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | `three_impact` | What a change touches in the scene, the pages and tests that run it through the import graph, and the checks that prove it |
 | `three_tsl` | TSL: Fn, uniforms and node slots with their mistakes (`uv().x * 8`, `if` on a node); the node graph and generated shader from the page |
 | `three_explain` | Cause and fix of a console, build or test message (41 kinds) |
-| `three_lessons` | 103 lessons from real three.js and R3F projects by error, words, rule or topic |
+| `three_lessons` | 104 lessons from real three.js and R3F projects by error, words, rule or topic |
 | `three_lesson_add` | Keep a lesson learned here, scrubbed of names, paths and code |
 | `three_rules` | Every review rule with its category, release gating and fix |
 | `three_feedback` | Mark a finding as a false alarm (hidden from then on) or right |
