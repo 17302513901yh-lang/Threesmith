@@ -53,11 +53,11 @@ function literalValue(text: string, i: number): { value: string; end: number } |
 
 /** The material class a patch belongs to: the receiver of the `onBeforeCompile =` whose callback holds `at`. */
 function materialAt(f: SourceFile, at: number): { cls?: string; known: boolean } {
-  for (const m of f.text.matchAll(/([\w$.]+?)\s*\.\s*onBeforeCompile\s*=(?!=)/g)) {
+  for (const m of f.text.matchAll(/\.\s*onBeforeCompile\s*=(?!=)/g)) {
     const from = (m.index ?? 0) + m[0].length;
     const body = functionBodyAfter(f.text, from);
     if (!body || at < body.start || at > body.end) continue;
-    const recv = m[1] ?? "";
+    const recv = /[\w$.]+$/.exec(f.text.slice(Math.max(0, (m.index ?? 0) - 200), m.index ?? 0).trimEnd())?.[0] ?? "";
     if (recv === "this") {
       const before = f.text.slice(0, m.index ?? 0);
       const cls = [...before.matchAll(/class\s+[\w$]+\s+extends\s+(?:[\w$]+\.)?([\w$]+)/g)].pop()?.[1];

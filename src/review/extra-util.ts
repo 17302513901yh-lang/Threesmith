@@ -35,17 +35,25 @@ export function importsFrom(f: SourceFile, spec: RegExp): boolean {
 export function bindings(f: SourceFile, spec: RegExp): { names: Map<string, string>; namespaces: string[] } {
   const names = new Map<string, string>();
   const namespaces: string[] = [];
-  for (const m of f.text.matchAll(/\bimport\s+(?!type\b)([\w$*\s,{}]{1,2000}?)\s+from\s*['"]([^'"\n]+)['"]/g)) {
-    if (!spec.test(m[2] ?? "")) continue;
-    const clause = m[1] ?? "";
-    const star = /\*\s*as\s+([\w$]+)/.exec(clause);
+  for (const m of f.text.matchAll(/\bimport\b/g)) {
+    // the clause up to the module string, read without a backtracking pattern
+    const rest = f.text.slice((m.index ?? 0) + 6, (m.index ?? 0) + 2006);
+    const head = /^[^'"();]*/.exec(rest)?.[0] ?? "";
+    const quote = rest[head.length];
+    if (quote !== "'" && quote !== '"') continue;
+    const clause = head.trimEnd();
+    if (!clause.endsWith("from") || /^\s*type\b/.test(clause)) continue;
+    const close = rest.indexOf(quote, head.length + 1);
+    if (close < 0 || !spec.test(rest.slice(head.length + 1, close))) continue;
+    const body = clause.slice(0, -4);
+    const star = /\*\s*as\s+([\w$]+)/.exec(body);
     if (star?.[1]) namespaces.push(star[1]);
-    const def = /^\s*([\w$]+)\s*(?:,|$)/.exec(clause);
+    const def = /^\s*([\w$]+)\s*(?:,|$)/.exec(body);
     if (def?.[1]) namespaces.push(def[1]);
-    const open = clause.indexOf("{");
-    const close = clause.indexOf("}", open + 1);
-    if (open < 0 || close < 0) continue;
-    for (const part of clause.slice(open + 1, close).split(",")) {
+    const open = body.indexOf("{");
+    const end = body.indexOf("}", open + 1);
+    if (open < 0 || end < 0) continue;
+    for (const part of body.slice(open + 1, end).split(",")) {
       const p = part.trim().replace(/^type\s+/, "");
       if (!p) continue;
       const [imported, local] = p.split(/\s+as\s+/);

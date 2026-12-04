@@ -22,7 +22,7 @@ const FRAME_TIME = String.raw`(?:delta|dt|deltaTime|deltaSeconds|frameTime|elaps
 /** Variables that hold a physics body: `new CANNON.Body(`, `world.createRigidBody(`. */
 function bodyNames(text: string): Set<string> {
   const out = new Set<string>();
-  for (const m of text.matchAll(/(?:(?:const|let|var)\s+|this\.|\b)([A-Za-z_$][\w$]*)\s*=\s*(?:new\s+(?:[\w$]+\.)?Body\s*\(|[\w$.]+\.createRigidBody\s*\()/g)) out.add(m[1] as string);
+  for (const m of text.matchAll(/(?:(?:const|let|var)\s+|this\.|\b)([A-Za-z_$][\w$]*)\s*=\s*(?:new\s+(?:[\w$]+\.)?Body\s*\(|[\w$]+(?:\.[\w$]+){0,6}\.createRigidBody\s*\()/g)) out.add(m[1] as string);
   return out;
 }
 
@@ -112,7 +112,7 @@ export const PHYSICS_RULES: Rule[] = [
       for (const { f } of physicsFiles(ctx)) {
         const bodies = bodyNames(f.text);
         const names = [...bodies].map(esc).join("|");
-        const res = [/\.\s*(?:position|quaternion)\s*\.\s*copy\s*\(\s*[\w$.[\]]+\s*\.\s*(?:translation|rotation)\s*\(\s*\)/g];
+        const res = [/\.\s*(?:position|quaternion)\s*\.\s*copy\s*\(\s*[^()\n]{1,80}?\.\s*(?:translation|rotation)\s*\(\s*\)/g];
         if (names) res.push(new RegExp(String.raw`\.\s*(?:position|quaternion)\s*\.\s*copy\s*\(\s*(?:this\.)?(?:${names})\s*\.\s*(?:position|quaternion)\b`, "g"));
         for (const b of loopBodies(f)) {
           const body = f.text.slice(b.start, b.end);
