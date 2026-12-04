@@ -72,7 +72,10 @@ with a brief of the project.
 </p>
 
 125 review rules pinned to the installed release, the exact API from `node_modules/three`, asset paths resolved like
-your server does, shader includes checked against the installed `ShaderChunk`, and an upgrade plan per release.
+your server does, shader includes checked against the installed `ShaderChunk`, and an upgrade plan per release. The
+rules also know React Three Fiber, physics (Rapier, cannon-es), pmndrs `postprocessing` and server rendering (Next,
+Nuxt, SvelteKit). `check --shaders` compiles the `ShaderMaterial` strings in your source with the installed three and
+maps each GLSL error to its file and line, without running the app.
 
 ### 2. Sees what the page really draws
 
@@ -82,8 +85,10 @@ your server does, shader includes checked against the installed `ShaderChunk`, a
 </p>
 
 The page in headless Chromium: errors with their causes, why an object is not visible, each object's share of the
-frame, claims like `"car visible >= 5%"` that pass or fail, performance against a budget, and leaks. Change a light or
-the camera live, and Threesmith writes the value back where your code sets it.
+frame, claims like `"car visible >= 5%"` that pass or fail, performance against a budget, and leaks. It also measures
+the load (time to the first frame with something on it, shader compile waits, bytes per asset type), lists the draw
+calls of one frame, counts overdraw, times raycasts and checks canvas accessibility. Change a light or the camera
+live, and Threesmith writes the value back where your code sets it.
 
 ### 3. Builds 3D models from code, no Blender
 
@@ -95,12 +100,15 @@ the camera live, and Threesmith writes the value back where your code sets it.
 A library of **1000 parametric base models** (furniture, street, storage, nature, buildings, vehicles, props),
 searchable in English or Dutch, plus 110 ready-made kinds from cars to dragons. Each one is a clean `.glb` with UVs,
 textures and a node per part, and passes the model lint. Change it by parameter, or copy its spec and make it yours.
+`model render` draws any `.glb` as a turntable contact sheet with your project's three.js, and `gltf optimize`
+resizes its textures and re-encodes them as WebP or KTX2, with bytes and GPU memory per texture before and after.
 
 ### 4. Proves the change and ships it
 
 `three_impact` follows a change to the pages and tests that run it. `three_compare` runs your page on two three
-releases and explains each difference. `three_build` checks the built output before you deploy. In CI, the GitHub
-Action posts one receipt on the pull request.
+releases and explains each difference. `three_build` checks the built output before you deploy, including what each
+three import costs in bytes. In CI, the GitHub Action posts one receipt on the pull request, and `ci --budget` fails
+the run when the load or the draw calls go over a limit.
 
 ## Without and with
 
@@ -108,7 +116,8 @@ Action posts one receipt on the pull request.
 | --- | --- | --- |
 | writes three.js | `Geometry`, `outputEncoding`, `BoxBufferGeometry`, `examples/js`: old habits | 125 rules pinned to the installed release flag each line with the fix; `fix` does the 23 pure renames |
 | calls an API | guesses a name or an import path from memory | `three_api` reads `node_modules/three`: signature, deprecation and the right `three/addons/...` path |
-| writes a shader | `#include <encodings_fragment>`, `gl_FragColor` with GLSL3, a `.replace()` on a chunk that is gone | includes checked against the installed `ShaderChunk`, patches that silently do nothing found, renames fixed |
+| writes a shader | `#include <encodings_fragment>`, `gl_FragColor` with GLSL3, a `.replace()` on a chunk that is gone | includes checked against the installed `ShaderChunk`, patches that silently do nothing found, renames fixed; `check --shaders` compiles them and points at the line |
+| adds a framework | `.clone()` in `useFrame`, a physics step with the frame's delta, `window` at module scope in a Next.js page | rules for React Three Fiber, Rapier and cannon-es, pmndrs `postprocessing`, and Next, Nuxt and SvelteKit |
 | loads a model | `/models/Car.glb` that is a 404 on Linux, Draco without a decoder | `three_assets` resolves every path like the server does; `three_decoders` wires the decoders from the installed three |
 | says "it works" | never opened the page | `three_check` opens it headless: errors with causes, blank frames, a screenshot, baselines |
 | gets a black screen | guesses: more light? move the camera? | `three_inspect` reads the live scene and says why each object is not visible |
@@ -117,7 +126,7 @@ Action posts one receipt on the pull request.
 | animates a model | a T-pose, a clip that never plays, feet in the floor | `three_animation` says why, poses the model at any time and sweeps a clip for the lowest point |
 | writes TSL | `uv().x * 8` and `if` on a node, as if it were GLSL | `three_tsl` finds them, and shows the node graph and the shader three generated in the page |
 | fixes a bug | cannot show it was there, or that it is gone | `three_play` runs steps and judges claims frame by frame; `three_scenario` keeps it as a regression test |
-| makes it fast | changes things and hopes | `three_perf` counts draw calls, triangles and programs against a budget and the last run; `three_leaks` names what is never disposed |
+| makes it fast | changes things and hopes | `three_perf` counts draw calls, triangles and programs against a budget and the last run, measures the load and traces one frame's draw calls; `three_leaks` names what is never disposed |
 | upgrades three | merges the "bump three" PR blind | `three_compare` runs your page on both releases and says what changed (console, scene, draw calls, light per object), each change with the migration note that explains it |
 | ships it | builds once, deploys, sees a 404 | `three_build` builds, finds two copies of three, missing assets and sub-path URLs, then opens the built page |
 | needs a 3D model | needs Blender or a placeholder cube | `three_model_build` makes a clean `.glb` from one of 110 kinds or 1000 library models, then shows it as text views and lints it |
@@ -166,7 +175,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
   that are loaded.
 - **Lean mode.** `--lean` offers two tools instead of 45: `three` runs any tool by name
   (`{"tool": "review", "args": {"only_new": true}}`) and `three_help` gives a tool's parameters when they are needed.
-  Same tools, same results, same read-only refusals; the tool list drops from about 22,000 to about 2,600 tokens
+  Same tools, same results, same read-only refusals; the tool list drops from about 23,700 to about 2,700 tokens
   (estimated at 4 characters per token; `threesmith mcp --stats` prints the numbers for your options).
 - **Fix loops that cost less.** `three_review` with `only_new: true` shows new findings in full, the ones the agent
   already saw as one short line, and how many are fixed. `code` + `file` reviews code before it is saved.
@@ -208,13 +217,13 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 
 | Tool | What it does |
 | --- | --- |
-| `three_check` | The page in headless Chromium: errors with causes, shader errors at your line, failed requests, blank frames, screenshot, baselines |
+| `three_check` | The page in headless Chromium: errors with causes, shader errors at your line, failed requests, blank frames, screenshot, baselines; `shaders` compiles the source's shaders without a page, `a11y` checks canvas accessibility |
 | `three_inspect` | The live scene graph, draw calls, GPU memory, and why each object is not visible |
-| `three_look` | The frame as numbers per object: share, place, cut, hidden by what, too dark; claims, and an annotated screenshot |
+| `three_look` | The frame as numbers per object: share, place, cut, hidden by what, too dark; claims, an annotated screenshot, and `overdraw` (layers per pixel) |
 | `three_capture` | Frames 1/fps apart on a virtual clock: a contact sheet, still scenes and pops, an `.mp4` with ffmpeg |
-| `three_play` | Steps (click, press, drag, frames, until), watched values and claims judged frame by frame; `seed` makes runs repeatable |
+| `three_play` | Steps (click, press, drag, frames, until), watched values and claims judged frame by frame, raycasts timed; `seed` makes runs repeatable |
 | `three_scenario` | Keep a passing play run as a regression test; `ci` runs them and writes JUnit |
-| `three_perf` | Draw calls, triangles, programs and frame times against a budget and the last run, the cost per object, instancing candidates |
+| `three_perf` | Draw calls, triangles, programs and frame times against a budget and the last run, the cost per object, instancing candidates; `load` measures the load, `trace` lists one frame's draw calls |
 | `three_device` | The page as on a phone, tablet or low-end laptop: texture limits, memory budget, pixel ratio, context loss |
 | `three_leaks` | Repeat a cycle and report what grows, down to GPU resources never disposed |
 | `three_compare` | The same page on two three releases, each change with the migration note that explains it; `bisect` finds the release |
@@ -234,8 +243,8 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | --- | --- |
 | `three_assets` | Every asset path resolved like the dev server and the host: missing files, wrong capitals, decoders, huge textures |
 | `three_decoders` | Draco, KTX2 and meshopt wired with the decoder files of the installed three, undoable |
-| `three_gltf` | Khronos validation, and gltf-transform optimisation with before-and-after numbers (optional packages) |
-| `three_build` | Run the build, check the output (copies of three, assets, sub-path URLs) and open the built page |
+| `three_gltf` | Khronos validation, and gltf-transform optimisation with before-and-after numbers, textures resized and re-encoded as WebP or KTX2 (optional packages) |
+| `three_build` | Run the build, check the output (copies of three, bytes per three import, assets, sub-path URLs) and open the built page |
 
 **model** · 3D models without Blender
 
@@ -246,7 +255,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | `three_model_spec` | The JSON model spec, an example, and the 110 ready-made kinds |
 | `three_model_library` | 1000 ready-made base models (furniture, street, storage, nature, buildings, vehicles, props), searchable in English or Dutch, each with parameters |
 | `three_model_build` | A clean, deterministic `.glb` from a kind, a library id or a spec, linted |
-| `three_model_view` | A `.glb` as text: front, side and top views, parts with sizes, parts that do not touch |
+| `three_model_view` | A `.glb` as text: front, side and top views, parts with sizes, parts that do not touch; `render` draws a turntable picture |
 | `three_model_lint` | Score a `.glb` for the web, and against what it should be |
 | `three_model_inspect` | What is in a `.glb` and which loaders and decoders it needs, with the setup code |
 | `three_model_code` | The code that loads a `.glb`: an ES module or a React Three Fiber component with its parts, materials and animations |
@@ -254,7 +263,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 Every tool explains itself in full to the agent (its MCP description); `threesmith <command> --help` does the same in the shell.
 
 CLI: `threesmith doctor | scan | api | search | review | types | fix | impact | migrate | tsl | rules | dream | undo | lessons | assets | decoders | gltf | check |
-inspect | look | capture | play | scenario | perf | device | leaks | compare | build | model <inspect|needs|code|view|lint|identify|brief|spec|kinds|recipes|library|build>
+inspect | look | capture | play | scenario | perf | device | leaks | compare | build | model <inspect|needs|code|view|render|lint|identify|brief|spec|kinds|recipes|library|build>
 | explain | ci | hook | mcp`. `threesmith <command> --help` lists the options. Examples for each command: [docs/cli.md](docs/cli.md).
 
 ### The review
@@ -264,19 +273,26 @@ an older one; a rule whose replacement does not exist yet in your release stays 
 
 - **api** (28): removed or renamed APIs and their releases, symbols that do not exist in the installed version, TSL
   names imported from the wrong entry, `three/src` imports, deprecations read from three's own source.
-- **correctness** (50): code that renders nothing or the wrong thing — no lights, shadows off, renderer never attached,
+- **correctness** (68): code that renders nothing or the wrong thing — no lights, shadows off, renderer never attached,
   `render(camera, scene)`, `scene.add(gltf)`, a mixer never updated, `getElapsedTime()` and `getDelta()` on one clock,
   instance and attribute updates without `needsUpdate`, raycasting with window instead of canvas coordinates, controls
   bound to `document`, decoders created but never attached or assigned instead of called, a KTX2 transcoder from a CDN of another three release; shaders: `#include` chunks that do not exist in the
   installed release, `onBeforeCompile` patches that do nothing, GLSL3 mistakes, redeclared built-ins, uniforms
-  without `{ value }`, GLSL materials under WebGPU and node materials under WebGL; React Three Fiber: state set in
-  `useFrame`, objects made in render.
-- **performance** (10): allocations and heavy objects per frame, scene traversal per frame, uncapped pixel ratio, huge
-  shadow maps, many meshes that should be instanced.
-- **lifecycle** (4): no resize handling, removed objects never disposed, `dispose()` without `super.dispose()`, a
-  page that renders on demand and never draws again after a lost WebGL context.
-- **color** (8): colour textures without `colorSpace`, colour management off, EffectComposer without OutputPass or with
-  double gamma, `envMapIntensity` that has no effect.
+  without `{ value }`, GLSL materials under WebGPU and node materials under WebGL; React Three Fiber: hooks inside a
+  condition, `frameloop="demand"` without `invalidate()`; physics: a variable timestep, Rapier used before `init()`,
+  meshes copied from the bodies before the world is stepped; `postprocessing`: three's passes mixed with pmndrs ones,
+  composer multisampling on WebGL 1; server rendering: a Next server component using R3F without `"use client"`,
+  `window`, `document` or a renderer at module scope, a `TresCanvas` outside `ClientOnly`; accessibility (info): a
+  canvas without a label or fallback content, motion that ignores `prefers-reduced-motion`, a canvas that acts on
+  clicks but cannot be reached with the keyboard.
+- **performance** (15): allocations and heavy objects per frame (also `.clone()` in `useFrame`, state set in
+  `useFrame`, objects made in render, physics bodies and passes created in the loop), scene traversal per frame,
+  uncapped pixel ratio, huge shadow maps, many meshes that should be instanced, one `EffectPass` per effect, a raycast
+  against loaded models on every pointer move without a BVH.
+- **lifecycle** (5): no resize handling, removed objects never disposed, `dispose()` without `super.dispose()`, a
+  page that renders on demand and never draws again after a lost WebGL context, a Rapier world never freed.
+- **color** (9): colour textures without `colorSpace`, colour management off, EffectComposer without OutputPass or with
+  double gamma, `renderer.toneMapping` set next to the pmndrs composer, `envMapIntensity` that has no effect.
 
 An upgrade changes the look on purpose, too. `three_migrate` lists those changes for the releases you cross, measured
 on your code: colour management (r152), physical light units with starting values (r155), light decay 2 (r147), tone
@@ -297,12 +313,13 @@ useful bug report.
     min-score: 85
     check: dist          # folder with the built index.html; omit to skip the browser
     baseline: home       # screenshot baseline in .threesmith/baselines/home.png
+    budget: firstFrameMs=3000,calls=200   # fail over a load or draw-call limit (needs check)
     comment: true        # post the receipt on the pull request
     compare: previous    # on a three bump: the page on both releases, each change with its migration note
     impact: origin/main  # what the change touches and the checks that prove it (checkout with fetch-depth: 0)
 ```
 
-The receipt (review, check, scenarios) appears in the job summary and optionally as a PR comment. Locally or in any
+The receipt (review, check, scenarios, budget) appears in the job summary and optionally as a PR comment. Locally or in any
 CI: `threesmith ci --check dist --compare previous --impact origin/main --junit junit.xml --sarif threesmith.sarif`. Commit `.threesmith/baselines/` and
 `.threesmith/scenarios/`; the rest of `.threesmith/` is local state and ignored by its own `.gitignore`.
 
@@ -316,6 +333,9 @@ CI: `threesmith ci --check dist --compare previous --impact origin/main --junit 
 - Frame times come from software rendering: compare them before and after on the same machine. Draw calls, triangles,
   programs and resource counts are exact.
 - Baselines should be made in the environment that checks them (CI), with the default tolerance.
+- Every page call has a time limit of 30 s (`THREESMITH_PAGE_TIMEOUT_MS`) and a run a deadline of 5 minutes
+  (`THREESMITH_PAGE_DEADLINE_MS`); a page that loops forever is reported as `page-hung`, one whose renderer died as
+  `page-crashed`.
 - The API lookup parses the JSDoc in `three/src`; it is tested on r187, older releases give thinner answers.
 - The review is heuristic; the asset check follows paths written as text, not paths built at run time.
 - **Optional packages for `three_gltf`**, loaded only when used (the answer says what to install when one is missing):
@@ -335,7 +355,7 @@ from npm, when you ask for one.
 r188. The API lookup is tested on r187.
 
 **React Three Fiber?** Yes: R3F mistakes are in the review, and `three_model_code` writes an R3F component for a
-`.glb`.
+`.glb`. The review also has rules for Rapier and cannon-es, pmndrs `postprocessing`, and Next, Nuxt and SvelteKit.
 
 **WebGPU?** The review knows TSL and node materials; headless WebGPU depends on the machine, see [Limits](#limits).
 
@@ -366,7 +386,7 @@ a review rule, a lesson, a model kind. Read [CONTRIBUTING.md](CONTRIBUTING.md); 
 If Threesmith saved you a debugging session, a ⭐ on [GitHub](https://github.com/laaielichter/Threesmith) helps other
 people find it.
 
-Thanks to everyone who has contributed: [@chiragjangiir](https://github.com/chiragjangiir), [@timmiballz22](https://github.com/timmiballz22) and [@IG-ABHINAV](https://github.com/IG-ABHINAV).
+Thanks to everyone who has contributed: [@chiragjangiir](https://github.com/chiragjangiir), [@timmiballz22](https://github.com/timmiballz22), [@IG-ABHINAV](https://github.com/IG-ABHINAV), [@ADAMDEV01](https://github.com/ADAMDEV01), [@Beehtrix](https://github.com/Beehtrix), [@shengwen0928](https://github.com/shengwen0928) and [@17302513901yh-lang](https://github.com/17302513901yh-lang).
 
 ## Develop
 
