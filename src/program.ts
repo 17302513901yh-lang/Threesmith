@@ -81,6 +81,7 @@ import {
 import { formatCompact } from "./review/compact.js";
 import { join, relative, resolve } from "node:path";
 import { statSync } from "node:fs";
+import { compileShaders, formatShaders } from "./check/shaders.js";
 
 const ascii = useAscii();
 
@@ -306,8 +307,16 @@ export function buildProgram(): Command {
     .option("--ignore <text...>", "console messages containing this text are ignored")
     .option("--seed <n>", "deterministic clock: seed Math.random and pause time, so waits become fixed frames and every run draws the same pixels")
     .option("--fixed-dt <ms>", "deterministic clock: ms per frame (default 16.67)")
+    .option("--shaders", "no page run: compile every ShaderMaterial / RawShaderMaterial string in the source (target: project folder or a file) with the installed three and map errors to file:line")
     .option("--json", "JSON output")
-    .action(async (target: string, o: { entry: string; root?: string; wait: string; width: string; height: string; baseline?: string; updateBaseline?: boolean; tolerance: string; webgpu?: boolean; inspect?: boolean; steps?: string; ignore?: string[]; seed?: string; fixedDt?: string; json?: boolean }) => {
+    .action(async (target: string, o: { entry: string; root?: string; wait: string; width: string; height: string; baseline?: string; updateBaseline?: boolean; tolerance: string; webgpu?: boolean; inspect?: boolean; steps?: string; ignore?: string[]; seed?: string; fixedDt?: string; shaders?: boolean; json?: boolean }) => {
+      if (o.shaders) {
+        existingPath(target);
+        const sr = await compileShaders({ path: target });
+        out(o.json ? JSON.stringify(sr, null, 2) : formatShaders(sr));
+        if (!sr.ok) process.exitCode = 1;
+        return;
+      }
       const wait = numberBetween("--wait", o.wait, 0);
       const width = positiveInt("--width", o.width);
       const height = positiveInt("--height", o.height);

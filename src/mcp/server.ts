@@ -81,6 +81,7 @@ import { CheckOutput, DoctorOutput, ReviewOutput, checkData, doctorData, reviewD
 import { ALL_TOOLS, WRITE_ONLY_TOOLS, enabledTools, readOnlyRefusal } from "./toolsets.js";
 import { LEAN_NOTE, catalogue, checkArgs, findTool, help, unknownTool, type LeanTool } from "./lean.js";
 import { doctorPrompt, fillSkill, loadSkills } from "./prompts.js";
+import { compileShaders, formatShaders, shaderData } from "../check/shaders.js";
 
 export type { Tier } from "./instructions.js";
 
@@ -631,7 +632,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Run a three.js page headless",
       description:
-        "Open the page in headless Chromium (software WebGL 2) and report what a user would see go wrong: console and page errors (each with its likely cause and fix; shader errors point at your file and line), failed requests, no canvas or WebGL context, lost context, blank frames, the three revision, and a screenshot. `baseline` compares with an approved screenshot (created on first run) and reports the changed share with a diff image. `steps` interact first. When the frame is blank it also inspects the scene. Run it before you call a change done.",
+        "Open the page in headless Chromium (software WebGL 2) and report what a user would see go wrong: console and page errors (each with its likely cause and fix; shader errors point at your file and line), failed requests, no canvas or WebGL context, lost context, blank frames, the three revision, and a screenshot. `baseline` compares with an approved screenshot (created on first run) and reports the changed share with a diff image. `steps` interact first. When the frame is blank it also inspects the scene. Run it before you call a change done. `shaders: true` runs no page: it compiles every ShaderMaterial and RawShaderMaterial string found in the source (target: the project folder or one file) with the installed three's prefix and chunks, and maps each compile or link error to your file:line.",
       inputSchema: {
         target: targetParam,
         entry: z.string().optional().describe("HTML file in the folder (default index.html)"),
@@ -649,12 +650,18 @@ export function createServer(options: ServerOptions = {}): McpServer {
         screenshot: z.boolean().optional().describe("return the screenshot image (default true)"),
         seed: seedParam,
         fixed_dt: dtParam,
+        shaders: z.boolean().optional().describe("compile the ShaderMaterial strings in the source instead of opening the page (target: project folder or a source file)"),
       },
       outputSchema: CheckOutput,
       annotations: { ...WRITES, openWorldHint: true },
     },
     async (a) =>
       guard(async () => {
+        if (a.shaders) {
+          if (/^https?:/.test(a.target)) return failure("shaders: true reads the source files: pass the project folder (or a file) as target, not a URL.");
+          const sr = await compileShaders({ path: where(a.target) });
+          return result(formatShaders(sr, { limit: tier === "cheap" ? 12 : 40 }), shaderData(sr, profile.findings));
+        }
         const r = await check({
           target: /^https?:/.test(a.target) ? a.target : where(a.target),
           ...(a.entry ? { entry: a.entry } : {}),
