@@ -122,11 +122,12 @@ export function crosses(entry: MigrationEntry, release: number, from: number, to
 }
 
 /** Where a regular expression matches in a file, with the also/unless conditions of the entry. */
-function matches(entry: MigrationEntry, f: SourceFile, all: string): Place[] {
+function matches(entry: MigrationEntry, f: SourceFile, alsoAnywhere: () => boolean): Place[] {
   const d = entry.detect;
   if (!d.pattern) return [];
   if (d.unless && new RegExp(d.unless).test(f.text)) return [];
-  if (d.also && !new RegExp(d.also).test(f.text) && !new RegExp(d.also).test(all)) return [];
+  // the project-wide half of `also` is the same for every file: asked once per entry (alsoAnywhere remembers it)
+  if (d.also && !new RegExp(d.also).test(f.text) && !alsoAnywhere()) return [];
   const out: Place[] = [];
   const seen = new Set<number>();
   for (const m of f.text.matchAll(new RegExp(d.pattern, "g"))) {
@@ -177,7 +178,9 @@ export function migratePlan(opts: MigrateOptions): MigratePlan {
     for (const entry of rel.entries) {
       if (!crosses(entry, rel.release, from, to)) continue;
       const places = new Map<string, Place>();
-      for (const f of files) for (const p of matches(entry, f, allText)) places.set(`${p.file}:${p.line}`, p);
+      let also: boolean | undefined;
+      const alsoAnywhere = (): boolean => (also ??= entry.detect.also !== undefined && new RegExp(entry.detect.also).test(allText));
+      for (const f of files) for (const p of matches(entry, f, alsoAnywhere)) places.set(`${p.file}:${p.line}`, p);
       const onLine = entry.detect.pattern ? new RegExp(entry.detect.pattern) : undefined;
       for (const fd of findings) {
         if (!entry.detect.rules?.includes(fd.rule) || (wanted && !wanted.has(fd.file))) continue;

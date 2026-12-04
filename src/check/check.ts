@@ -44,6 +44,11 @@ export interface CheckOptions {
   seed?: number;
   /** Deterministic clock: milliseconds per frame (default 1000/60). */
   fixedDt?: number;
+  /** Stops the run when it aborts (see PageOptions). */
+  signal?: AbortSignal;
+  /** Time limits of the run and of one page call, in ms (see PageOptions). */
+  deadlineMs?: number;
+  callTimeoutMs?: number;
 }
 
 /** Things to do on the page before the screenshot, in order. */
