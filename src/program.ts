@@ -41,9 +41,9 @@ import { formatMigrate } from "./migrate/format.js";
 import { checkTypes, formatTypes } from "./types/types.js";
 import { toSarif } from "./review/sarif.js";
 import { LESSON_TOPICS } from "./lessons/types.js";
-import { findLesson, lessonsForError, lessonsForRule, searchLessons } from "./lessons/search.js";
+import { findLesson, lessonsForError, lessonsForRule, searchLessons, suggestLessonIds } from "./lessons/search.js";
 import { formatLesson, formatLessonList } from "./lessons/format.js";
-import { recordLessonFeedback } from "./lessons/local.js";
+import { readLocal, recordLessonFeedback } from "./lessons/local.js";
 import type { PageOptions } from "./check/page.js";
 import { parsePlaySteps, type PlayStep } from "./check/steps.js";
 import { clockSettings } from "./check/clock.js";
@@ -1036,9 +1036,15 @@ export function buildProgram(): Command {
           out(`recorded: ${o.id} ${verdict} (helped ${c.helped}, wrong ${c.wrong})`);
           return;
         }
-        const hit = findLesson(o.id);
-        if (!hit) process.exitCode = 1;
-        out(hit ? (o.json ? JSON.stringify(hit, null, 2) : formatLesson(hit)) : `no lesson ${o.id}`);
+        const local = readLocal();
+        const hit = findLesson(o.id, local);
+        if (!hit) {
+          process.exitCode = 1;
+          const hints = suggestLessonIds(o.id, local);
+          out(`no lesson ${o.id}${hints.length ? `. Did you mean ${hints.join(", ")}?` : ""}`);
+          return;
+        }
+        out(o.json ? JSON.stringify(hit, null, 2) : formatLesson(hit));
         return;
       }
       const limit = Number(o.limit);
