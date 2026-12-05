@@ -82,6 +82,18 @@ describe("explain", () => {
     expect(color?.detail).toContain("blue-ish");
     expect(ids("THREE.Color: Unknown color model xyz")).toEqual([]);
   });
+  it("explains the three r187 render, add, keyframe and sprite errors", () => {
+    expect(ids("THREE.WebGLRenderer.render: camera is not an instance of THREE.Camera.")).toEqual(["render-not-a-camera"]);
+    expect(ids("WebGLRenderer.render: camera is not an instance of THREE.Camera.")).toEqual(["render-not-a-camera"]);
+    expect(ids("THREE.Object3D.add: object can't be added as a child of itself.")).toEqual(["add-to-itself"]);
+    expect(ids("Object3D.add: object can't be added as a child of itself.")).toEqual(["add-to-itself"]);
+    expect(ids("THREE.KeyframeTrack: Track is empty.")).toEqual(["keyframe-track-invalid"]);
+    expect(ids("THREE.KeyframeTrack: Time is not a valid number.")).toEqual(["keyframe-track-invalid"]);
+    expect(ids("THREE.KeyframeTrack: Out of order keys.")).toEqual(["keyframe-track-invalid"]);
+    expect(ids("KeyframeTrack: Out of order keys.")).toEqual(["keyframe-track-invalid"]);
+    expect(ids('THREE.Sprite: "Raycaster.camera" needs to be set in order to raycast against sprites.')).toEqual(["sprite-raycast-no-camera"]);
+    expect(ids('Sprite: "Raycaster.camera" needs to be set in order to raycast against sprites.')).toEqual(["sprite-raycast-no-camera"]);
+  });
   it("matches the real browser and runtime texts, as captured from Chromium, V8 and three r187", () => {
     // Captured in headless Chromium (SwiftShader WebGL) and Node 22.
     const chromium: [string, string][] = [
@@ -124,6 +136,12 @@ describe("explain", () => {
       ["THREE.WebGLRenderer: EXT_color_buffer_float extension not supported.", "extension-unsupported"],
       ["THREE.Color: Unknown color blue-ish", "unknown-color"],
       ["THREE.Color: Unknown color #12345", "unknown-color"],
+      ["THREE.WebGLRenderer.render: camera is not an instance of THREE.Camera.", "render-not-a-camera"],
+      ["THREE.Object3D.add: object can't be added as a child of itself.", "add-to-itself"],
+      ["THREE.KeyframeTrack: Track is empty.", "keyframe-track-invalid"],
+      ["THREE.KeyframeTrack: Time is not a valid number.", "keyframe-track-invalid"],
+      ["THREE.KeyframeTrack: Out of order keys.", "keyframe-track-invalid"],
+      ['THREE.Sprite: "Raycaster.camera" needs to be set in order to raycast against sprites.', "sprite-raycast-no-camera"],
     ];
     for (const [msg, id] of chromium) expect(ids(msg), msg).toContain(id);
     // Firefox formats, from the SpiderMonkey source (ErrorNumbers.msg, JSONParser.cpp): not reproduced here.
