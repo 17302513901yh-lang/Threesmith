@@ -171,7 +171,7 @@ project. The browser tools need `playwright-core` and a Chromium (`npx playwrigh
 
 Clients without the plugin still get its workflows: the server offers the prompts `threesmith-doctor` (start with
 the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, `review`, `perf`, `ship`, `model`,
-`upgrade`, `webgpu`, `learn`, `dream`, `tune`, `layout`), and every skill as a resource (`threesmith://skills/<name>`, Markdown).
+`upgrade`, `webgpu`, `assets`, `learn`, `dream`, `tune`, `layout`), and every skill as a resource (`threesmith://skills/<name>`, Markdown).
 
 ### Made for agents: cheap calls, exact answers
 
@@ -182,7 +182,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
   that are loaded.
 - **Lean mode.** `--lean` offers two tools instead of 46: `three` runs any tool by name
   (`{"tool": "review", "args": {"only_new": true}}`) and `three_help` gives a tool's parameters when they are needed.
-  Same tools, same results, same read-only refusals; the tool list drops from about 23,700 to about 2,700 tokens
+  Same tools, same results, same read-only refusals; the tool list drops from about 25,100 to about 2,800 tokens
   (estimated at 4 characters per token; `threesmith mcp --stats` prints the numbers for your options).
 - **Fix loops that cost less.** `three_review` with `only_new: true` shows new findings in full, the ones the agent
   already saw as one short line, and how many are fixed. `code` + `file` reviews code before it is saved.
@@ -211,7 +211,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | `three_migrate` | Upgrade plan per release (r120 to r188) with file:line, what will look different, a WebGPU readiness report and undoable rewrites |
 | `three_impact` | What a change touches in the scene, the pages and tests that run it through the import graph, and the checks that prove it |
 | `three_tsl` | TSL: Fn, uniforms and node slots with their mistakes (`uv().x * 8`, `if` on a node); the node graph and generated shader from the page |
-| `three_explain` | Cause and fix of a console, build or test message (44 kinds) |
+| `three_explain` | Cause and fix of a console, build or test message (48 kinds) |
 | `three_lessons` | 104 lessons from real three.js and R3F projects by error, words, rule or topic |
 | `three_lesson_add` | Keep a lesson learned here, scrubbed of names, paths and code |
 | `three_rules` | Every review rule with its category, release gating and fix |
