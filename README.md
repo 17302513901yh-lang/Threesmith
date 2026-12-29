@@ -5,7 +5,7 @@
 <p align="center"><b>The three.js toolkit for coding agents.</b><br>
 Checks the code your agent writes against the three.js you have installed, opens the page to see what it really
 draws, and builds the 3D models it needs. Local, free, MIT.</p>
-<p align="center">MCP server · CLI · Claude Code plugin · GitHub Action. Works with Claude Code, Codex, Cursor, VS Code, Gemini CLI and any MCP client.</p>
+<p align="center">MCP server · CLI · Claude Code plugin · GitHub Action. Works with Claude Code, Codex, Cursor, VS Code, Gemini CLI, OpenCode, Zed and any MCP client.</p>
 <p align="center">
   <a href="https://github.com/laaielichter/Threesmith/actions/workflows/ci.yml"><img src="https://github.com/laaielichter/Threesmith/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://www.npmjs.com/package/threesmith"><img src="https://img.shields.io/npm/v/threesmith?color=cb3837&logo=npm" alt="npm version"></a>
@@ -103,13 +103,20 @@ z-fight, and what is far off its real size ("Tree is 0.09 units at its largest; 
 move that fixes it. Layout claims such as `"Crate on Table"`, `"Robot faces camera"` and `"Tree height 4..30"` pass
 or fail, from a JSON spec that CI runs. See [the layout guide](docs/layout.md).
 
+### 3. Measures how a game feels, runs and looks
+
+<p align="center">
+  <img src="docs/assets/games.jpg" alt="Two versions of a small game. As written: reacts after 250 ms, no sound, a different position at 30, 60 and 120 fps, 27/100 like the picture. After the fixes: 17 ms, sound, the same at every rate, 100/100" width="860"><br>
+  <sub>Real renders and measurements of <a href="examples/game-mistakes">examples/game-mistakes</a> and <a href="examples/game-mistakes-fixed">its fixed version</a>.</sub>
+</p>
+
 Games get three measurements an agent cannot make by reading code ([the games guide](docs/games.md)): `feel` runs
 the page with and without one input and says how many milliseconds pass before something is seen, how large the
 reaction is, when it is over and whether a sound starts; `play --sweep 30,60,120` names the values that depend on the
 frame rate; `reference` compares the page with a picture it should look like and lists what differs, largest first,
 with the fix and a score to raise.
 
-### 3. Builds 3D models from code, no Blender
+### 4. Builds 3D models from code, no Blender
 
 <p align="center">
   <a href="https://laaielichter.github.io/Threesmith/library.html"><img src="docs/assets/library-mix.jpg" alt="A grid of library models rendered by three.js: chairs, tables, benches, trees, rocks, crates, houses, cars and props" width="860"></a><br>
@@ -122,7 +129,7 @@ textures and a node per part, and passes the model lint. Change it by parameter,
 `model render` draws any `.glb` as a turntable contact sheet with your project's three.js, and `gltf optimize`
 resizes its textures and re-encodes them as WebP or KTX2, with bytes and GPU memory per texture before and after.
 
-### 4. Proves the change and ships it
+### 5. Proves the change and ships it
 
 `three_impact` follows a change to the pages and tests that run it. `three_compare` runs your page on two three
 releases and explains each difference. `three_build` checks the built output before you deploy, including what each

@@ -15,4 +15,5 @@ The bundle uses `crypto.randomUUID()` for three.js internal object identifiers; 
 `scripts/site.mjs` still refreshes the real CLI output blocks in the home page.
 `scripts/models-page.py` still refreshes the full model catalogue with the shared stylesheet.
 `node scripts/og.mjs` exports the social preview and icons; it needs Chromium and a built CLI.
+`node scripts/games-picture.mjs` draws `games.jpg` from the two game examples and what Threesmith measures on them.
 The poster is a render of the actual model, and gallery images are actual three.js renders.
