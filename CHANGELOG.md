@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- **`threesmith setup` adds the MCP server to the coding agents of a project:** it writes the project config of 17 agents (Claude Code, Codex, Cursor, VS Code, Gemini CLI, OpenCode, Zed and more) with comments and other servers kept, and prints the entry for 6 that keep it in the home folder. A dry run without `--write`; `undo` takes it back.
+- **`feel` / `three_feel` measures what one input does:** the page runs with and without it, and the answer is the delay until something is seen, the size of the reaction, when it is over, camera shake, flash and sound, with claims such as `"response <= 100ms"`.
+- **`play --sweep 30,60,120` finds what depends on the frame rate:** the same steps at each rate, with the watched values that differ and the fix.
+- **`reference` / `three_reference` compares the page with a picture:** a score and the differences in light, colour, framing and detail, the largest first, each with a fix. [docs/games.md](docs/games.md) shows all three on `examples/game-mistakes`.
+- **`.threesmith/` keeps its pictures out of git from the first run:** `check`, `play`, `perf`, `capture` and `compare` now make its `.gitignore` too.
+- **Review flags replacing read-only Object3D transforms** (`readonly-transform-assign`). Thanks to @17302513901yh-lang! (#35, #147)
+- **Review flags an aimed light target missing from the scene** (`light-target-not-in-scene`). Thanks to @17302513901yh-lang! (#29, #156)
+
 ## 0.7.3
 
 - **`three_explain` knows four more three r187 errors:** `render()` given something that is not a camera, an object added as a child of itself, a KeyframeTrack with empty, non-numeric or out-of-order times, and raycasting a Sprite before `Raycaster.camera` is set (48 kinds now). Thanks to @shengwen0928! (#54, #149)
