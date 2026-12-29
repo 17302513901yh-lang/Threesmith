@@ -100,10 +100,10 @@ describe("setup", () => {
 
   it("uses the config file that is there, updates an older entry and passes the server options on", () => {
     const dir = project({ ".opencode/opencode.jsonc": '{\n  // mine\n  "mcp": { "threesmith": { "type": "local", "command": ["old"] } }\n}\n' });
-    const plan = planSetup({ path: dir, clients: ["opencode"], lean: true, tier: "premium", tools: "core,run", readOnly: true });
+    const plan = planSetup({ path: dir, clients: ["opencode"], lean: true, tier: "full", tools: "core,run", readOnly: true });
     expect(plan.items[0]).toMatchObject({ status: "update", file: ".opencode/opencode.jsonc" });
     expect(plan.files[0]!.data).toContain("// mine");
-    expect(jsonEntry(plan.files[0]!.data, "mcp", "threesmith")).toMatchObject({ command: ["npx", "-y", "threesmith", "mcp", "--tier", "premium", "--tools", "core,run", "--lean", "--read-only"] });
+    expect(jsonEntry(plan.files[0]!.data, "mcp", "threesmith")).toMatchObject({ command: ["npx", "-y", "threesmith", "mcp", "--tier", "full", "--tools", "core,run", "--lean", "--read-only"] });
     expect(() => launchOf({ tools: "nope" })).toThrow(/unknown tool set/);
   });
 

@@ -4,10 +4,10 @@
       "command": "npx",
       "args": [
         "-y",
-        "threesmith@0.8.1",
+        "threesmith@0.8.2",
         "mcp",
         "--tier",
-        "premium"
+        "full"
       ],
       "env": {
         "THREESMITH_PROJECT": "${user_config.project}",

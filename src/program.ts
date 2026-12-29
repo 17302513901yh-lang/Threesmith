@@ -35,6 +35,7 @@ import { collect } from "./review/source.js";
 import { RULES, suggestRule, unknownRuleMessage } from "./review/rules.js";
 import { assertInsideReal, formatJournal, formatUndo, readJournal, undoJournal, writeFiles } from "./project/journal.js";
 import { applyFeedback, formatLearned } from "./learn/feedback.js";
+import { readTier } from "./mcp/instructions.js";
 import { envFlag } from "./mcp/toolsets.js";
 import { formatMigrateWrite, migrateWrite } from "./migrate/write.js";
 import { formatMigrate } from "./migrate/format.js";
@@ -1309,7 +1310,7 @@ export function buildProgram(): Command {
     .option("--write", "write the config files, as one undoable step")
     .option("--skills", "also copy the Threesmith skills to where these agents read skills")
     .option("--agents-md", "also add a short section to AGENTS.md")
-    .option("--tier <tier>", "cheap (default) or premium")
+    .option("--tier <tier>", "short (default) or full")
     .option("--tools <list>", "tool sets or tool names to offer (see mcp --tools)")
     .option("--lean", "two tools instead of the full list, for agents with a tool limit or a small context")
     .option("--read-only", "leave out tools that always write and refuse write options")
@@ -1317,8 +1318,8 @@ export function buildProgram(): Command {
     .option("--json", "JSON output")
     .action((path: string, o: { client?: string; write?: boolean; skills?: boolean; agentsMd?: boolean; tier?: string; tools?: string; lean?: boolean; readOnly?: boolean; list?: boolean; json?: boolean }) => {
       if (o.list) return out(formatClients());
-      if (o.tier !== undefined && o.tier !== "cheap" && o.tier !== "premium") throw new Error(`--tier must be cheap or premium, got "${o.tier}"`);
-      const plan = planSetup({ path, ...(o.client !== undefined ? { clients: o.client.split(",") } : {}), ...(o.skills ? { skills: true } : {}), ...(o.agentsMd ? { agentsMd: true } : {}), ...(o.tier ? { tier: o.tier } : {}), ...(o.tools ? { tools: o.tools } : {}), ...(o.lean ? { lean: true } : {}), ...(o.readOnly ? { readOnly: true } : {}) });
+      const setupTier = readTier(o.tier, "--tier");
+      const plan = planSetup({ path, ...(o.client !== undefined ? { clients: o.client.split(",") } : {}), ...(o.skills ? { skills: true } : {}), ...(o.agentsMd ? { agentsMd: true } : {}), ...(o.tier ? { tier: setupTier } : {}), ...(o.tools ? { tools: o.tools } : {}), ...(o.lean ? { lean: true } : {}), ...(o.readOnly ? { readOnly: true } : {}) });
       const id = o.write ? (plan.files.length ? writeFiles(plan.root, "setup", `setup for ${plan.items.map((i) => i.client).join(", ") || "AGENTS.md"}`, plan.files) : 0) : undefined;
       out(o.json ? JSON.stringify({ ...plan, files: plan.files.map((f) => f.file), written: id !== undefined, ...(id ? { journal: id } : {}) }, null, 2) : formatSetup(plan, id));
       if (!plan.items.length || plan.items.some((i) => i.status === "refused")) process.exitCode = 1;
@@ -1328,7 +1329,7 @@ export function buildProgram(): Command {
     .command("mcp")
     .description("Run the MCP server on stdio (for Claude Code, Codex, Cursor, ...)")
     .option("--project <dir>", "default project directory for the tools (default: THREESMITH_PROJECT or the working directory)")
-    .option("--tier <tier>", "cheap: short output and step-by-step guidance (default); premium: full detail (THREESMITH_TIER)")
+    .option("--tier <tier>", "short: short output and step-by-step guidance (default); full: full detail (THREESMITH_TIER)")
     .option("--tools <list>", "tool sets or tool names to offer: core, run, build, model, all, or three_check ... (THREESMITH_TOOLS)")
     .option("--read-only", "leave out tools that always write and refuse write options (THREESMITH_READ_ONLY=1)")
     .option("--lean", "offer two tools, three (runs any tool by name) and three_help, instead of the full list (THREESMITH_LEAN=1)")
@@ -1336,10 +1337,9 @@ export function buildProgram(): Command {
     .action(async (o: { project?: string; tier?: string; tools?: string; readOnly?: boolean; lean?: boolean; stats?: boolean }) => {
       const project = o.project ?? process.env["THREESMITH_PROJECT"];
       if (project && !project.startsWith("${")) process.chdir(project);
-      const tier = o.tier ?? process.env["THREESMITH_TIER"] ?? "cheap";
-      if (tier !== "cheap" && tier !== "premium") throw new Error(`--tier must be cheap or premium, got "${tier}"`);
+      const tier = readTier(o.tier ?? process.env["THREESMITH_TIER"], "--tier");
       const tools = o.tools ?? process.env["THREESMITH_TOOLS"];
-      const options = { tier: tier as "cheap" | "premium", ...(tools && !tools.startsWith("${") ? { tools } : {}), readOnly: o.readOnly === true || envFlag(process.env["THREESMITH_READ_ONLY"]), lean: o.lean === true || envFlag(process.env["THREESMITH_LEAN"]) };
+      const options = { tier, ...(tools && !tools.startsWith("${") ? { tools } : {}), readOnly: o.readOnly === true || envFlag(process.env["THREESMITH_READ_ONLY"]), lean: o.lean === true || envFlag(process.env["THREESMITH_LEAN"]) };
       if (o.stats) {
         const { toolListCost } = await import("./mcp/stats.js");
         out(await toolListCost(options));

@@ -24,7 +24,7 @@ export interface SetupOptions {
   skills?: boolean;
   /** Also add a short section to AGENTS.md. */
   agentsMd?: boolean;
-  tier?: "cheap" | "premium";
+  tier?: "short" | "full";
   tools?: string;
   lean?: boolean;
   readOnly?: boolean;
@@ -64,7 +64,7 @@ export function launchOf(o: Pick<SetupOptions, "tier" | "tools" | "lean" | "read
   if (o.tools) enabledTools(o.tools); // throws on a name that is no tool or set
   return {
     command: "npx",
-    args: ["-y", "threesmith", "mcp", ...(o.tier && o.tier !== "cheap" ? ["--tier", o.tier] : []), ...(o.tools ? ["--tools", o.tools] : []), ...(o.lean ? ["--lean"] : []), ...(o.readOnly ? ["--read-only"] : [])],
+    args: ["-y", "threesmith", "mcp", ...(o.tier && o.tier !== "short" ? ["--tier", o.tier] : []), ...(o.tools ? ["--tools", o.tools] : []), ...(o.lean ? ["--lean"] : []), ...(o.readOnly ? ["--read-only"] : [])],
   };
 }
 

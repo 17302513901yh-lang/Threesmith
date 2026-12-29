@@ -26,7 +26,7 @@ const isError = (r: unknown): boolean => (r as { isError?: boolean }).isError ==
 
 describe("tool list", () => {
   it("every description fits in 1024 characters and no tool entry is huge", async () => {
-    for (const options of [{}, { tier: "premium" as const }, { lean: true }]) {
+    for (const options of [{}, { tier: "full" as const }, { lean: true }]) {
       const { tools } = await (await client(options)).listTools();
       expect(tools.length).toBeGreaterThan(0);
       for (const t of tools) {
@@ -67,7 +67,7 @@ describe("unknown arguments", () => {
 
 describe("answers are capped", () => {
   it("three_model_spec stays small and pages a whole spec", async () => {
-    const c = await client({ tier: "premium" });
+    const c = await client({ tier: "full" });
     const all = textOf(await c.callTool({ name: "three_model_spec", arguments: {} }));
     expect(all.length).toBeLessThan(20_000);
     expect(all).toMatch(/Kinds \(\d+;/);
@@ -96,7 +96,7 @@ describe("answers are capped", () => {
 
   it("no tool answers more than 60 KB of text on a small project", async () => {
     const dir = project({ "package.json": "{}", "main.js": "import * as THREE from 'three';\nconst r = new THREE.WebGLRenderer();\n" });
-    const c = await client({ tier: "premium", root: dir });
+    const c = await client({ tier: "full", root: dir });
     for (const [name, args] of [
       ["three_doctor", {}],
       ["three_scan", { detail: "full" }],

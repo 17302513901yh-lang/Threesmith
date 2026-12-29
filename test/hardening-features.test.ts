@@ -69,7 +69,7 @@ describe("strict MCP arguments know the new options", () => {
     const dir = project({ "package.json": "{}", "main.js": "import * as THREE from 'three';\nexport const r = new THREE.WebGLRenderer();\n" });
     barrel(dir);
     const missing = missingFolder();
-    const c = await client({ root: dir, tier: "premium" });
+    const c = await client({ root: dir, tier: "full" });
     const valid: [string, Record<string, unknown>, RegExp][] = [
       ["three_check", { target: missing, a11y: true }, /path not found/],
       ["three_check", { target: missing, shaders: true }, /path not found/],
@@ -151,7 +151,7 @@ describe("strict MCP arguments know the new options", () => {
   });
 
   it("every description still fits with all three sides merged", async () => {
-    for (const options of [{}, { tier: "premium" as const }]) {
+    for (const options of [{}, { tier: "full" as const }]) {
       const { tools } = await (await client(options)).listTools();
       for (const t of tools) expect((t.description ?? "").length, t.name).toBeLessThanOrEqual(1024);
     }
@@ -563,7 +563,7 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera));
     expect(text).toMatch(/draws 21-25 of 120: offset 25 shows the next 5/);
     expect(text.length).toBeLessThan(6000);
     // without trace_limit each tier lists what the schema text says
-    for (const tier of ["cheap", "premium"] as const) {
+    for (const tier of ["short", "full"] as const) {
       const p = await client({ root: dir, tier });
       expect(textOf(await p.callTool({ name: "three_perf", arguments: { target: ".", trace: true } })), tier).toContain(`draws 1-${TRACE_LIMIT[tier]} of 120`);
     }

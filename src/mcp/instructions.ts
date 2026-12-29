@@ -4,7 +4,7 @@
  * and a line whose first part is left out is dropped. A part that starts with "{three_a three_b}" is also left out
  * unless one of those tools is enabled. Lines that start with "#." are numbered steps.
  */
-const CHEAP: string[] = [
+const SHORT: string[] = [
   "Threesmith checks three.js code against the three version installed in this project, and runs the page headless.| Follow these steps:",
   "#. In a project you do not know yet, or when a scene is broken and you do not know where to start, call three_doctor: what is wrong, in which order to fix it.",
   "#. Call three_scan once to learn the stack, pages, three files, renderer settings and assets.",
@@ -45,7 +45,7 @@ const CHEAP: string[] = [
   "Keep each change small. Pin import paths to the installed release: 'three/addons/...' for addons.",
 ];
 
-const PREMIUM: string[] = [
+const FULL: string[] = [
   "Threesmith gives you exact three.js knowledge for the release installed in this project, and runs the page in headless Chromium (software WebGL 2).",
   "- three_doctor answers \"what is wrong here, and in which order do I fix it\": versions, the scene showing nothing, assets that will not load, removed APIs, colour, performance and cleanup, grouped by cause, most urgent first,| with what three_fix can do,| then numbered next steps. Start here in a project you do not know or when something is broken.",
   "- three_scan maps the project: bundler and framework, versions of three, @types/three and the libraries around it, pages and import maps, every file that uses three with what it makes (renderer, cameras, lights, controls, loaders, the loop), renderer settings and assets.",
@@ -93,12 +93,20 @@ function keep(part: string, enabled: ReadonlySet<string>): boolean {
   return [...part.replace(ANY, "").matchAll(TOOL)].every((m) => enabled.has(m[0]));
 }
 
-export type Tier = "cheap" | "premium";
+/** How much an answer says: `short` (the default, capped, for small models) or `full` detail. Every tool is in both. */
+export type Tier = "short" | "full";
+
+/** The tier someone wrote; `cheap` and `premium` are the names up to 0.8.1 and still work in existing configs. */
+export function readTier(value: string | undefined, name = "tier"): Tier {
+  if (value === undefined || value === "short" || value === "cheap") return "short";
+  if (value === "full" || value === "premium") return "full";
+  throw new Error(`${name} must be short or full, got "${value}"`);
+}
 
 export function renderInstructions(tier: Tier, enabled: ReadonlySet<string>, readOnly = false): string {
   const out: string[] = [];
   let step = 0;
-  for (const line of tier === "cheap" ? CHEAP : PREMIUM) {
+  for (const line of tier === "short" ? SHORT : FULL) {
     const parts = line.split("|");
     const kept = parts.map((p) => keep(p, enabled));
     if (!kept[0]) continue;

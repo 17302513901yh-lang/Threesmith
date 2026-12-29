@@ -8,7 +8,7 @@ export function formatFinding(f: Finding, withFix = true): string {
 
 export interface CompactOptions {
   limit?: number;
-  /** Leave out info findings (cheap profile). */
+  /** Leave out info findings (short tier). */
   noInfos?: boolean;
   /** Only findings in these files (paths relative to the reviewed folder). */
   focus?: string[];

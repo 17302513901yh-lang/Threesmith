@@ -14,7 +14,7 @@ Done in 0.1.0 (each has tests):
 Done since (unreleased, each has tests):
 
 - [x] Doctor grouped by cause and project map (`three_doctor`, `three_scan`).
-- [x] Tool sets, cheap and premium profiles, read-only mode, structured results.
+- [x] Tool sets, short and full answers, read-only mode, structured results.
 - [x] Review: 127 rules incl. shaders against the installed ShaderChunk, R3F, loaders; only_new, unsaved code, SARIF.
 - [x] Type-aware review for TypeScript projects (`three_types`, the project's own tsc).
 - [x] Lessons from real projects and local lessons; false-alarm feedback.
