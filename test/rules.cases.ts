@@ -237,6 +237,59 @@ export const CASES: RuleCase[] = [
     quiet: { "a.js": `${GL}renderer.render(scene, camera);\ncomposer.render(delta);\n` },
   },
 
+  {
+    id: "raycast-pixel-coords",
+    fire: {
+      "a.js": `${GL}const raycaster = new THREE.Raycaster();
+window.addEventListener("click", (event) => {
+  raycaster.setFromCamera(new THREE.Vector2(event.clientX, event.clientY), camera);
+});
+`,
+      "b.js": `${GL}const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+window.addEventListener("click", (e) => {
+  mouse.set(e.pageX, e.pageY);
+  raycaster.setFromCamera(mouse, camera);
+});
+`,
+      "c.js": `${GL}const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+window.addEventListener("pointerdown", (e) => {
+  pointer.x = e.offsetX;
+  pointer.y = e.offsetY;
+  raycaster.setFromCamera(pointer, camera);
+});
+`,
+    },
+    quiet: {
+      "a.js": `${GL}const raycaster = new THREE.Raycaster();
+window.addEventListener("click", (event) => {
+  const r = renderer.domElement.getBoundingClientRect();
+  const pointer = new THREE.Vector2(
+    ((event.clientX - r.left) / r.width) * 2 - 1,
+    -((event.clientY - r.top) / r.height) * 2 + 1
+  );
+  raycaster.setFromCamera(pointer, camera);
+});
+const drag = new THREE.Vector2(event.clientX, event.clientY);
+`,
+      "b.js": `${GL}const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+window.addEventListener("click", (e) => {
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+});
+`,
+      "c.jsx": `${R3F}function Pick() {
+  const raycaster = new THREE.Raycaster();
+  useFrame((state) => raycaster.setFromCamera(state.pointer, state.camera));
+  return null;
+}
+`,
+    },
+  },
+
   // ---- shadows, textures, loops ----
   {
     id: "cast-shadow-no-receiver",
