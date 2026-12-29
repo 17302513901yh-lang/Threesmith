@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3
+
+- **Review flags `getWorldPosition()` and friends without a target** (`missing-target-arg`): `getWorldPosition()`, `getWorldQuaternion()`, `getWorldScale()`, `getWorldDirection()`, and `getSize()` / `getCenter()` of a `Box3`, throw when they get no vector to write into. Thanks to @Beehtrix! (#38, #136)
+
 ## 0.8.2
 
 - **The two answer sizes have plain names:** `--tier short` (the default) and `--tier full`. "Premium" sounded like something you pay for, and nothing in Threesmith costs money. `cheap` and `premium` still work in configs you already have.
