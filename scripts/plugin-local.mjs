@@ -18,7 +18,7 @@ cpSync(join(repo, "plugins", "threesmith"), out, { recursive: true });
 const mcpFile = join(out, ".mcp.json");
 const mcp = JSON.parse(readFileSync(mcpFile, "utf8"));
 mcp.mcpServers.threesmith.command = "node";
-mcp.mcpServers.threesmith.args = [cli, "mcp", "--tier", "premium"];
+mcp.mcpServers.threesmith.args = [cli, "mcp", "--tier", "full"];
 writeFileSync(mcpFile, JSON.stringify(mcp, null, 2) + "\n");
 
 // the hooks: this build too (THREESMITH_CLI still wins when set)

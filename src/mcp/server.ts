@@ -84,7 +84,7 @@ import { AUTO_CHECKS, CLAIM_SHAPES, formatLayout, layout, LayoutSpecError, parse
 import { formatImpact, impact } from "../impact/impact.js";
 import { applyDream, apiHintFor, dream, formatApply, formatDream, markDreamed } from "../dream/dream.js";
 import { recordApiMiss, recordUnexplained } from "../dream/signals.js";
-import { renderInstructions, type Tier } from "./instructions.js";
+import { readTier, renderInstructions, type Tier } from "./instructions.js";
 import { CheckOutput, DoctorOutput, LayoutOutput, ReviewOutput, checkData, doctorData, layoutData, reviewData } from "./structured.js";
 import { ALL_TOOLS, WRITE_ONLY_TOOLS, enabledTools, readOnlyRefusal } from "./toolsets.js";
 import { LEAN_NOTE, catalogue, checkArgs, findTool, help, unknownTool, type LeanTool } from "./lean.js";
@@ -98,7 +98,7 @@ export type { Tier } from "./instructions.js";
 export interface ServerOptions {
   /** Folder the tools work in when no path is given (default: the working directory). */
   root?: string;
-  /** cheap: short output and step-by-step guidance (default). premium: full detail. */
+  /** short: short output and step-by-step guidance (default). full: full detail. */
   tier?: Tier;
   /** Tool sets and tool names to offer (see TOOLSETS; default all). */
   tools?: string | readonly string[];
@@ -118,8 +118,8 @@ interface Profile {
 }
 
 const PROFILES: Record<Tier, Profile> = {
-  cheap: { detail: "brief", findings: 15, infos: false },
-  premium: { detail: "full", findings: 200, infos: true },
+  short: { detail: "brief", findings: 15, infos: false },
+  full: { detail: "full", findings: 200, infos: true },
 };
 
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
@@ -160,7 +160,7 @@ export function strictInput(tool: string, shape: Record<string, z.ZodType>): z.Z
 }
 
 /** Draws three_perf's trace lists when trace_limit is not given, per tier (the schema text says the same). */
-export const TRACE_LIMIT: Record<Tier, number> = { cheap: 25, premium: 60 };
+export const TRACE_LIMIT: Record<Tier, number> = { short: 25, full: 60 };
 
 /** Characters of spec JSON per answer of three_model_spec. */
 const SPEC_PAGE = 40_000;
@@ -169,8 +169,7 @@ const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true,
 const WRITES = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 
 export function createServer(options: ServerOptions = {}): McpServer {
-  const tier: Tier = options.tier ?? "cheap";
-  if (!Object.hasOwn(PROFILES, tier)) throw new Error(`tier must be cheap or premium, got "${tier}"`);
+  const tier: Tier = readTier(options.tier);
   const profile = PROFILES[tier];
   const base = resolve(options.root ?? process.cwd());
   const where = (p?: string): string => (!p ? base : isAbsolute(p) ? p : resolve(base, p));
@@ -253,7 +252,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     },
     async ({ query, inherited, full, path, three }) =>
       guard(() => {
-        const r = lookup(indexFor(where(path), three), query, { ...(inherited ? { inherited } : {}), ...(full || tier === "premium" ? { full: full ?? false } : {}) });
+        const r = lookup(indexFor(where(path), three), query, { ...(inherited ? { inherited } : {}), ...(full || tier === "full" ? { full: full ?? false } : {}) });
         if (r.found) return text(r.text);
         recordApiMiss(query, r.suggestions ?? []);
         const hint = apiHintFor(projectRootOf(where(path)), query);
@@ -272,7 +271,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     async ({ query, members, limit, path, three }) =>
       guard(() => {
         const index = indexFor(where(path), three);
-        return text(formatSearch(index, search(index, query, { ...(members ? { members } : {}), limit: limit ?? (tier === "cheap" ? 10 : 25) })));
+        return text(formatSearch(index, search(index, query, { ...(members ? { members } : {}), limit: limit ?? (tier === "short" ? 10 : 25) })));
       }),
   );
 
@@ -322,7 +321,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         if (hints.length) body += `\n${hints.join("\n")}`;
         const note = formatLearned(learned);
         const shown = focus.length ? { ...r, findings: r.findings.filter((f) => focus.includes(f.file)) } : r;
-        return result(note ? `${body}\n${note}` : body, reviewData(shown, cap, full || tier === "premium"), false);
+        return result(note ? `${body}\n${note}` : body, reviewData(shown, cap, full || tier === "full"), false);
       }),
   );
 
@@ -478,11 +477,11 @@ export function createServer(options: ServerOptions = {}): McpServer {
           const rv = review({ path: root });
           const mine = rv.findings.filter((f) => code.includes(f.file));
           failed ||= mine.some((f) => f.severity === "error");
-          parts.push("", `Review of the changed files: ${mine.length ? "" : "no findings."}`, ...mine.slice(0, profile.findings).map((f) => formatFinding(f, tier === "premium")));
+          parts.push("", `Review of the changed files: ${mine.length ? "" : "no findings."}`, ...mine.slice(0, profile.findings).map((f) => formatFinding(f, tier === "full")));
           for (const name of r.scenarios.slice(0, 10)) {
             const rs = await runScenarios(root, { name });
             failed ||= rs.some((x) => !x.ok);
-            parts.push("", formatScenarios(rs, { brief: tier === "cheap" }));
+            parts.push("", formatScenarios(rs, { brief: tier === "short" }));
           }
         }
         return text(parts.join("\n"), failed);
@@ -592,7 +591,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       guard(() => {
         const root = projectRootOf(where(path));
         const r = checkAssets(root, collect(root).files);
-        return text(formatAssets(r, { limit: limit ?? (tier === "cheap" ? 20 : 100) }), r.problems.some((p) => p.severity === "error"));
+        return text(formatAssets(r, { limit: limit ?? (tier === "short" ? 20 : 100) }), r.problems.some((p) => p.severity === "error"));
       }),
   );
 
@@ -651,7 +650,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         const full = resolve(statSync(base).isDirectory() ? base : dirname(base), file);
         if (op === "validate") {
           const r = await validateGltf(full);
-          return text(formatValidation({ ...r, file: relative(root, full) || file }, { limit: tier === "cheap" ? 15 : 60 }), r.errors > 0);
+          return text(formatValidation({ ...r, file: relative(root, full) || file }, { limit: tier === "short" ? 15 : 60 }), r.errors > 0);
         }
         const tex = { ...(textures ? { format: textures } : {}), ...(texture_max ? { maxSize: texture_max } : {}), ...(texture_pot ? { powerOfTwo: true } : {}), ...(texture_quality !== undefined ? { quality: texture_quality } : {}), ...(texture_fallback ? { fallback: true } : {}) };
         const r = await optimizeGltf(full, { ...(compress ? { compress } : {}), ...(simplify !== undefined ? { simplify } : {}), ...(out ? { out: resolve(root, out) } : {}), ...(Object.keys(tex).length ? { textures: tex } : {}) });
@@ -710,7 +709,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         if (a.shaders) {
           if (/^https?:/.test(a.target)) return failure("shaders: true reads the source files: pass the project folder (or a file) as target, not a URL.");
           const sr = await compileShaders({ path: where(a.target) });
-          return result(formatShaders(sr, { limit: tier === "cheap" ? 12 : 40 }), shaderData(sr, profile.findings));
+          return result(formatShaders(sr, { limit: tier === "short" ? 12 : 40 }), shaderData(sr, profile.findings));
         }
         const r = await check({
           target: /^https?:/.test(a.target) ? a.target : where(a.target),
@@ -765,7 +764,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(a.steps ? { steps: parseSteps(JSON.stringify(a.steps)) } : {}),
         });
         const problems = r.issues.filter((i) => i.kind !== "scene");
-        const parts = [r.scene ? formatScene(r.scene, { maxNodes: a.max_nodes ?? (tier === "cheap" ? 40 : 120) }) : "No scene report."];
+        const parts = [r.scene ? formatScene(r.scene, { maxNodes: a.max_nodes ?? (tier === "short" ? 40 : 120) }) : "No scene report."];
         if (problems.length) parts.push("", formatCheck({ ...r, issues: problems, scene: undefined } as typeof r));
         const content: Content[] = [{ type: "text", text: parts.join("\n") }];
         if (r.screenshot) content.push({ type: "image", data: readFileSync(r.screenshot).toString("base64"), mimeType: "image/png" });
@@ -844,7 +843,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         }
         const r = await play(run);
         const content: Content[] = [{ type: "text", text: formatPlay(r) }];
-        if (r.screenshot && a.screenshot !== false && tier === "premium") content.push({ type: "image", data: readFileSync(r.screenshot).toString("base64"), mimeType: "image/png" });
+        if (r.screenshot && a.screenshot !== false && tier === "full") content.push({ type: "image", data: readFileSync(r.screenshot).toString("base64"), mimeType: "image/png" });
         return { content, ...(r.ok ? {} : { isError: true }) };
       }),
   );
@@ -909,7 +908,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(a.min !== undefined ? { min: a.min } : {}),
           ...(options.readOnly ? { save: false } : {}),
         });
-        return { content: [{ type: "text" as const, text: formatReference(r, tier === "cheap" ? 5 : 12) }, ...(r.sheet ? [{ type: "image" as const, data: r.sheet.toString("base64"), mimeType: "image/png" }] : [])], ...(r.ok ? {} : { isError: true }) };
+        return { content: [{ type: "text" as const, text: formatReference(r, tier === "short" ? 5 : 12) }, ...(r.sheet ? [{ type: "image" as const, data: r.sheet.toString("base64"), mimeType: "image/png" }] : [])], ...(r.ok ? {} : { isError: true }) };
       }),
   );
 
@@ -947,7 +946,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         }
         if (a.op === "run") {
           const rs = await runScenarios(project, { ...(a.name ? { name: a.name } : {}) });
-          return text(rs.length ? formatScenarios(rs, { brief: tier === "cheap" }) : "No scenarios to run.", rs.some((r) => !r.ok));
+          return text(rs.length ? formatScenarios(rs, { brief: tier === "short" }) : "No scenarios to run.", rs.some((r) => !r.ok));
         }
         if (!a.name || !a.target) return failure("op save needs name and target (and the steps, watch and expect of the play run).");
         if (!a.expect?.length) return failure("op save needs at least one expect claim: a scenario without claims proves nothing.");
@@ -997,7 +996,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(a.annotate ? { annotate: true } : {}),
           ...(a.overdraw !== undefined && a.overdraw !== false ? { overdraw: a.overdraw } : {}),
         });
-        const t = formatLook(r, { maxObjects: tier === "cheap" ? 12 : 40 });
+        const t = formatLook(r, { maxObjects: tier === "short" ? 12 : 40 });
         return { content: [{ type: "text" as const, text: t }, ...(r.image ? [{ type: "image" as const, data: r.image.toString("base64"), mimeType: "image/png" }] : [])], ...(r.ok ? {} : { isError: true }) };
       }),
   );
@@ -1019,7 +1018,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         auto: z.boolean().optional().describe("false: judge only the claims (default true)"),
         tolerance: z.number().min(0).max(1e6).optional().describe("distance in scene units that still counts as touching (0 or left out: 0.1% of the scene's size)"),
         max_objects: z.number().int().min(1).max(200).optional().describe("objects to check at most (default 60, the largest first)"),
-        limit: z.number().int().min(1).max(200).optional().describe("findings in the answer at most (default 20 cheap, 60 premium)"),
+        limit: z.number().int().min(1).max(200).optional().describe("findings in the answer at most (default 20, 60 on the full tier)"),
         seed: seedParam,
         fixed_dt: dtParam,
       },
@@ -1079,8 +1078,8 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(tolerance ? { tolerance } : {}),
           ...(a.max_objects ?? spec.maxObjects ? { maxObjects: a.max_objects ?? spec.maxObjects } : {}),
         });
-        const cap = a.limit ?? (tier === "cheap" ? 20 : 60);
-        return result(formatLayout(r, { maxObjects: tier === "cheap" ? 12 : 40, maxFindings: cap }), layoutData(r, cap));
+        const cap = a.limit ?? (tier === "short" ? 20 : 60);
+        return result(formatLayout(r, { maxObjects: tier === "short" ? 12 : 40, maxFindings: cap }), layoutData(r, cap));
       }),
   );
 
@@ -1143,7 +1142,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         load: z.boolean().optional().describe("also measure the load: ms to the first non-blank frame, waits on shader compiles, long tasks, bytes per asset type (model, texture, script, wasm)"),
         trace: z.boolean().optional().describe("instead of measuring: the draw calls of one frame in order (three object, material, program, triangles, target, GL state set before it), with hints: same geometry + material (instance), one material on many geometries (merge), program ping-pong, redundant state calls"),
         trace_offset: z.number().int().min(0).optional().describe("trace: first draw to list (default 0)"),
-        trace_limit: z.number().int().min(1).max(200).optional().describe(`trace: draws to list (default ${TRACE_LIMIT.cheap} on the cheap tier, ${TRACE_LIMIT.premium} on premium)`),
+        trace_limit: z.number().int().min(1).max(200).optional().describe(`trace: draws to list (default ${TRACE_LIMIT.short}, ${TRACE_LIMIT.full} on the full tier)`),
       },
       annotations: { ...WRITES, openWorldHint: true },
     },
@@ -1382,7 +1381,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         }
         const names = kindNames();
         const kindsLine = `Kinds (${names.length}; three_model_spec {kind} gives the parameters of one):\n${names.join(", ")}`;
-        return text(short || tier === "cheap" ? `${SPEC_CHEAT}\n\n${kindsLine}` : `${SPEC_HELP}\n\nExample:\n${JSON.stringify(EXAMPLE_SPEC, null, 1)}\n\n${kindsLine}`);
+        return text(short || tier === "short" ? `${SPEC_CHEAT}\n\n${kindsLine}` : `${SPEC_HELP}\n\nExample:\n${JSON.stringify(EXAMPLE_SPEC, null, 1)}\n\n${kindsLine}`);
       }),
   );
 
@@ -1416,7 +1415,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         const file = relative(root, resolve(root, a.out));
         if (!isGlbOut(file)) return failure("out must end in .glb");
         const id = writeFiles(root, "three_model_build", `build ${r.name}`, [{ file, data: r.glb }]);
-        return text(`wrote ${file} (journal #${id}): ${r.summary}\n${formatModelReport(r.report, tier === "premium" ? "full" : "brief")}\nLoad it: (await new GLTFLoader().loadAsync('${file.replace(/^public\//, "/")}')).scene`, r.report.categories.some((c) => c.errors > 0));
+        return text(`wrote ${file} (journal #${id}): ${r.summary}\n${formatModelReport(r.report, tier === "full" ? "full" : "brief")}\nLoad it: (await new GLTFLoader().loadAsync('${file.replace(/^public\//, "/")}')).scene`, r.report.categories.some((c) => c.errors > 0));
       }),
   );
 
@@ -1763,7 +1762,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           const msg = unknownRuleMessage(rule);
           if (msg) return failure(msg);
         }
-        const max = limit ?? (tier === "cheap" ? 5 : 12);
+        const max = limit ?? (tier === "short" ? 5 : 12);
         if (id) {
           if (verdict) {
             const c = recordLessonFeedback(id, verdict);
@@ -1781,7 +1780,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         else if (query || topic) hits = searchLessons(query ?? "", { ...(topic ? { topic } : {}), limit: max });
         else return failure("Pass query, error, rule, topic or id.");
         // the best match in full, the rest as a list: one call is usually enough
-        if (hits.length && (error || tier === "premium")) {
+        if (hits.length && (error || tier === "full")) {
           const [first, ...rest] = hits;
           return text([formatLesson(first!), ...(rest.length ? ["", formatLessonList(rest)] : [])].join("\n"));
         }

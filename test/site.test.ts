@@ -55,7 +55,7 @@ describe.skipIf(!executablePath)("project website in Chromium", () => {
       await page.getByRole("tab", { name: "CLI", exact: true }).focus(); await page.keyboard.press("ArrowRight");
       expect(await page.getByRole("tab", { name: "Codex", exact: true }).getAttribute("aria-selected")).toBe("true");
       await page.locator("#setup-panel [data-copy]").click();
-      expect(await page.evaluate("navigator.clipboard.readText()")).toBe("codex mcp add threesmith -- npx -y threesmith mcp --tier premium");
+      expect(await page.evaluate("navigator.clipboard.readText()")).toBe("codex mcp add threesmith -- npx -y threesmith mcp --tier full");
       await page.getByRole("tab", { name: "Other MCP", exact: true }).click();
       const config = JSON.parse((await page.locator("#setup-command").textContent())!);
       expect(config.mcpServers.threesmith.args).toEqual(["-y", "threesmith", "mcp"]);

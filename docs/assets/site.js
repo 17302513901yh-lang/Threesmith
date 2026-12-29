@@ -11,7 +11,7 @@ document.querySelectorAll('[data-copy]').forEach(button=>{
 });
 const setups={
   cli:{description:'Start with a diagnosis of the current project.',command:'npx -y threesmith doctor'},
-  codex:{description:'Connect the full MCP toolkit to Codex.',command:'codex mcp add threesmith -- npx -y threesmith mcp --tier premium'},
+  codex:{description:'Connect the full MCP toolkit to Codex.',command:'codex mcp add threesmith -- npx -y threesmith mcp --tier full'},
   claude:{description:'Add the marketplace, then install the plugin for tools, hooks, skills and subagents.',command:'/plugin marketplace add laaielichter/Threesmith\n/plugin install threesmith@threesmith'},
   mcp:{description:'Add this server to your client’s MCP configuration. The full guide has the configuration file locations.',command:JSON.stringify({mcpServers:{threesmith:{command:'npx',args:['-y','threesmith','mcp']}}},null,2)}
 };

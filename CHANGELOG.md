@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+
+- **The two answer sizes have plain names:** `--tier short` (the default) and `--tier full`. "Premium" sounded like something you pay for, and nothing in Threesmith costs money. `cheap` and `premium` still work in configs you already have.
+
 ## 0.8.1
 
 - **The review no longer stops on code that holds the word `import` in a comment, text or regular expression:** such a file could end `review`, `tsl` and everything built on them with "Invalid regular expression". Imports are now read only where an import can be.

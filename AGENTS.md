@@ -74,7 +74,7 @@ node dist/cli.js --help
   lint, loader needs (`needs.ts`), "what a thing is", and the `.glb` builder (pure: it returns bytes, the caller writes
   through the journal). `src/model/index.ts` is the API the CLI and MCP use.
 - `src/mcp/`: `server.ts` registers tools with `tool(...)` (never `server.registerTool`); every tool is in one set in
-  `toolsets.ts` (`--tools`, `--read-only`), `instructions.ts` holds the cheap and premium instructions (filtered by the
+  `toolsets.ts` (`--tools`, `--read-only`), `instructions.ts` holds the short and full instructions (filtered by the
   enabled tools), `structured.ts` the output schemas. `lean.ts` is `--lean` (`three` runs any tool by name, `three_help`
   describes it), `stats.ts` the `--stats` token estimate, `prompts.ts` the MCP prompts and the skills as resources
   (read from `plugins/threesmith/skills`, which the package, the `.mcpb` and the Docker image ship). README, skills
@@ -105,6 +105,7 @@ node dist/cli.js --help
   `test/review.test.ts` "no false alarms on three's own addons" green.
 - State a release number on a rule (`removedIn`, `introducedIn`, `deprecatedIn`) only when you verified it in the
   three changelog/migration guide or the source. Leave it out when unsure.
+- Everything in Threesmith is free and stays free: no paid features, and nothing that needs a paid service, an account or an API key to work.
 - Never claim benchmark numbers that were not measured.
 - Pull requests do not edit `CHANGELOG.md`; the maintainer adds the entry, with credit to the contributor, when it is
   merged. This keeps pull requests from conflicting with each other.

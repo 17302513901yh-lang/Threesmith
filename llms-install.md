@@ -57,7 +57,7 @@ workflows this way.
 
 ## Options
 
-- `--tier cheap` (default): short output and step-by-step instructions. `--tier premium`: full detail for large models.
+- `--tier short` (default): short output and step-by-step instructions. `--tier full`: full detail for large models.
 - `--tools core,run`: load only some tool sets (`core`, `run`, `live`, `build`, `model`, `all`) or single tools.
 - `--read-only`: leave out the tools that always write and refuse write options (dry runs still work).
 - `--lean`: two tools instead of all: `three` runs any tool by name, `three_help` gives its parameters. For clients

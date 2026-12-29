@@ -29,7 +29,7 @@ npx -y threesmith check .         # 以無頭模式開啟頁面，列出錯誤�
 | --- | --- |
 | **Claude Code** | 先執行 `/plugin marketplace add laaielichter/Threesmith`，再執行 `/plugin install threesmith@threesmith`（MCP 伺服器、包含受保護路徑的 hooks、13 個 skills、3 個 subagents，以及工具組合與唯讀模式的設定） |
 | **Claude Code，僅 MCP** | `claude mcp add threesmith -- npx -y threesmith mcp` |
-| **Codex** | `codex mcp add threesmith -- npx -y threesmith mcp --tier premium` |
+| **Codex** | `codex mcp add threesmith -- npx -y threesmith mcp --tier full` |
 | **Cursor、VS Code** | 頁面最上方的按鈕 |
 | **Gemini CLI** | `gemini extensions install https://github.com/laaielichter/Threesmith` |
 | **Cline 及其他** | [llms-install.md](../../llms-install.md)，或 `{ "mcpServers": { "threesmith": { "command": "npx", "args": ["-y", "threesmith", "mcp"] } } }` |

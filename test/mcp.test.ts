@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createServer, type ServerOptions } from "../src/mcp/server.js";
-import { renderInstructions } from "../src/mcp/instructions.js";
+import { readTier, renderInstructions } from "../src/mcp/instructions.js";
 import { ALL_TOOLS, TOOLSETS, enabledTools, readOnlyRefusal } from "../src/mcp/toolsets.js";
 import { project, THREE_DIR } from "./helpers.js";
 
@@ -38,13 +38,18 @@ describe("mcp server", () => {
     expect(enabledTools("check").has("three_check")).toBe(true);
   });
 
-  it("numbers the cheap steps and filters lines whose tools are off", () => {
-    const all = renderInstructions("cheap", new Set(ALL_TOOLS));
+  it("numbers the short steps and filters lines whose tools are off", () => {
+    const all = renderInstructions("short", new Set(ALL_TOOLS));
     expect(all).toMatch(/\n1\. In a project you do not know yet/);
-    const few = renderInstructions("cheap", new Set(["three_api"]));
+    const few = renderInstructions("short", new Set(["three_api"]));
     expect(few).not.toContain("three_review");
     expect(few).not.toContain("Follow these steps:\n1. In a project");
-    expect(renderInstructions("premium", new Set(ALL_TOOLS), true)).toContain("read-only");
+    expect(renderInstructions("full", new Set(ALL_TOOLS), true)).toContain("read-only");
+  });
+
+  it("reads the tier, with the names older configs use", () => {
+    expect([undefined, "short", "cheap", "full", "premium"].map((t) => readTier(t))).toEqual(["short", "short", "short", "full", "full"]);
+    expect(() => readTier("best", "--tier")).toThrow('--tier must be short or full, got "best"');
   });
 
   it("read-only leaves out undo and refuses writes but keeps dry runs", async () => {

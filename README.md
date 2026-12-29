@@ -4,7 +4,7 @@
 <h1 align="center">Threesmith</h1>
 <p align="center"><b>The three.js toolkit for coding agents.</b><br>
 Checks the code your agent writes against the three.js you have installed, opens the page to see what it really
-draws, and builds the 3D models it needs. Local, free, MIT.</p>
+draws, and builds the 3D models it needs. Local and MIT licensed. All of it is free: no paid version, no account, no API key.</p>
 <p align="center">MCP server · CLI · Claude Code plugin · GitHub Action. Works with Claude Code, Codex, Cursor, VS Code, Gemini CLI, OpenCode, Zed and any MCP client.</p>
 <p align="center">
   <a href="https://github.com/laaielichter/Threesmith/actions/workflows/ci.yml"><img src="https://github.com/laaielichter/Threesmith/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -183,7 +183,7 @@ the run when the load or the draw calls go over a limit.
 | **Any of 23 agents** | `npx -y threesmith setup --write` finds the agents of this project and writes the project config of 17 of them; for the other 6 (Cline, Windsurf, Claude Desktop and more) it prints what to paste. `--list` names them all, `--skills` copies the skills too, `threesmith undo` takes it back |
 | **Claude Code** | `/plugin install threesmith@threesmith` after `/plugin marketplace add laaielichter/Threesmith` (MCP server, hooks incl. protected paths, 13 skills, 3 subagents, settings for tool sets and read-only) |
 | **Claude Code, MCP only** | `claude mcp add threesmith -- npx -y threesmith mcp` |
-| **Codex** | `codex mcp add threesmith -- npx -y threesmith mcp --tier premium` |
+| **Codex** | `codex mcp add threesmith -- npx -y threesmith mcp --tier full` |
 | **Cursor, VS Code** | the buttons at the top |
 | **Gemini CLI** | `gemini extensions install https://github.com/laaielichter/Threesmith` |
 | **Cline and others** | [llms-install.md](llms-install.md), or `{ "mcpServers": { "threesmith": { "command": "npx", "args": ["-y", "threesmith", "mcp"] } } }` |
@@ -197,10 +197,10 @@ Clients without the plugin still get its workflows: the server offers the prompt
 the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, `review`, `perf`, `ship`, `model`,
 `upgrade`, `webgpu`, `assets`, `learn`, `dream`, `tune`, `layout`), and every skill as a resource (`threesmith://skills/<name>`, Markdown).
 
-### Made for agents: cheap calls, exact answers
+### Made for agents: short calls, exact answers
 
-- **Two profiles.** `--tier cheap` (the default) gives short, capped output and numbered step-by-step instructions, so
-  small models follow the right order; `--tier premium` gives full detail for large models.
+- **Two profiles.** `--tier short` (the default) gives short, capped output and numbered step-by-step instructions, so
+  small models follow the right order; `--tier full` gives full detail for large models.
 - **Tool sets.** `--tools core` loads 18 tools; add `run`, `live`, `build`, `model` when you need them, or name single
   tools. A tool list the client pays for in every turn stays small. The server instructions only ever name tools
   that are loaded.

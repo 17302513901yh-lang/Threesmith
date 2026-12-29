@@ -45,7 +45,7 @@ pre.cfg { background: #070b10; color: #d6dee6; border: 1px solid var(--line); bo
 <div class="hero" style="padding-bottom:10px"><div class="wrap" style="display:block">
   <span class="eyebrow">Node.js 22.12+ · three installed in the project</span>
   <h1>Install Threesmith</h1>
-  <p class="lead">It runs locally over stdio with <code>npx</code>: nothing to clone or build, no API key. Run your agent from the project folder, or pass <code>--project &lt;path&gt;</code>.</p>
+  <p class="lead">It runs locally over stdio with <code>npx</code>: nothing to clone or build, no account, no API key, nothing to pay. Run your agent from the project folder, or pass <code>--project &lt;path&gt;</code>.</p>
   <div class="toc">
     <a href="#setup">Any agent</a><a href="#claude-code">Claude Code</a><a href="#codex">Codex</a><a href="#cursor">Cursor</a><a href="#vscode">VS Code</a><a href="#gemini">Gemini CLI</a><a href="#other">Cline, Windsurf, Zed, others</a><a href="#options">Options</a><a href="#browser">Browser tools</a>
   </div>
@@ -70,7 +70,7 @@ npx -y threesmith setup --list                   # the 23 agents it knows</pre>
   </div>
   <div class="card client" id="codex">
     <h3>Codex</h3>
-    <pre class="cfg">codex mcp add threesmith -- npx -y threesmith mcp --tier premium</pre>
+    <pre class="cfg">codex mcp add threesmith -- npx -y threesmith mcp --tier full</pre>
   </div>
   <div class="card client" id="cursor">
     <h3>Cursor</h3>
@@ -105,7 +105,7 @@ npx -y threesmith setup --list                   # the 23 agents it knows</pre>
     <div class="tbl"><table>
       <thead><tr><th>Option</th><th>Environment</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td><code>--tier cheap</code> | <code>premium</code></td><td><code>THREESMITH_TIER</code></td><td>cheap (default): short, capped output and numbered steps for small models; premium: full detail</td></tr>
+        <tr><td><code>--tier short</code> | <code>full</code></td><td><code>THREESMITH_TIER</code></td><td>short (default): short, capped output and numbered steps for small models; full: full detail</td></tr>
         <tr><td><code>--tools core,run</code></td><td><code>THREESMITH_TOOLS</code></td><td>load only these sets (<code>core</code>, <code>run</code>, <code>live</code>, <code>build</code>, <code>model</code>, <code>all</code>) or single tools</td></tr>
         <tr><td><code>--read-only</code></td><td><code>THREESMITH_READ_ONLY=1</code></td><td>leave out tools that always write, refuse write options; dry runs still work</td></tr>
         <tr><td><code>--lean</code></td><td><code>THREESMITH_LEAN=1</code></td><td>two tools instead of all: <code>three</code> runs any tool by name, <code>three_help</code> gives its parameters; a much smaller tool list</td></tr>
