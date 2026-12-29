@@ -7,6 +7,10 @@
 - **`play --sweep 30,60,120` finds what depends on the frame rate:** the same steps at each rate, with the watched values that differ and the fix.
 - **`reference` / `three_reference` compares the page with a picture:** a score and the differences in light, colour, framing and detail, the largest first, each with a fix. [docs/games.md](docs/games.md) shows all three on `examples/game-mistakes`.
 - **`.threesmith/` keeps its pictures out of git from the first run:** `check`, `play`, `perf`, `capture` and `compare` now make its `.gitignore` too.
+- **Review flags pixel coordinates passed to a raycaster** (`raycast-pixel-coords`): `setFromCamera()` wants -1 to 1, not `event.clientX`. Thanks to @17302513901yh-lang! (#56, #165)
+- **Review flags a resize handler that never resizes the renderer** (`resize-no-renderer-size`). Thanks to @17302513901yh-lang! (#43, #157)
+- **Review flags RGB components written as 0 to 255** (`color-components-255`): `new THREE.Color(255, 128, 0)` and `setRGB(255, 0, 0)`, with the fix for working-space and for CSS colours. Thanks to @FLYING-SNUFALUF! (#50, #151)
+- **`lessons --rule` with an unknown id says so and names the closest rule**, in the CLI and in the MCP tool. Thanks to @sumitkhond111-del! (#139, #144)
 - **Review flags replacing read-only Object3D transforms** (`readonly-transform-assign`). Thanks to @17302513901yh-lang! (#35, #147)
 - **Review flags an aimed light target missing from the scene** (`light-target-not-in-scene`). Thanks to @17302513901yh-lang! (#29, #156)
 

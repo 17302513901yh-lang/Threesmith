@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { suggest } from "../api/lookup.js";
+import { levenshtein, suggest } from "../api/lookup.js";
 import { blockAt } from "./source.js";
 import { buildExports, each, inLoops, legacy, loopBodies, ns, whole } from "./parse.js";
 import { BUFFER_GEOMETRY_ALIAS_RELEASE, BUFFER_GEOMETRY_PREFIXES, REMOVED_CLASSES } from "./renames.js";
@@ -229,6 +229,30 @@ export const RULES: Rule[] = [
     },
   },
   {
+    id: "resize-no-renderer-size",
+    category: "correctness",
+    severity: "warn",
+    title: "Resize handler updates the camera but never resizes the renderer",
+    message: "The resize handler sets `camera.aspect` but never calls `renderer.setSize()`, so the canvas keeps the size it was created with and the scene is drawn at the wrong shape after the window changes.",
+    fix: "In the resize handler, after updating the camera call renderer.setSize(window.innerWidth, window.innerHeight).",
+    check(ctx, report) {
+      const hasRenderer = /new\s+(?:\w+\.)?(?:WebGL|WebGPU)Renderer\s*\(/;
+      for (const f of ctx.three) {
+        if (f.r3f) continue; // R3F resizes the renderer itself
+        if (!hasRenderer.test(f.text)) continue; // no renderer of its own (a helper that only gets a camera)
+        for (const b of resizeHandlerBodies(f.text)) {
+          const seg = f.text.slice(b.start, b.end + 1);
+          const m = /\.aspect\s*=(?!=)/.exec(seg);
+          if (!m) continue; // the handler does not touch aspect
+          if (/\.setSize\s*\(/.test(seg)) continue; // it resizes the renderer (or a composer) itself
+          if (callsFileResizer(f.text, seg)) continue; // a helper defined in the file resizes the renderer
+          report(f, b.start + (m.index ?? 0));
+          break; // one finding per file is enough
+        }
+      }
+    },
+  },
+  {
     id: "webgpu-no-init",
     category: "correctness",
     severity: "warn",
@@ -429,6 +453,64 @@ export const RULES: Rule[] = [
   ...[...R3F_RULES, ...PHYSICS_RULES, ...POSTPROCESSING_RULES, ...SSR_RULES, ...INTERACTION_RULES, ...PATCH_RULES].map((r) => ({ inCode: true, ...r })),
 ];
 
+/** Bodies of the resize handlers registered with addEventListener('resize', …) or window.onresize = …. */
+function resizeHandlerBodies(text: string): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  const inline = (after: number, rest: string): boolean => {
+    const m = /^\s*(?:async\s+)?(?:function\b[^{]*|\([^)]*\)\s*=>|[\w$]+\s*=>)/.exec(rest);
+    if (!m) return false;
+    const b = blockAt(text, after + m[0].length);
+    if (b) out.push(b);
+    return true;
+  };
+  const named = (rest: string, term: RegExp): void => {
+    const m = term.exec(rest);
+    const name = m?.[1] ?? "";
+    if (name) for (const b of namedFunctionBodies(text, name)) out.push(b);
+  };
+  const listener = /addEventListener\s*\(\s*(['"])resize\1\s*,/g;
+  let m: RegExpExecArray | null;
+  while ((m = listener.exec(text))) {
+    const after = m.index + m[0].length;
+    const rest = text.slice(after, after + 800);
+    if (!inline(after, rest)) named(rest, /^\s*([\w$]+)\s*[,)]/);
+  }
+  const onresize = /(?:window\.)?onresize\s*=\s*/g;
+  while ((m = onresize.exec(text))) {
+    const after = m.index + m[0].length;
+    const rest = text.slice(after, after + 800);
+    if (!inline(after, rest)) named(rest, /^([\w$]+)\s*[;,\n]/);
+  }
+  return out;
+}
+
+/** Bodies of `function NAME(...) {…}`, `const NAME = (...) => {…}` and `const NAME = function …`. */
+function namedFunctionBodies(text: string, name: string): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const m of text.matchAll(new RegExp(String.raw`function\s+${esc}\s*\([^)]*\)\s*`, "g"))) {
+    const b = blockAt(text, (m.index ?? 0) + m[0].length);
+    if (b) out.push(b);
+  }
+  for (const m of text.matchAll(new RegExp(String.raw`(?:const|let|var)\s+${esc}\s*=\s*(?:async\s+)?(?:\([^)]*\)\s*=>|[\w$]+\s*=>|function\b[^{]*)`, "g"))) {
+    const b = blockAt(text, (m.index ?? 0) + m[0].length);
+    if (b) out.push(b);
+  }
+  return out;
+}
+
+/** True when the handler body calls a function defined in the file whose body calls .setSize(). */
+function callsFileResizer(text: string, handlerBody: string): boolean {
+  for (const m of handlerBody.matchAll(/([\w$]+)\s*\(/g)) {
+    const name = m[1] ?? "";
+    if (!name) continue;
+    for (const b of namedFunctionBodies(text, name)) {
+      if (/\.setSize\s*\(/.test(text.slice(b.start, b.end + 1))) return true;
+    }
+  }
+  return false;
+}
+
 function addonFileExists(root: string, rel: string): boolean {
   return existsSync(join(root, "examples", "jsm", rel));
 }
@@ -436,4 +518,30 @@ function addonFileExists(root: string, rel: string): boolean {
 /** An addon path written without `.js` whose `.js` file exists (addon-path-extension reports it). */
 function missingExtension(root: string, rel: string): boolean {
   return !/\.\w+$/.test(rel) && addonFileExists(root, rel + ".js");
+}
+
+const KNOWN_RULE_IDS = new Set(RULES.map((r) => r.id));
+
+/** Closest review rule id for a misspelled or partial rule name. */
+export function suggestRule(name: string): string | undefined {
+  const lower = name.toLowerCase();
+  let best: { id: string; d: number } | undefined;
+  for (const r of RULES) {
+    const rLower = r.id.toLowerCase();
+    const d = levenshtein(lower, rLower, 4);
+    if (d <= 3 || (lower.length > 0 && rLower.includes(lower))) {
+      const score = d <= 3 ? d : 4;
+      if (!best || score < best.d || (score === best.d && r.id.length < best.id.length)) {
+        best = { id: r.id, d: score };
+      }
+    }
+  }
+  return best?.id;
+}
+
+/** Error message when `rule` is not a known review rule id, or undefined if it exists. */
+export function unknownRuleMessage(rule: string): string | undefined {
+  if (KNOWN_RULE_IDS.has(rule)) return undefined;
+  const hint = suggestRule(rule);
+  return `unknown rule "${rule}"${hint ? `. Did you mean ${hint}?` : ""} (threesmith rules lists them)`;
 }

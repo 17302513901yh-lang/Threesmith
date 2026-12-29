@@ -19,6 +19,24 @@ describe("ci receipt", () => {
 });
 
 describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
+  it("keeps CommonJS-only projects outside graded review and dry-run fixes", () => {
+    const renderer = "const renderer = new T.WebGLRenderer(); renderer.outputEncoding = T.sRGBEncoding;";
+    const custom = "const custom = { applyMatrix(x) { return x; } }; custom.applyMatrix(1);";
+    const call = "const T = require('three'); new T.Color(255, 0, 0);";
+    for (const src of ["const T = require('three'); " + renderer, call, "function demo(require) { " + call + custom + " }"]) {
+      const dir = project({ "main.cjs": src });
+      const run = (cmd: string, format: string) => execFileSync(process.execPath, ["dist/cli.js", cmd, dir, format], { encoding: "utf8" });
+      expect(run("review", "--compact").trimEnd()).toBe("No three.js code found in " + dir + " (1 files scanned).");
+      expect(JSON.parse(run("review", "--json"))).toMatchObject({ threeFiles: 0, score: null, grade: null, categories: [], findings: [] });
+      expect(JSON.parse(run("fix", "--json"))).toMatchObject({ total: 0, written: false, files: [] });
+      expect(readFileSync(join(dir, "main.cjs"), "utf8")).toBe(src);
+    }
+    const dir = project({ "main.js": "import * as T from 'three'; " + renderer });
+    const result = JSON.parse(execFileSync(process.execPath, ["dist/cli.js", "review", dir, "--json"], { encoding: "utf8" }));
+    expect(result.threeFiles).toBe(1);
+    expect(result.findings).toContainEqual(expect.objectContaining({ rule: "output-encoding" }));
+  }, 30_000);
+
   it("model build refuses an --out that is not .glb before writing anything (#52)", () => {
     const dir = project({});
     for (const name of ["x.txt", "x.gltf", "x", "x.GLB"]) {
@@ -298,6 +316,22 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
     const unknownId = spawnSync("node", ["dist/cli.js", "lessons", "--id", "zzz"]);
     expect(unknownId.status).toBe(1);
     expect(unknownId.stdout.toString().trim()).toBe("no lesson zzz");
+
+    const typoRule = spawnSync("node", ["dist/cli.js", "lessons", "--rule", "shader-uniform-not-objec"]);
+    expect(typoRule.status).toBe(2);
+    expect(typoRule.stderr.toString()).toContain('unknown rule "shader-uniform-not-objec". Did you mean shader-uniform-not-object? (threesmith rules lists them)');
+
+    const unknownRule = spawnSync("node", ["dist/cli.js", "lessons", "--rule", "no-such-rule"]);
+    expect(unknownRule.status).toBe(2);
+    expect(unknownRule.stderr.toString()).toContain('unknown rule "no-such-rule" (threesmith rules lists them)');
+    expect(unknownRule.stderr.toString()).not.toContain("Did you mean");
+
+    const quietRule = spawnSync("node", ["dist/cli.js", "lessons", "--rule", "compute-face-normals"]);
+    expect(quietRule.status).toBe(1);
+    expect(quietRule.stdout.toString()).toContain('no lessons for "compute-face-normals"');
+
+    const knownRule = spawnSync("node", ["dist/cli.js", "lessons", "--rule", "shader-uniform-not-object"]);
+    expect(knownRule.status).toBe(0);
   });
 
   it("rejects invalid model lint budgets and accepts valid ones", () => {
