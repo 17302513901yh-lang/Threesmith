@@ -900,8 +900,11 @@ export const SCENE_RULES: Rule[] = [
             const open = at + 1 + next[0].length - 1;
             const close = closeOf(code, open);
             if (close < 0) break;
-            if ((next[1] === "getSize" || next[1] === "getCenter") && !code.slice(open + 1, close).trim()) {
-              box(next[1], "box", at + 1);
+            const method = next[1] as string;
+            if ((method === "getSize" || method === "getCenter") && !code.slice(open + 1, close).trim()) {
+              // at the method name, not the `)` of the call before it: the line, and the inline disable comments
+              // that run.ts checks against it, belong to the call that has no argument
+              box(method, "box", at + 1 + next[0].indexOf(method));
               break;
             }
             at = close;
