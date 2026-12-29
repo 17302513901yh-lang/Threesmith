@@ -248,7 +248,7 @@ export function blockAt(text: string, from: number): { start: number; end: numbe
 const THREE_MODULES = new Set(["three", "three/webgpu"]);
 
 function parseImports(text: string, file: SourceFile): void {
-  for (const m of text.matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g)) {
+  for (const m of text.matchAll(/\bimport\s+(?:type\s+)?([^'"`;()=]*?)\s+from\s+['"]([^'"]+)['"]/g)) {
     const spec = m[2] ?? "";
     if (!THREE_MODULES.has(spec)) continue;
     file.usesThree = true;
@@ -264,7 +264,7 @@ function parseImports(text: string, file: SourceFile): void {
         const p = part.trim().replace(/^type\s+/, "");
         if (!p) continue;
         const [imported, local] = p.split(/\s+as\s+/);
-        if (imported) file.named.set(local ?? imported, imported);
+        if (imported && /^[A-Za-z_$][\w$]*$/.test(imported)) file.named.set(local ?? imported, imported);
       }
     }
   }
