@@ -1,10 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { assertPageFolder } from "../check/page.js";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { play } from "../check/play.js";
 import { annotator, capture, compareCaptures, type Capture, type Change, type CompareOptions } from "./compare.js";
 import { obtainRelease, publishedVersions, versionsBetween, type Release } from "./releases.js";
 import { findThree } from "../api/install.js";
+import { makeStateDir } from "../project/journal.js";
 
 /**
  * `three_compare --bisect`: the first three release between two where the page changes (any change against the
@@ -68,6 +69,7 @@ export async function bisect(opts: BisectOptions): Promise<BisectResult> {
   const releases = await rangeReleases(opts.range, folder);
   const mode: BisectResult["mode"] = opts.expect?.length ? "claims" : (opts.until ?? "change");
   const dir = join(opts.stateDir ?? join(folder, ".threesmith"), "compare");
+  makeStateDir(dirname(dir));
   mkdirSync(dir, { recursive: true });
   const caps = new Map<number, Capture>();
   const probes: Probe[] = [];

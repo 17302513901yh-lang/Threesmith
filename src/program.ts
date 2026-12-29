@@ -32,7 +32,7 @@ import { checkAssets, formatAssets } from "./scan/assets.js";
 import { decoderWrites, decodersBroken, formatDecoders, planDecoders } from "./decoders/decoders.js";
 import { formatOptimize, formatValidation, optimizeGltf, validateGltf } from "./gltf/gltf.js";
 import { collect } from "./review/source.js";
-import { RULES } from "./review/rules.js";
+import { RULES, suggestRule, unknownRuleMessage } from "./review/rules.js";
 import { assertInsideReal, formatJournal, formatUndo, readJournal, undoJournal, writeFiles } from "./project/journal.js";
 import { applyFeedback, formatLearned } from "./learn/feedback.js";
 import { envFlag } from "./mcp/toolsets.js";
@@ -89,6 +89,10 @@ import { safeName } from "./check/util.js";
 import { compileShaders, formatShaders } from "./check/shaders.js";
 import { LOAD_BUDGET_KEYS, splitBudget } from "./check/load.js";
 import { formatTrace, trace } from "./check/trace.js";
+import { formatRateSweep, sweepPlay } from "./check/sweep.js";
+import { feel, formatFeel } from "./check/feel.js";
+import { formatReference, reference } from "./check/reference.js";
+import { formatClients, formatSetup, planSetup } from "./setup/setup.js";
 import type { PerfBudget } from "./check/perf.js";
 
 const ascii = useAscii();
@@ -153,22 +157,6 @@ function wholeNumberBetween(name: string, value: string, min: number, max: numbe
   const n = value.trim() === "" ? NaN : Number(value);
   if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${name} must be a whole number from ${min} to ${max} (got "${value}")`);
   return n;
-}
-
-function suggestRule(name: string): string | undefined {
-  const lower = name.toLowerCase();
-  let best: { id: string; d: number } | undefined;
-  for (const r of RULES) {
-    const rLower = r.id.toLowerCase();
-    const d = levenshtein(lower, rLower, 4);
-    if (d <= 3 || rLower.includes(lower)) {
-      const score = d <= 3 ? d : 4;
-      if (!best || score < best.d || (score === best.d && r.id.length < best.id.length)) {
-        best = { id: r.id, d: score };
-      }
-    }
-  }
-  return best?.id;
 }
 
 function parseRuleList(raw: string, flag: string): string[] {
@@ -529,6 +517,47 @@ export function buildProgram(): Command {
 
   pageOptions(
     program
+      .command("reference")
+      .description("Compare the page with a picture it should look like: a score, what differs in light, colour, framing and detail with the fix, and a sheet of both")
+      .argument("<target>", "folder with the page, or an http(s) URL")
+      .argument("<image>", "the picture (.png, .jpg, .webp, .gif, .avif, .bmp)"),
+  )
+    .option("--wait <ms>", "let the scene run this long", "1500")
+    .option("--steps <json|file>", "steps first, as JSON (see play)")
+    .option("--min <score>", "exit 1 below this score (0-100)")
+    .option("--seed <n>", "deterministic clock: seed for Math.random")
+    .option("--no-save", "do not keep the score for the next comparison")
+    .option("--json", "JSON output")
+    .action(async (target: string, image: string, o: { wait: string; steps?: string; min?: string; seed?: string; save: boolean; json?: boolean } & Record<string, string | boolean | undefined>) => {
+      const steps = stepsFrom(o.steps ? [o.steps] : undefined);
+      const r = await reference({ ...pageFrom(target, o as never), ...clockFrom(o as { seed?: string }), image, wait: numberBetween("--wait", o.wait, 0), ...(steps ? { steps } : {}), ...(o.min !== undefined ? { min: numberBetween("--min", o.min, 0, 100) } : {}), ...(o.save ? {} : { save: false }) });
+      out(o.json ? JSON.stringify({ ...r, sheet: undefined }, null, 2) : formatReference(r, 12));
+      if (!r.ok) process.exitCode = 1;
+    });
+
+  pageOptions(
+    program
+      .command("feel")
+      .description("Measure one input against the same run without it: ms until something is seen, how much of the picture, when it is over, shake, flash, sound")
+      .argument("<target>", "folder with the page, or an http(s) URL")
+      .argument("<input>", "the input as JSON, e.g. '{\"type\":\"press\",\"key\":\"Space\"}', or a key: Space"),
+  )
+    .option("--steps <json|file>", "steps that bring the page to where the input is given, as JSON (see play)")
+    .option("--wait <ms>", "ms before the steps", "1000")
+    .option("--watch <ms>", "how long to watch after the input (100 to 5000)", "1500")
+    .option("--expect <claim...>", 'claims: "response <= 100ms" "peak >= 2%" "settles <= 600ms" "sound" "not shake"')
+    .option("--seed <n>", "seed for Math.random (default 1)")
+    .option("--json", "JSON output")
+    .action(async (target: string, input: string, o: { steps?: string; wait: string; watch: string; expect?: string[]; seed?: string; json?: boolean } & Record<string, string | boolean | string[] | undefined>) => {
+      const steps = stepsFrom(o.steps ? [o.steps] : undefined);
+      const step = /^\s*[{[]/.test(input) ? parsePlaySteps([JSON.parse(input)])[0]! : ({ type: "press", key: input } as const);
+      const r = await feel({ ...pageFrom(target, o as never), ...clockFrom(o as { seed?: string }), input: step, wait: numberBetween("--wait", o.wait, 0), watchMs: numberBetween("--watch", o.watch, 100, 5000), ...(steps ? { steps } : {}), ...(o.expect ? { expect: o.expect } : {}) });
+      out(o.json ? JSON.stringify({ ...r, sheet: undefined }, null, 2) : formatFeel(r));
+      if (!r.ok) process.exitCode = 1;
+    });
+
+  pageOptions(
+    program
       .command("play")
       .description("Run steps in the page headless, watch values in the live scene and judge claims; --save keeps a passing run as a scenario")
       .argument("<target>", "folder with the page, or an http(s) URL"),
@@ -539,12 +568,20 @@ export function buildProgram(): Command {
     .option("--wait <ms>", "ms before the first step", "1000")
     .option("--seed <n>", "deterministic clock: seed Math.random and pause time, so every run gives the same frames and values")
     .option("--fixed-dt <ms>", "deterministic clock: ms per frame (default 16.67)")
+    .option("--sweep <fps>", "run it at each of these frame rates (30,60,120) and name the watched values that depend on it")
     .option("--save <name>", "keep the run as .threesmith/scenarios/<name>.json when it passes")
     .option("--overwrite", "replace a scenario with the same name")
     .option("--json", "JSON output")
     .action(async (target: string, o: { step?: string[]; watch?: string[]; expect?: string[]; wait: string; save?: string; overwrite?: boolean; json?: boolean } & Record<string, string | boolean | undefined>) => {
       const steps = stepsFrom(o.step);
       const opts: PlayOptions = { ...pageFrom(target, o as never), wait: Number(o.wait), ...(steps ? { steps } : {}), ...(o.watch ? { watch: o.watch } : {}), ...(o.expect ? { expect: o.expect } : {}), ...clockFrom(o as { seed?: string; fixedDt?: string }) };
+      if (typeof o["sweep"] === "string") {
+        if (o.save) throw new Error("--sweep compares runs; use --save without it to keep one as a scenario");
+        const s = await sweepPlay(opts, o["sweep"].split(",").filter((x) => x.trim()).map(Number));
+        out(o.json ? JSON.stringify(s, null, 2) : formatRateSweep(s));
+        if (!s.ok) process.exitCode = 1;
+        return;
+      }
       if (o.save) {
         const project = projectRootOf(/^https?:/.test(target) ? "." : target);
         const r = await saveScenario(project, o.save, opts, {
@@ -1030,6 +1067,10 @@ export function buildProgram(): Command {
       if (o.topic !== undefined && !(LESSON_TOPICS as readonly string[]).includes(o.topic)) {
         throw new Error(`--topic must be one of ${LESSON_TOPICS.join(", ")} (got "${o.topic}")`);
       }
+      if (o.rule !== undefined) {
+        const msg = unknownRuleMessage(o.rule);
+        if (msg) throw new Error(msg);
+      }
       if (o.id) {
         if (verdict === "helped" || verdict === "wrong") {
           const c = recordLessonFeedback(o.id, verdict);
@@ -1258,6 +1299,29 @@ export function buildProgram(): Command {
       } catch {
         /* fail open: a hook never gets in the way */
       }
+    });
+
+  program
+    .command("setup")
+    .description("Add the Threesmith MCP server to the coding agents of this project (Claude Code, Codex, Cursor, VS Code, Gemini CLI, OpenCode and more); dry run unless --write")
+    .argument("[path]", "the folder the agents are started in", ".")
+    .option("--client <ids>", "comma separated agents, or all (default: the ones found in the project and on the PATH)")
+    .option("--write", "write the config files, as one undoable step")
+    .option("--skills", "also copy the Threesmith skills to where these agents read skills")
+    .option("--agents-md", "also add a short section to AGENTS.md")
+    .option("--tier <tier>", "cheap (default) or premium")
+    .option("--tools <list>", "tool sets or tool names to offer (see mcp --tools)")
+    .option("--lean", "two tools instead of the full list, for agents with a tool limit or a small context")
+    .option("--read-only", "leave out tools that always write and refuse write options")
+    .option("--list", "list the agents it knows with their config files, and exit")
+    .option("--json", "JSON output")
+    .action((path: string, o: { client?: string; write?: boolean; skills?: boolean; agentsMd?: boolean; tier?: string; tools?: string; lean?: boolean; readOnly?: boolean; list?: boolean; json?: boolean }) => {
+      if (o.list) return out(formatClients());
+      if (o.tier !== undefined && o.tier !== "cheap" && o.tier !== "premium") throw new Error(`--tier must be cheap or premium, got "${o.tier}"`);
+      const plan = planSetup({ path, ...(o.client !== undefined ? { clients: o.client.split(",") } : {}), ...(o.skills ? { skills: true } : {}), ...(o.agentsMd ? { agentsMd: true } : {}), ...(o.tier ? { tier: o.tier } : {}), ...(o.tools ? { tools: o.tools } : {}), ...(o.lean ? { lean: true } : {}), ...(o.readOnly ? { readOnly: true } : {}) });
+      const id = o.write ? (plan.files.length ? writeFiles(plan.root, "setup", `setup for ${plan.items.map((i) => i.client).join(", ") || "AGENTS.md"}`, plan.files) : 0) : undefined;
+      out(o.json ? JSON.stringify({ ...plan, files: plan.files.map((f) => f.file), written: id !== undefined, ...(id ? { journal: id } : {}) }, null, 2) : formatSetup(plan, id));
+      if (!plan.items.length || plan.items.some((i) => i.status === "refused")) process.exitCode = 1;
     });
 
   program

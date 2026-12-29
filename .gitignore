@@ -5,3 +5,6 @@ dist
 .threesmith/diff
 *.log
 /build
+examples/*/.threesmith/*
+!examples/*/.threesmith/baselines
+!examples/*/.threesmith/scenarios

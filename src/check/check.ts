@@ -10,6 +10,7 @@ import { settle } from "./clock.js";
 import { formatIssues } from "./util.js";
 import { A11Y_INIT, a11yProbe, formatA11y, type A11yReport } from "./a11y.js";
 import { INSPECT_EVAL, INSPECT_INIT, MEMORY_EVAL, formatScene, type SceneReport } from "./inspect.js";
+import { makeStateDir } from "../project/journal.js";
 
 export interface CheckOptions {
   /** Folder with the page, or an http(s) URL of a running dev server. */
@@ -264,7 +265,7 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
     }
 
     const shot = await page.screenshot({ type: "png" });
-    mkdirSync(stateDir, { recursive: true });
+    makeStateDir(stateDir);
     const shotPath = join(stateDir, "last.png");
     writeFileSync(shotPath, shot);
     result.screenshot = shotPath;

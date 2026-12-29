@@ -9,7 +9,9 @@ import type { Page } from "playwright-core";
  *   at 2026-01-01T00:00:00Z);
  * - `Math.random()`: a seeded generator (mulberry32), the same numbers every run.
  * Waits become frames (`wait 500` at 16.67 ms is 30 frames), so a run gives the same frames, values and pixels every
- * time. Not virtual: `setTimeout`/`setInterval`, network loads and workers still run in real time, so wait for a
+ * time. With `__tsClock.reseed` on, Math.random starts over from the seed and the frame number at every frame: two runs
+ * that part ways (three takes four random numbers for the uuid of each new object) draw the same numbers again a frame
+ * later. three_feel compares two runs this way. Not virtual: `setTimeout`/`setInterval`, network loads and workers still run in real time, so wait for a
  * loaded model with an `until` step rather than a fixed wait. The real functions stay on `window.__tsReal` for
  * Threesmith's own helpers.
  */
@@ -46,7 +48,7 @@ export function clockInit(s: { seed: number; fixedDt: number }): string {
   let now = 0;
   let next = 1;
   let queue = new Map();
-  const clock = w.__tsClock = { dt, seed: ${Number(s.seed)}, frames: 0, time: () => now };
+  const clock = w.__tsClock = { dt, seed: ${Number(s.seed)}, frames: 0, reseed: false, time: () => now };
   Math.random = () => {
     seed = (seed + 0x6D2B79F5) >>> 0;
     let t = seed;
@@ -73,6 +75,7 @@ export function clockInit(s: { seed: number; fixedDt: number }): string {
     for (let i = 0; i < n; i++) {
       now = Math.round((now + dt) * 1000) / 1000;
       clock.frames++;
+      if (clock.reseed) seed = (clock.seed + Math.imul(clock.frames, 0x9E3779B1)) >>> 0;
       const due = queue;
       queue = new Map();
       for (const cb of due.values()) {

@@ -7,6 +7,7 @@ import type { PlayStep } from "./steps.js";
 import type { PageOptions } from "./page.js";
 import { formatIssues, round, safeName, signed, type Writer } from "./util.js";
 import { formatLoad, judgeLoad, LOAD_EVAL, LOAD_INIT, summarizeLoad, type LoadBudget, type LoadBudgetResult, type LoadRaw, type LoadReport } from "./load.js";
+import { makeStateDir } from "../project/journal.js";
 
 /**
  * Measures a page over a few seconds: frame intervals from requestAnimationFrame (percentiles and the slowest frames,
@@ -207,6 +208,7 @@ function perfFile(stateDir: string, name: string): string {
 }
 
 const defaultWriter: Writer = (p, data) => {
+  makeStateDir(dirname(dirname(p))); // <state folder>/perf/<name>.json
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, data);
 };

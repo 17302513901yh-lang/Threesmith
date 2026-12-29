@@ -11,6 +11,7 @@ import { round, signed } from "../check/util.js";
 import { migrations, type MigrationKind } from "../migrate/data.js";
 import { migratePlan } from "../migrate/migrate.js";
 import { obtainRelease, type Release } from "./releases.js";
+import { makeStateDir } from "../project/journal.js";
 
 /**
  * three_compare: the same page on two three.js releases, compared by meaning. Both runs use the deterministic clock
@@ -341,6 +342,7 @@ export async function compare(opts: CompareOptions): Promise<CompareResult> {
   const targetRelease = await obtainRelease(opts.with, folder);
   const stateDir = opts.stateDir ?? join(folder, ".threesmith");
   const dir = join(stateDir, "compare");
+  makeStateDir(stateDir);
   mkdirSync(dir, { recursive: true });
   const a = await capture(opts, baseRelease, join(dir, `r${baseRelease.release}-${baseRelease.version}.png`));
   const b = await capture(opts, targetRelease, join(dir, `r${targetRelease.release}-${targetRelease.version}.png`));

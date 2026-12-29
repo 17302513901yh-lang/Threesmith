@@ -4,7 +4,7 @@ One real example and its output for each command, in the order of `threesmith --
 Run from the repository root, after `npm ci && npm run build`; `node dist/cli.js` is
 the same as `threesmith`.
 
-Three projects are used, so every reader can repeat each command:
+Four projects are used, so every reader can repeat each command:
 
 - `examples/agent-mistakes` — a small project full of typical mistakes. The commands
   that diagnose a project run on it, so you see real findings.
@@ -12,6 +12,8 @@ Three projects are used, so every reader can repeat each command:
   run on it, so you see real numbers.
 - `examples/layout-mistakes` — a street corner whose code is fine and whose world is not
   (`layout` runs on it; `examples/layout-mistakes-fixed` is the same scene fixed).
+- `examples/game-mistakes` — a small game with a clean console that answers late, runs at the speed of
+  the screen and does not look like its picture (`reference`, `feel`, `play --sweep`; see [games.md](games.md)).
 
 The outputs below are real, run against three r187. Long outputs are cut to the first
 10 to 15 lines, marked with `...`. Ports (`127.0.0.1:5173`) and frame timings change
@@ -388,6 +390,62 @@ A compressed model without its decoder [decoder-path]
 Worth knowing: `-p <dir>` pins the answer to that project, for exact names and
 import paths.
 
+## reference
+
+Compare the page with a picture it should look like (concept art, a photo, a screenshot): a score, and what differs in
+light, colour, framing and detail, the largest first.
+
+```sh
+threesmith reference examples/game-mistakes examples/game-mistakes/reference.jpg --root .
+```
+
+```
+Threesmith reference: 27/100 like reference.jpg – http://127.0.0.1:5173/examples/game-mistakes/index.html
+light 11 · colour 47 · layout 10 · detail 46
+reference colours: #8c5938 53% bottom, #f2b179 44% top, #603521 1% right, #4e8463 1% left, #cc8f5f 1% top right, #819970 0% left
+page colours:      #31465c 56% top, #433530 29% centre, #3a2d28 14% bottom, #225056 1% left, #171317 0% centre, #535043 0% centre
+what brings it closer, the largest first:
+1. [framing] The shapes line up when what the page shows is larger (x1.43).
+   fix: Move the camera closer (its distance to the subject x0.7). Do this before the colours: the places above shift with it.
+2. [light] The page is darker than the reference (lightness 0.36 against 0.64).
+   fix: Raise the light about x6.3: renderer.toneMappingExposure for all of it, or the intensity of the lights; the background and fog colour count too.
+3. [warmth] The page is cooler (bluer) than the reference.
+   fix: Tint the key light warmer (towards 0xffd9a8), and check the background, fog and hemisphere colours.
+4. [missing-colour] #f2b179 covers 44% of the reference (top) and the page has nothing like it (the nearest is #535043).
+   fix: Give the surface that belongs there this colour, or add what is missing.
+...
+```
+
+Worth knowing: the next run says how much the score changed; `--min <score>` exits 1 below it, `--steps` first brings
+the page to the moment of the picture.
+
+## feel
+
+Measure one input against the same run without it: how long until something is seen, how much of the picture, when it
+is over, camera shake, flash, sound.
+
+```sh
+threesmith feel examples/game-mistakes Space --root .
+```
+
+```
+Threesmith feel: PASS – press Space – http://127.0.0.1:5173/examples/game-mistakes/index.html
+first visible change: 250 ms after the input
+peak: 0.1% of the picture at 250 ms, centre
+lasting: 0.1% of the picture is still different after 1500 ms
+camera: did not move
+sound: none
+in the scene at the end, against the run without the input:
+  ~ Scene > Coin: hidden
+▲ [late] The first visible change comes 250 ms after the input; over 100 ms it feels slow. Start the reaction in the frame of the input (a flash, a squash, a muzzle light) and let the slower animation follow.
+▲ [small] At its strongest the reaction changes 0.1% of the picture: easy to miss. Make it larger or brighter, or add a short scale punch or camera kick.
+· [silent] No sound starts with it (Web Audio and media elements are watched).
+pictures (before, first change, peak, back, end): examples/game-mistakes/.threesmith/feel.png
+```
+
+Worth knowing: `--expect "response <= 100ms" "peak >= 2%" "sound"` judges claims and exits 1 when one fails; `--steps`
+brings the page to where the input matters.
+
 ## play
 
 Run steps in the page headless, watch values in the live scene and judge claims. Here
@@ -411,6 +469,19 @@ for `threesmith scenario`. A page that raycasts also gets the raycast timing: ho
 casts ran, what they cost, the frame that spent the most on them, and the costliest
 objects with their triangle count and whether the geometry has a three-mesh-bvh bounds
 tree. The demo never casts, so nothing is printed.
+
+`--sweep 30,60,120` runs the same steps at each frame rate and names the watched values that depend on it:
+
+```sh
+threesmith play examples/game-mistakes --root . --sweep 30,60,120 --step '{"type":"hold","key":"KeyD","ms":1000}' --watch "$('Runner').position.x"
+```
+
+```
+Threesmith play at 30, 60, 120 fps: FAIL – http://127.0.0.1:5173/examples/game-mistakes/index.html
+✖ $('Runner').position.x depends on the frame rate: -2.2 at 30, -0.4 at 60, 3.2 at 120
+    It moves a fixed amount per frame. fix: multiply the step by the seconds since the last frame (const dt = timer.getDelta(); x += speed * dt).
+screenshot: examples/game-mistakes/.threesmith/play.png
+```
 
 ## scenario
 
@@ -1133,7 +1204,7 @@ pcf-soft-shadow (api, info): PCFSoftShadowMap is deprecated
 ```
 
 Worth knowing: `--category <name>` lists only one category; with no query it lists
-all 127 rules.
+all 130 rules.
 
 ## undo
 
@@ -1219,6 +1290,31 @@ Worth knowing: `--apply <list>` applies proposals by number or key, comma separa
 `hook` is for agents, not for people: it reads a Claude Code hook input on stdin and
 prints the hook output as JSON. See the install table in the
 [README](../README.md#install-in-your-agent).
+
+## setup
+
+Add the MCP server to the coding agents of a project: their own config file, edited in place. A dry run unless
+`--write`; without `--client` it takes the agents it finds.
+
+```sh
+threesmith setup my-game --client codex,cursor,zed
+```
+
+```
+Threesmith setup in my-game (dry run)
+server: npx -y threesmith mcp
+  ✔ Codex: add .codex/config.toml
+    Codex reads a project's config only in a project you trust.
+  ✔ Cursor: add .cursor/mcp.json
+    Switch the server on under Settings > MCP when Cursor lists it as off.
+  ✔ Zed: add .zed/settings.json
+
+3 file(s) to write: run again with --write.
+```
+
+Worth knowing: `--list` names the 23 agents it knows, `--skills` copies the Threesmith skills to where the agent reads
+them, `--agents-md` adds a short section to `AGENTS.md`, and `threesmith undo` takes the whole step back. It never
+writes outside the project: for an agent that only reads a file in your home folder it prints the entry.
 
 ## mcp
 

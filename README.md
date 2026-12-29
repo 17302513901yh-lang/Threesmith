@@ -5,7 +5,7 @@
 <p align="center"><b>The three.js toolkit for coding agents.</b><br>
 Checks the code your agent writes against the three.js you have installed, opens the page to see what it really
 draws, and builds the 3D models it needs. Local, free, MIT.</p>
-<p align="center">MCP server · CLI · Claude Code plugin · GitHub Action. Works with Claude Code, Codex, Cursor, VS Code, Gemini CLI and any MCP client.</p>
+<p align="center">MCP server · CLI · Claude Code plugin · GitHub Action. Works with Claude Code, Codex, Cursor, VS Code, Gemini CLI, OpenCode, Zed and any MCP client.</p>
 <p align="center">
   <a href="https://github.com/laaielichter/Threesmith/actions/workflows/ci.yml"><img src="https://github.com/laaielichter/Threesmith/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://www.npmjs.com/package/threesmith"><img src="https://img.shields.io/npm/v/threesmith?color=cb3837&logo=npm" alt="npm version"></a>
@@ -49,7 +49,14 @@ npx -y threesmith review          # score 0-100, `file:line severity [rule] mess
 npx -y threesmith check .         # open the page headless, errors and a screenshot
 ```
 
-**2. Give it to your agent.** In Claude Code:
+**2. Give it to your agent**, whichever you use:
+
+```sh
+npx -y threesmith setup           # finds your agents, shows what it would write
+npx -y threesmith setup --write   # writes their project config (undoable); --client codex,cursor picks them
+```
+
+In Claude Code the plugin adds hooks, skills and subagents:
 
 ```text
 /plugin marketplace add laaielichter/Threesmith
@@ -71,7 +78,7 @@ with a brief of the project.
   <sub>Left: the scene as the agent wrote it (3 review errors, 2 asset paths that 404, a black canvas). Right: after <code>threesmith fix</code> and the fixes <code>threesmith doctor</code> listed (<a href="examples/agent-mistakes-fixed">100/100, check passes</a>).</sub>
 </p>
 
-127 review rules pinned to the installed release, the exact API from `node_modules/three`, asset paths resolved like
+130 review rules pinned to the installed release, the exact API from `node_modules/three`, asset paths resolved like
 your server does, shader includes checked against the installed `ShaderChunk`, and an upgrade plan per release. The
 rules also know React Three Fiber, physics (Rapier, cannon-es), pmndrs `postprocessing` and server rendering (Next,
 Nuxt, SvelteKit). `check --shaders` compiles the `ShaderMaterial` strings in your source with the installed three and
@@ -96,7 +103,20 @@ z-fight, and what is far off its real size ("Tree is 0.09 units at its largest; 
 move that fixes it. Layout claims such as `"Crate on Table"`, `"Robot faces camera"` and `"Tree height 4..30"` pass
 or fail, from a JSON spec that CI runs. See [the layout guide](docs/layout.md).
 
-### 3. Builds 3D models from code, no Blender
+### 3. Measures how a game feels, runs and looks
+
+<p align="center">
+  <img src="docs/assets/games.jpg" alt="Two versions of a small game. As written: reacts after 250 ms, no sound, a different position at 30, 60 and 120 fps, 27/100 like the picture. After the fixes: 17 ms, sound, the same at every rate, 100/100" width="860"><br>
+  <sub>Real renders and measurements of <a href="examples/game-mistakes">examples/game-mistakes</a> and <a href="examples/game-mistakes-fixed">its fixed version</a>.</sub>
+</p>
+
+Games get three measurements an agent cannot make by reading code ([the games guide](docs/games.md)): `feel` runs
+the page with and without one input and says how many milliseconds pass before something is seen, how large the
+reaction is, when it is over and whether a sound starts; `play --sweep 30,60,120` names the values that depend on the
+frame rate; `reference` compares the page with a picture it should look like and lists what differs, largest first,
+with the fix and a score to raise.
+
+### 4. Builds 3D models from code, no Blender
 
 <p align="center">
   <a href="https://laaielichter.github.io/Threesmith/library.html"><img src="docs/assets/library-mix.jpg" alt="A grid of library models rendered by three.js: chairs, tables, benches, trees, rocks, crates, houses, cars and props" width="860"></a><br>
@@ -109,7 +129,7 @@ textures and a node per part, and passes the model lint. Change it by parameter,
 `model render` draws any `.glb` as a turntable contact sheet with your project's three.js, and `gltf optimize`
 resizes its textures and re-encodes them as WebP or KTX2, with bytes and GPU memory per texture before and after.
 
-### 4. Proves the change and ships it
+### 5. Proves the change and ships it
 
 `three_impact` follows a change to the pages and tests that run it. `three_compare` runs your page on two three
 releases and explains each difference. `three_build` checks the built output before you deploy, including what each
@@ -120,7 +140,7 @@ the run when the load or the draw calls go over a limit.
 
 | Your agent... | On its own | With Threesmith |
 | --- | --- | --- |
-| writes three.js | `Geometry`, `outputEncoding`, `BoxBufferGeometry`, `examples/js`: old habits | 127 rules pinned to the installed release flag each line with the fix; `fix` does the 23 pure renames |
+| writes three.js | `Geometry`, `outputEncoding`, `BoxBufferGeometry`, `examples/js`: old habits | 130 rules pinned to the installed release flag each line with the fix; `fix` does the 23 pure renames |
 | calls an API | guesses a name or an import path from memory | `three_api` reads `node_modules/three`: signature, deprecation and the right `three/addons/...` path |
 | writes a shader | `#include <encodings_fragment>`, `gl_FragColor` with GLSL3, a `.replace()` on a chunk that is gone | includes checked against the installed `ShaderChunk`, patches that silently do nothing found, renames fixed; `check --shaders` compiles them and points at the line |
 | adds a framework | `.clone()` in `useFrame`, a physics step with the frame's delta, `window` at module scope in a Next.js page | rules for React Three Fiber, Rapier and cannon-es, pmndrs `postprocessing`, and Next, Nuxt and SvelteKit |
@@ -133,6 +153,9 @@ the run when the load or the draw calls go over a limit.
 | animates a model | a T-pose, a clip that never plays, feet in the floor | `three_animation` says why, poses the model at any time and sweeps a clip for the lowest point |
 | writes TSL | `uv().x * 8` and `if` on a node, as if it were GLSL | `three_tsl` finds them, and shows the node graph and the shader three generated in the page |
 | fixes a bug | cannot show it was there, or that it is gone | `three_play` runs steps and judges claims frame by frame; `three_scenario` keeps it as a regression test |
+| writes a jump or a shot | cannot feel that it answers late or that nobody will notice it | `three_feel` measures the delay, size, end, shake and sound of the reaction; `"response <= 100ms"` passes or fails |
+| moves things | `x += 0.1` per frame: twice as fast on a 120 Hz screen | `three_play` with `sweep` runs it at 30, 60 and 120 fps and names what differs |
+| gets a picture to match | "looks similar" | `three_reference` scores light, colour, framing and detail, and lists the largest differences with their fix |
 | makes it fast | changes things and hopes | `three_perf` counts draw calls, triangles and programs against a budget and the last run, measures the load and traces one frame's draw calls; `three_leaks` names what is never disposed |
 | upgrades three | merges the "bump three" PR blind | `three_compare` runs your page on both releases and says what changed (console, scene, draw calls, light per object), each change with the migration note that explains it |
 | ships it | builds once, deploys, sees a 404 | `three_build` builds, finds two copies of three, missing assets and sub-path URLs, then opens the built page |
@@ -145,7 +168,7 @@ the run when the load or the draw calls go over a limit.
 | | Threesmith | A docs MCP server | A generic browser MCP (e.g. Playwright MCP) | By hand |
 | --- | --- | --- | --- | --- |
 | Knows your installed three release | yes, reads `node_modules/three` | usually the latest docs | no | you look it up |
-| Reviews three.js code | 127 rules, pinned to that release | no | no | code review |
+| Reviews three.js code | 130 rules, pinned to that release | no | no | code review |
 | Sees the rendered frame | per object: share, place, hidden, too dark | no | a screenshot | your eyes |
 | Fixes | safe renames only, undoable | no | no | yes |
 | Makes 3D models | 1000 library models and 110 kinds, linted `.glb` | no | no | Blender |
@@ -157,6 +180,7 @@ the run when the load or the draw calls go over a limit.
 
 | Client | How |
 | --- | --- |
+| **Any of 23 agents** | `npx -y threesmith setup --write` finds the agents of this project and writes the project config of 17 of them; for the other 6 (Cline, Windsurf, Claude Desktop and more) it prints what to paste. `--list` names them all, `--skills` copies the skills too, `threesmith undo` takes it back |
 | **Claude Code** | `/plugin install threesmith@threesmith` after `/plugin marketplace add laaielichter/Threesmith` (MCP server, hooks incl. protected paths, 13 skills, 3 subagents, settings for tool sets and read-only) |
 | **Claude Code, MCP only** | `claude mcp add threesmith -- npx -y threesmith mcp` |
 | **Codex** | `codex mcp add threesmith -- npx -y threesmith mcp --tier premium` |
@@ -180,9 +204,9 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 - **Tool sets.** `--tools core` loads 18 tools; add `run`, `live`, `build`, `model` when you need them, or name single
   tools. A tool list the client pays for in every turn stays small. The server instructions only ever name tools
   that are loaded.
-- **Lean mode.** `--lean` offers two tools instead of 46: `three` runs any tool by name
+- **Lean mode.** `--lean` offers two tools instead of 48: `three` runs any tool by name
   (`{"tool": "review", "args": {"only_new": true}}`) and `three_help` gives a tool's parameters when they are needed.
-  Same tools, same results, same read-only refusals; the tool list drops from about 25,100 to about 2,800 tokens
+  Same tools, same results, same read-only refusals; the tool list drops from about 26,900 to about 3,000 tokens
   (estimated at 4 characters per token; `threesmith mcp --stats` prints the numbers for your options).
 - **Fix loops that cost less.** `three_review` with `only_new: true` shows new findings in full, the ones the agent
   already saw as one short line, and how many are fixed. `code` + `file` reviews code before it is saved.
@@ -195,7 +219,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
   with `three_lesson_add` come back under the same error. `three_dream` looks back at past sessions and proposes
   project hints and lesson changes, each with its evidence. Only hashes, counters and scrubbed text, on this machine.
 
-## The 46 tools
+## The 48 tools
 
 **core** · read files, answer, fix
 
@@ -205,7 +229,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | `three_scan` | The project map: bundler, framework, three versions, pages, import maps, renderer settings, assets |
 | `three_api` | The exact API in the installed three: signature, deprecation, import path, did-you-mean |
 | `three_search` | Classes, constants and members by part of a name |
-| `three_review` | Score 0-100 from 127 rules pinned to the installed release; `only_new` for fix loops, `code` for unsaved code |
+| `three_review` | Score 0-100 from 130 rules pinned to the installed release; `only_new` for fix loops, `code` for unsaved code |
 | `three_types` | The project's own `tsc --noEmit`, each three.js type error answered from the installed release |
 | `three_fix` | The renames that mean exactly the same, dry run first, undoable |
 | `three_migrate` | Upgrade plan per release (r120 to r188) with file:line, what will look different, a WebGPU readiness report and undoable rewrites |
@@ -229,7 +253,9 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | `three_look` | The frame as numbers per object: share, place, cut, hidden by what, too dark; claims, an annotated screenshot, and `overdraw` (layers per pixel) |
 | `three_layout` | Is the world built right: what floats, is sunk, cuts through another object, z-fights or is far off its real size, each with the move that fixes it; layout claims (`Crate on Table`, `Robot faces camera`, `Tree height 4..12`) from a spec file for CI |
 | `three_capture` | Frames 1/fps apart on a virtual clock: a contact sheet, still scenes and pops, an `.mp4` with ffmpeg |
-| `three_play` | Steps (click, press, drag, frames, until), watched values and claims judged frame by frame, raycasts timed; `seed` makes runs repeatable |
+| `three_play` | Steps (click, press, drag, frames, until), watched values and claims judged frame by frame, raycasts timed; `seed` makes runs repeatable, `sweep` finds what depends on the frame rate |
+| `three_feel` | One input measured against the same run without it: ms until something is seen, share of the picture, when it is over, shake, flash, sound; claims |
+| `three_reference` | The page against a picture it should look like: a score, what differs in light, colour, framing and detail with the fix, a sheet of both |
 | `three_scenario` | Keep a passing play run as a regression test; `ci` runs them and writes JUnit |
 | `three_perf` | Draw calls, triangles, programs and frame times against a budget and the last run, the cost per object, instancing candidates; `load` measures the load, `trace` lists one frame's draw calls |
 | `three_device` | The page as on a phone, tablet or low-end laptop: texture limits, memory budget, pixel ratio, context loss |
@@ -271,8 +297,8 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 Every tool explains itself in full to the agent (its MCP description); `threesmith <command> --help` does the same in the shell.
 
 CLI: `threesmith doctor | scan | api | search | review | types | fix | impact | migrate | tsl | rules | dream | undo | lessons | assets | decoders | gltf | check |
-inspect | look | layout | capture | play | scenario | perf | device | leaks | compare | build | model <inspect|needs|code|view|render|lint|identify|brief|spec|kinds|recipes|library|build>
-| explain | ci | hook | mcp`. `threesmith <command> --help` lists the options. Examples for each command: [docs/cli.md](docs/cli.md).
+inspect | look | layout | capture | reference | feel | play | scenario | perf | device | leaks | compare | build | model <inspect|needs|code|view|render|lint|identify|brief|spec|kinds|recipes|library|build>
+| explain | ci | hook | setup | mcp`. `threesmith <command> --help` lists the options. Examples for each command: [docs/cli.md](docs/cli.md).
 
 ### The review
 

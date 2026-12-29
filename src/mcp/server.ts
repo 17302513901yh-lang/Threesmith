@@ -14,7 +14,7 @@ import { fix, formatFix } from "../review/fix.js";
 import { review, reviewAsync } from "../review/review.js";
 import { formatCompact, formatFinding } from "../review/compact.js";
 import { formatDelta, reviewDelta } from "../review/delta.js";
-import { RULES } from "../review/rules.js";
+import { RULES, unknownRuleMessage } from "../review/rules.js";
 import { formatMigrateWrite, migrateWrite } from "../migrate/write.js";
 import { formatMigrate } from "../migrate/format.js";
 import { formatRender, renderModel, RENDER_LIMITS } from "../model/render.js";
@@ -36,6 +36,9 @@ import { lessonHintsForMessages, lessonHintsForRules } from "../lessons/hints.js
 import type { PageOptions } from "../check/page.js";
 import { parsePlaySteps } from "../check/steps.js";
 import { formatPlay, play, type PlayOptions } from "../check/play.js";
+import { formatRateSweep, SWEEP_LIMITS, sweepPlay } from "../check/sweep.js";
+import { feel, formatFeel } from "../check/feel.js";
+import { formatReference, reference } from "../check/reference.js";
 import { formatScenarios, loadScenarios, runScenarios, saveScenario } from "../check/scenario.js";
 import { formatPerf, perf, type PerfBudget } from "../check/perf.js";
 import { device, formatDevice, PROFILES as DEVICE_PROFILES } from "../check/device.js";
@@ -809,7 +812,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Run steps and watch the scene",
       description:
-        "Prove that a change does what it should. Open the page headless, run steps (click, press, hold, drag, wheel, wait, frames, eval, until) and read `watch` expressions in the live scene after every frame and step, with `scene`, `camera`, `renderer`, `info` (renderer.info), `$('name')` and `$$('Type')` in scope (window globals such as `app` work too). `expect` claims are judged at the end, at any moment or at every frame, each pass or fail with its value, time, frame and step. Watched values come back only where they changed. Also page and console errors with explanations, and a screenshot. When it passes, keep it with three_scenario op save.",
+        "Prove that a change does what it should. Open the page headless, run steps (click, press, hold, drag, wheel, wait, frames, eval, until) and read `watch` expressions in the live scene after every frame and step, with `scene`, `camera`, `renderer`, `info` (renderer.info), `$('name')` and `$$('Type')` in scope (window globals such as `app` work too). `expect` claims are judged at the end, at any moment or at every frame, each pass or fail with its value, time, frame and step. Watched values come back only where they changed. Also page and console errors with explanations, and a screenshot. `sweep: [30, 60, 120]` runs it at each frame rate and names every watched value that depends on it (movement per frame instead of per second: twice as fast on a 120 Hz screen). When it passes, keep it with three_scenario op save.",
       inputSchema: {
         ...pageParams,
         wait: z.number().int().min(0).max(30000).optional().describe("ms to let the scene run before the first step (default 1000)"),
@@ -820,12 +823,13 @@ export function createServer(options: ServerOptions = {}): McpServer {
         screenshot: z.boolean().optional(),
         seed: seedParam,
         fixed_dt: dtParam,
+        sweep: z.array(z.number().int().min(SWEEP_LIMITS.min).max(SWEEP_LIMITS.max)).min(2).max(SWEEP_LIMITS.rates).optional().describe("frame rates to run the same play at, e.g. [30, 60, 120]; claims are judged at each, watched numbers compared between them"),
       },
       annotations: { ...WRITES, openWorldHint: true },
     },
     async (a) =>
       guard(async () => {
-        const r = await play({
+        const run: PlayOptions = {
           ...pageOpts(a),
           ...(a.wait !== undefined ? { wait: a.wait } : {}),
           ...(a.steps ? { steps: parsePlaySteps(a.steps) } : {}),
@@ -833,10 +837,79 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(a.expect ? { expect: a.expect } : {}),
           ...(a.sample_ms ? { sampleMs: a.sample_ms } : {}),
           ...clockOpts(a),
-        });
+        };
+        if (a.sweep) {
+          const s = await sweepPlay({ ...run, ...(a.screenshot === false ? { screenshot: false } : {}) }, a.sweep);
+          return text(formatRateSweep(s), !s.ok);
+        }
+        const r = await play(run);
         const content: Content[] = [{ type: "text", text: formatPlay(r) }];
         if (r.screenshot && a.screenshot !== false && tier === "premium") content.push({ type: "image", data: readFileSync(r.screenshot).toString("base64"), mimeType: "image/png" });
         return { content, ...(r.ok ? {} : { isError: true }) };
+      }),
+  );
+
+  tool(
+    "three_feel",
+    {
+      title: "How an input feels: response time, size, shake, sound",
+      description:
+        "Measure what one input does to the picture (a jump, a shot, a pickup, a button). The page runs twice on the deterministic clock with the same seed, with the input and without it, so every pixel that differs is caused by it, whatever else moves. Returns the ms until something is seen, the share of the picture it changes at its peak and where, when the picture is back to what it would have been (or what lasts), camera shake, flash, the sounds it starts, the objects it added, moved or removed, and a contact sheet. Verdicts: nothing visible, late (over 100 ms), easy to miss, a hard full-screen flash, a camera that does not come back. `expect` claims: \"response <= 100ms\", \"peak >= 2%\", \"settles <= 600ms\", \"flash <= 40\", \"sound\", \"not shake\". Use it after you add or tune feedback, and when a control seems dead.",
+      inputSchema: {
+        ...pageParams,
+        input: z.record(z.string(), z.unknown()).describe('the one input: {"type":"press","key":"Space"}, {"type":"click","x":400,"y":300}, {"type":"hold","key":"KeyW","ms":300}, a drag, a wheel, or {"type":"eval","js":"game.hit()"}'),
+        steps: playStep,
+        wait: z.number().int().min(0).max(30000).optional().describe("ms before the steps (default 1000)"),
+        watch_ms: z.number().int().min(100).max(5000).optional().describe("how long to watch after the input (default 1500)"),
+        expect: z.array(z.string()).optional().describe('claims: "response <= 100ms", "peak >= 2%", "settles <= 600ms", "sound", "not shake"'),
+        seed: seedParam,
+      },
+      annotations: { ...WRITES, openWorldHint: true },
+    },
+    async (a) =>
+      guard(async () => {
+        const r = await feel({
+          ...pageOpts(a),
+          input: parsePlaySteps([a.input])[0]!,
+          ...(a.steps ? { steps: parsePlaySteps(a.steps) } : {}),
+          ...(a.wait !== undefined ? { wait: a.wait } : {}),
+          ...(a.watch_ms ? { watchMs: a.watch_ms } : {}),
+          ...(a.expect ? { expect: a.expect } : {}),
+          ...(a.seed !== undefined ? { seed: a.seed } : {}),
+        });
+        return { content: [{ type: "text" as const, text: formatFeel(r) }, ...(r.sheet ? [{ type: "image" as const, data: r.sheet.toString("base64"), mimeType: "image/png" }] : [])], ...(r.ok ? {} : { isError: true }) };
+      }),
+  );
+
+  tool(
+    "three_reference",
+    {
+      title: "How far the page is from a picture, and what brings it closer",
+      description:
+        "Compare the page with a picture it should look like (concept art, a photo, a screenshot; .png, .jpg, .webp, .gif, .avif, .bmp) and get what to change as numbers, not as an impression: darker or lighter and by about what factor, contrast, warmer or cooler, duller or more saturated, the main colours of both with their share and place, which colour of the reference is missing and where, the part of the frame that is furthest off, whether the camera should move closer or to the side, and whether the page is emptier or busier. The page opens in the proportions of the picture. Returns a score 0-100 with the change since the last run, the findings with the largest first, and a sheet: reference, page, distance. Work in a loop: fix the first finding, run again, keep what raises the score. three_check baselines ask whether a picture stayed the same; this asks how far it still is.",
+      inputSchema: {
+        ...pageParams,
+        image: z.string().describe("path of the reference picture"),
+        wait: z.number().int().min(0).max(30000).optional().describe("ms to let the scene run (default 1500)"),
+        steps: playStep,
+        min: z.number().min(0).max(100).optional().describe("fail below this score"),
+        seed: seedParam,
+        fixed_dt: dtParam,
+      },
+      annotations: { ...WRITES, openWorldHint: true },
+    },
+    async (a) =>
+      guard(async () => {
+        const r = await reference({
+          ...pageOpts(a),
+          ...clockOpts(a),
+          image: where(a.image),
+          ...(a.wait !== undefined ? { wait: a.wait } : {}),
+          ...(a.steps ? { steps: parsePlaySteps(a.steps) } : {}),
+          ...(a.min !== undefined ? { min: a.min } : {}),
+          ...(options.readOnly ? { save: false } : {}),
+        });
+        return { content: [{ type: "text" as const, text: formatReference(r, tier === "cheap" ? 5 : 12) }, ...(r.sheet ? [{ type: "image" as const, data: r.sheet.toString("base64"), mimeType: "image/png" }] : [])], ...(r.ok ? {} : { isError: true }) };
       }),
   );
 
@@ -1686,6 +1759,10 @@ export function createServer(options: ServerOptions = {}): McpServer {
     },
     async ({ query, error, rule, id, topic, verdict, limit }) =>
       guard(() => {
+        if (rule !== undefined) {
+          const msg = unknownRuleMessage(rule);
+          if (msg) return failure(msg);
+        }
         const max = limit ?? (tier === "cheap" ? 5 : 12);
         if (id) {
           if (verdict) {

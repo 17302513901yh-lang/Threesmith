@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { colorComponents } from "./color-components.js";
 import { assignedName, buildExports, callArgs, closeOf, esc, legacy, loopBodies, splitTop, usesOf, whole } from "./parse.js";
 import type { SourceFile } from "./source.js";
 import type { Ctx, Report, Rule } from "./types.js";
@@ -585,6 +586,67 @@ export const SCENE_RULES: Rule[] = [
     },
   },
 
+  {
+    id: "raycast-pixel-coords",
+    category: "correctness",
+    severity: "warn",
+    title: "Raycaster gets raw pixel coordinates instead of normalized device coordinates",
+    message: "setFromCamera() expects coordinates between -1 and 1 with y pointing up; raw event.clientX/Y pixel coordinates make every ray miss the view.",
+    fix: "const r = renderer.domElement.getBoundingClientRect(); pointer.set( ( ( event.clientX - r.left ) / r.width ) * 2 - 1, - ( ( event.clientY - r.top ) / r.height ) * 2 + 1 );",
+    check(ctx, report) {
+      if (!/setFromCamera\s*\(/.test(ctx.all)) return;
+      // A raw pixel coordinate with no arithmetic or helper call around it.
+      const rawPixel = /^(?:[\w$.]+\s*\.\s*)?(?:client|page|offset)(?:X|Y)$/;
+      const isRaw = (s: string) => rawPixel.test(s.trim());
+      const vectorArgs = (expr: string): [string, string] | null => {
+        const m = /^\s*new\s+(?:[\w$]+\s*\.\s*)?Vector2\s*\(/.exec(expr);
+        if (!m) return null;
+        const a = callArgs(expr, m.index + m[0].length - 1);
+        if (!a) return null;
+        const parts = splitTop(expr.slice(a.start, a.end));
+        return parts.length >= 2 ? [parts[0]!.text, parts[1]!.text] : null;
+      };
+      for (const f of ctx.three) {
+        if (f.r3f) continue;
+        const text = f.text;
+        const names = new Set<string>();
+        for (const m of text.matchAll(/\bsetFromCamera\s*\(/g)) {
+          const a = callArgs(text, m.index + "setFromCamera".length);
+          if (!a) continue;
+          const arg = splitTop(text.slice(a.start, a.end))[0];
+          if (!arg) continue;
+          const expr = arg.text.trim();
+          const inline = vectorArgs(expr);
+          if (inline && isRaw(inline[0]) && isRaw(inline[1])) report(f, a.start + arg.at);
+          if (/^[\w$]+$/.test(expr)) names.add(expr);
+        }
+        for (const name of names) {
+          const n = esc(name);
+          // const mouse = new THREE.Vector2( e.clientX, e.clientY );
+          for (const m of text.matchAll(new RegExp(String.raw`\b(?:const|let|var)\s+${n}\s*=\s*new\s+(?:[\w$]+\s*\.\s*)?Vector2\s*\(`, "g"))) {
+            const a = callArgs(text, m.index + m[0].length - 1);
+            if (!a) continue;
+            const parts = splitTop(text.slice(a.start, a.end));
+            if (parts.length >= 2 && isRaw(parts[0]!.text) && isRaw(parts[1]!.text)) report(f, m.index!);
+          }
+          // mouse.set( e.clientX, e.clientY );
+          for (const m of text.matchAll(new RegExp(String.raw`\b${n}\s*\.\s*set\s*\(`, "g"))) {
+            const a = callArgs(text, m.index + m[0].length - 1);
+            if (!a) continue;
+            const parts = splitTop(text.slice(a.start, a.end));
+            if (parts.length >= 2 && isRaw(parts[0]!.text) && isRaw(parts[1]!.text)) report(f, m.index!);
+          }
+          // mouse.x = e.clientX; mouse.y = e.clientY; (one finding at the first line)
+          const xs = [...text.matchAll(new RegExp(String.raw`\b${n}\s*\.\s*x\s*=\s*([^;,\n]+)`, "g"))]
+            .filter((m) => isRaw(m[1] ?? ""));
+          const ys = [...text.matchAll(new RegExp(String.raw`\b${n}\s*\.\s*y\s*=\s*([^;,\n]+)`, "g"))]
+            .filter((m) => isRaw(m[1] ?? ""));
+          if (xs.length && ys.length) report(f, Math.min(xs[0]!.index!, ys[0]!.index!));
+        }
+      }
+    },
+  },
+
   // ---- shadows, textures, loops ----
   {
     id: "cast-shadow-no-receiver",
@@ -781,6 +843,7 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  colorComponents,
   {
     id: "color-assign-number",
     category: "correctness",

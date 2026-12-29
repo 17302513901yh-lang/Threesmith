@@ -237,6 +237,59 @@ export const CASES: RuleCase[] = [
     quiet: { "a.js": `${GL}renderer.render(scene, camera);\ncomposer.render(delta);\n` },
   },
 
+  {
+    id: "raycast-pixel-coords",
+    fire: {
+      "a.js": `${GL}const raycaster = new THREE.Raycaster();
+window.addEventListener("click", (event) => {
+  raycaster.setFromCamera(new THREE.Vector2(event.clientX, event.clientY), camera);
+});
+`,
+      "b.js": `${GL}const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+window.addEventListener("click", (e) => {
+  mouse.set(e.pageX, e.pageY);
+  raycaster.setFromCamera(mouse, camera);
+});
+`,
+      "c.js": `${GL}const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+window.addEventListener("pointerdown", (e) => {
+  pointer.x = e.offsetX;
+  pointer.y = e.offsetY;
+  raycaster.setFromCamera(pointer, camera);
+});
+`,
+    },
+    quiet: {
+      "a.js": `${GL}const raycaster = new THREE.Raycaster();
+window.addEventListener("click", (event) => {
+  const r = renderer.domElement.getBoundingClientRect();
+  const pointer = new THREE.Vector2(
+    ((event.clientX - r.left) / r.width) * 2 - 1,
+    -((event.clientY - r.top) / r.height) * 2 + 1
+  );
+  raycaster.setFromCamera(pointer, camera);
+});
+const drag = new THREE.Vector2(event.clientX, event.clientY);
+`,
+      "b.js": `${GL}const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+window.addEventListener("click", (e) => {
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+});
+`,
+      "c.jsx": `${R3F}function Pick() {
+  const raycaster = new THREE.Raycaster();
+  useFrame((state) => raycaster.setFromCamera(state.pointer, state.camera));
+  return null;
+}
+`,
+    },
+  },
+
   // ---- shadows, textures, loops ----
   {
     id: "cast-shadow-no-receiver",
@@ -269,6 +322,11 @@ export const CASES: RuleCase[] = [
     id: "add-gltf-result",
     fire: { "a.js": `${T}import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nconst loader = new GLTFLoader();\nloader.load('a.glb', (gltf) => { scene.add(gltf); });\nconst model = await loader.loadAsync('b.glb');\nscene.add(model);\n` },
     quiet: { "a.js": `${T}import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nimport { FBXLoader } from 'three/addons/loaders/FBXLoader.js';\nconst loader = new GLTFLoader();\nloader.load('a.glb', (gltf) => { scene.add(gltf.scene); });\nnew FBXLoader().load('a.fbx', (fbx) => scene.add(fbx));\n` },
+  },
+  {
+    id: "color-components-255",
+    fire: { "a.js": `${T}new THREE.Color(255, 128, 0);\n` },
+    quiet: { "a.js": `${T}new THREE.Color(1, 0.5, 0);\n` },
   },
   {
     id: "color-assign-number",
@@ -381,5 +439,11 @@ export const CASES: RuleCase[] = [
     id: "tsl-assign-outside-fn",
     fire: { "a.js": `${GPU}import { uniform, vec3 } from 'three/tsl';\nconst tint = vec3(0).toVar();\ntint.assign(vec3(1, 0, 0));\n` },
     quiet: { "a.js": `${GPU}import { Fn, uniform, vec3 } from 'three/tsl';\nconst tint = uniform(vec3(0));\ntint.value.set(1, 0, 0);\nconst paint = (c) => { c.assign(vec3(1)); };\nconst m = new THREE.MeshBasicNodeMaterial();\nm.colorNode = Fn(() => { const c = vec3(0).toVar(); paint(c); return c; })();\n` },
+  },
+  // ---- correctness: resizing ----
+  {
+    id: "resize-no-renderer-size",
+    fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
+    quiet: { "a.js": `${GL}const scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n  renderer.setSize(window.innerWidth, window.innerHeight);\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
   },
 ];

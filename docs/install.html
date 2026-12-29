@@ -10,6 +10,8 @@
 <meta name="theme-color" content="#faf8f3">
 <meta property="og:title" content="Install Threesmith in your coding agent">
 <meta property="og:description" content="One command or one click for Claude Code, Codex, Cursor, VS Code, Gemini CLI and any MCP client.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://laaielichter.github.io/Threesmith/install.html">
 <meta property="og:image" content="https://laaielichter.github.io/Threesmith/assets/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,11 +47,20 @@ pre.cfg { background: #070b10; color: #d6dee6; border: 1px solid var(--line); bo
   <h1>Install Threesmith</h1>
   <p class="lead">It runs locally over stdio with <code>npx</code>: nothing to clone or build, no API key. Run your agent from the project folder, or pass <code>--project &lt;path&gt;</code>.</p>
   <div class="toc">
-    <a href="#claude-code">Claude Code</a><a href="#codex">Codex</a><a href="#cursor">Cursor</a><a href="#vscode">VS Code</a><a href="#gemini">Gemini CLI</a><a href="#other">Cline, Windsurf, Zed, others</a><a href="#options">Options</a><a href="#browser">Browser tools</a>
+    <a href="#setup">Any agent</a><a href="#claude-code">Claude Code</a><a href="#codex">Codex</a><a href="#cursor">Cursor</a><a href="#vscode">VS Code</a><a href="#gemini">Gemini CLI</a><a href="#other">Cline, Windsurf, Zed, others</a><a href="#options">Options</a><a href="#browser">Browser tools</a>
   </div>
 </div></div>
 
 <section><div class="wrap stack">
+  <div class="card client" id="setup">
+    <h3>Any agent, one command</h3>
+    <p>Finds the coding agents of this project and adds Threesmith to their project config. It shows the changes first, keeps your comments and other servers, never writes outside the project, and <code>threesmith undo</code> takes it back.</p>
+    <pre class="cfg">npx -y threesmith setup                          # what it would write
+npx -y threesmith setup --write                  # write it
+npx -y threesmith setup --client codex,zed --skills --write
+npx -y threesmith setup --list                   # the 23 agents it knows</pre>
+    <p>For agents that keep their servers in your home folder (Cline, Windsurf, Claude Desktop, Goose and others) it prints the entry to paste and where.</p>
+  </div>
   <div class="card client" id="claude-code">
     <h3>Claude Code: the plugin (recommended)</h3>
     <p>The MCP server plus hooks (each edited three.js file is reviewed, broken asset paths named, errors in command output explained), 13 skills and 3 subagents.</p>
@@ -108,7 +119,7 @@ pre.cfg { background: #070b10; color: #d6dee6; border: 1px solid var(--line); bo
   </div>
   <div class="card client" id="browser">
     <h3>Browser tools</h3>
-    <p>The tools that open the page (<code>three_check</code>, <code>three_inspect</code>, <code>three_look</code>, <code>three_layout</code>, <code>three_capture</code>, <code>three_play</code>, <code>three_scenario</code>, <code>three_perf</code>, <code>three_device</code>, <code>three_leaks</code>, <code>three_compare</code>, <code>three_session</code>, <code>three_page</code>, <code>three_tune</code>, <code>three_animation</code>, <code>three_build</code>) need <code>playwright-core</code> and a Chromium, and so do <code>three_check</code> with <code>shaders</code>, <code>three_model_view</code> with <code>render</code> and WebP textures in <code>three_gltf</code>:</p>
+    <p>The tools that open the page (<code>three_check</code>, <code>three_inspect</code>, <code>three_look</code>, <code>three_layout</code>, <code>three_capture</code>, <code>three_play</code>, <code>three_feel</code>, <code>three_reference</code>, <code>three_scenario</code>, <code>three_perf</code>, <code>three_device</code>, <code>three_leaks</code>, <code>three_compare</code>, <code>three_session</code>, <code>three_page</code>, <code>three_tune</code>, <code>three_animation</code>, <code>three_build</code>) need <code>playwright-core</code> and a Chromium, and so do <code>three_check</code> with <code>shaders</code>, <code>three_model_view</code> with <code>render</code> and WebP textures in <code>three_gltf</code>:</p>
     <pre class="cfg">npm i -D playwright-core
 npx playwright-core install chromium
 npx threesmith doctor --env     # what is missing</pre>

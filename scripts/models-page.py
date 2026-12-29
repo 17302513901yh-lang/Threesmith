@@ -24,6 +24,8 @@ page = f"""<!doctype html>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#faf8f3">
 <meta property="og:title" content="Threesmith models: 3D models for three.js without Blender">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://laaielichter.github.io/Threesmith/models.html">
 <meta property="og:image" content="https://laaielichter.github.io/Threesmith/assets/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
