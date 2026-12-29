@@ -845,6 +845,75 @@ export const SCENE_RULES: Rule[] = [
   },
   colorComponents,
   {
+    id: "missing-target-arg",
+    category: "correctness",
+    severity: "error",
+    title: "getWorldPosition() and friends called without a target",
+    message: "This method writes into the vector you pass and returns it; called without one it throws a TypeError.",
+    fix: "Create the vector once and pass it: const _p = new THREE.Vector3(); mesh.getWorldPosition( _p ); (not every frame, see alloc-in-loop).",
+    check(ctx, report) {
+      const noArgs = String.raw`\s*\(\s*\)`;
+      const fixFor = (method: string, recv: string, cls: string, v: string): string =>
+        `Create the ${cls} once and pass it: const ${v} = new THREE.${cls}(); ${recv}.${method}( ${v} ); (not every frame, see alloc-in-loop).`;
+      const created3 = created(ctx, "Box3");
+      // a template literal keeps its ${ ... } expressions: they run
+      const blankTemplate = (t: string): string => {
+        let out = "`";
+        let depth = 0;
+        for (let i = 1; i < t.length - 1; i++) {
+          const c = t[i] as string;
+          if (depth === 0 && c === "$" && t[i + 1] === "{") {
+            depth = 1;
+            out += "${";
+            i++;
+          } else if (depth > 0) {
+            if (c === "{") depth++;
+            else if (c === "}") depth--;
+            out += c;
+          } else out += c === "\n" ? c : " ";
+        }
+        return out + "`";
+      };
+      for (const f of ctx.three) {
+        // same offsets as f.text, string contents blanked so a call written inside a string is not reported
+        const code = f.text.replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\[\s\S]|[^\\`])*`/g, (s) => (s[0] === "`" ? blankTemplate(s) : s[0] + s.slice(1, -1).replace(/[^\n]/g, " ") + s.slice(-1)));
+        // a Box3 variable counts only in the file that creates it
+        const boxNames = new Set(created3.flatMap((c) => (c.f === f && c.name ? [c.name] : [])));
+        // Object3D methods: these names are specific to three
+        for (const m of code.matchAll(new RegExp(String.raw`\.\s*(getWorldPosition|getWorldQuaternion|getWorldScale|getWorldDirection)${noArgs}`, "g"))) {
+          const method = m[1] as string;
+          const recv = /([\w$]+)\s*$/.exec(code.slice(Math.max(0, (m.index ?? 0) - 60), m.index ?? 0))?.[1] ?? "mesh";
+          const quat = method === "getWorldQuaternion";
+          report(f, m.index ?? 0, { fix: fixFor(method, recv, quat ? "Quaternion" : "Vector3", quat ? "_q" : "_v") });
+        }
+        // Box3 getSize / getCenter are common names, so only on a receiver known to be a Box3
+        const box = (method: string, recv: string, at: number): void => report(f, at, { fix: fixFor(method, recv, "Vector3", method === "getSize" ? "_size" : "_center") });
+        for (const n of boxNames) {
+          for (const m of code.matchAll(new RegExp(String.raw`(?<![\w$.])(?:this\.)?${esc(n)}\s*\.\s*(getSize|getCenter)${noArgs}`, "g"))) box(m[1] as string, n, m.index ?? 0);
+        }
+        // new Box3( ... ).setFromObject( x ).getSize()
+        for (const m of code.matchAll(newRe("Box3"))) {
+          let at = closeOf(code, (m.index ?? 0) + m[0].length - 1);
+          while (at >= 0) {
+            const next = /^\s*\.\s*([\w$]+)\s*\(/.exec(code.slice(at + 1));
+            if (!next) break;
+            const open = at + 1 + next[0].length - 1;
+            const close = closeOf(code, open);
+            if (close < 0) break;
+            const method = next[1] as string;
+            if ((method === "getSize" || method === "getCenter") && !code.slice(open + 1, close).trim()) {
+              // at the method name, not the `)` of the call before it: the line, and the inline disable comments
+              // that run.ts checks against it, belong to the call that has no argument
+              box(method, "box", at + 1 + next[0].indexOf(method));
+              break;
+            }
+            at = close;
+          }
+        }
+      }
+    },
+  },
+  {
     id: "color-assign-number",
     category: "correctness",
     severity: "error",
