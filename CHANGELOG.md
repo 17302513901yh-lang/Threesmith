@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1
+
+- **The review no longer stops on code that holds the word `import` in a comment, text or regular expression:** such a file could end `review`, `tsl` and everything built on them with "Invalid regular expression". Imports are now read only where an import can be.
+- **Releases make themselves:** a merge to main that raises the version publishes to npm and the MCP Registry and makes the GitHub release.
+
 ## 0.8.0
 
 - **`threesmith setup` adds the MCP server to the coding agents of a project:** it writes the project config of 17 agents (Claude Code, Codex, Cursor, VS Code, Gemini CLI, OpenCode, Zed and more) with comments and other servers kept, and prints the entry for 6 that keep it in the home folder. A dry run without `--write`; `undo` takes it back.

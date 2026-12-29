@@ -1,11 +1,11 @@
 name: Release
 
-# When a version tag like v0.1.0 is pushed, create the GitHub release with the notes
-# for that version from CHANGELOG.md. The Publish workflow (npm and the MCP Registry)
-# runs on the same tag. A release made on the website (which also makes the tag) gets
-# its notes filled in the same way. The Claude Desktop bundle (threesmith.mcpb) is built and
-# attached to every release, so releases/latest/download/threesmith.mcpb always works.
+# Makes the GitHub release of a version, with the notes from CHANGELOG.md and the Claude Desktop
+# bundle (threesmith.mcpb), so releases/latest/download/threesmith.mcpb always works.
+# The Publish workflow calls it after npm has a new version. It also runs when a version tag like
+# v0.1.0 is pushed, or when a release is made on the website (which makes the tag).
 on:
+  workflow_call:
   push:
     tags:
       - "v*"
@@ -21,22 +21,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Notes for this version from CHANGELOG.md
+      - name: Which version
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '/^## /{ printing = ($2 == v) } printing' CHANGELOG.md > notes.md
-          if [ ! -s notes.md ]; then
-            echo "CHANGELOG.md has no section for version $version"
+          version="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version v$version"
             exit 1
           fi
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+      - name: Notes from CHANGELOG.md, with any version since the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last="$(gh release list --exclude-drafts --limit 20 --json tagName --jq "[.[].tagName | select(. != \"$TAG\")][0] // \"\"")"
+          node scripts/release-notes.mjs "${TAG#v}" "${last#v}" > notes.md
       - name: Create the release, or fill in the notes of one made on the website
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file notes.md
           else
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+            gh release create "$TAG" --title "$TAG" --notes-file notes.md --target "$GITHUB_SHA"
           fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -50,4 +56,4 @@ jobs:
       - name: Attach the bundle to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" build/threesmith.mcpb --clobber
+        run: gh release upload "$TAG" build/threesmith.mcpb --clobber

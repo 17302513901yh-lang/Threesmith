@@ -11,6 +11,11 @@ const modern = readFileSync("test/fixtures/modern.js", "utf8");
 const legacy = readFileSync("test/fixtures/legacy.js", "utf8");
 
 describe("review", () => {
+  it("does not read the word import in other code as a three import (it broke the whole review)", () => {
+    const code = "// how to import (x) => {}\nconst re = /^import (?:type )?{(string>) ?? {}).filter(([k]) => k)}/;\nconst hint = `import { ${a} }`;\nexport const s = \"} from 'three'\";\nimport { Mesh } from 'three';\nimport { WebGPURenderer } from 'three/webgpu';\n";
+    expect(() => reviewFiles({ "a.ts": code })).not.toThrow();
+  });
+
   it("passes modern code cleanly", () => {
     const r = reviewFiles({ "main.js": modern });
     expect(r.findings.map((f) => `${f.rule}:${f.line}`)).toEqual([]);

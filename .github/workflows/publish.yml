@@ -1,23 +1,65 @@
 name: Publish
 
-# Runs when a version tag like v0.1.0 is pushed, or by hand from the Actions tab.
-# Publishes to npm with trusted publishing (no token), then lists the version in
-# the MCP Registry. One-time setup on npmjs.com: package Settings > Trusted
+# Runs when a merge to main changes package.json, when a version tag like v0.1.0 is pushed, or by
+# hand from the Actions tab. A version that npm does not have yet is published to npm with trusted
+# publishing (no token), listed in the MCP Registry, and gets a GitHub release. Any other change of
+# package.json ends after the first job. One-time setup on npmjs.com: package Settings > Trusted
 # Publisher > GitHub Actions, repository laaielichter/Threesmith, workflow publish.yml.
 on:
   push:
+    branches:
+      - main
+    paths:
+      - package.json
     tags:
       - "v*"
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write # npm trusted publishing and provenance, MCP Registry login
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
 
 jobs:
+  version:
+    name: Is this a new version
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          publish=true
+          # By hand or on a tag it always runs: every step below skips what is already done.
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ] && npm view "threesmith@$version" version >/dev/null 2>&1; then
+            publish=false
+          fi
+          release=false
+          # A pushed tag starts the Release workflow by itself.
+          if [ "$publish" = "true" ] && [ "$GITHUB_REF_TYPE" = "branch" ] && ! gh release view "v$version" >/dev/null 2>&1; then
+            release=true
+          fi
+          echo "threesmith $version: publish=$publish release=$release"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
   publish:
     name: Publish
+    needs: version
+    if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance, MCP Registry login
     env:
       MCP_PUBLISHER_VERSION: v1.8.1
     steps:
@@ -101,3 +143,11 @@ jobs:
             sleep 30
           done
           exit 1
+
+  release:
+    name: Release
+    needs: [version, publish]
+    if: needs.version.outputs.release == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
