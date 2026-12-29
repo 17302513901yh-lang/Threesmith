@@ -90,6 +90,7 @@ node dist/cli.js --help
   `THREESMITH_HOME` at a temp folder, so tests never touch the real learning and lessons files.
 - `src/hooks/hooks.ts`: Claude Code hooks (`threesmith hook <event>`), run by `plugins/threesmith/hooks/run.mjs`. They fail open.
   `src/doctor/`: `threesmith doctor`.
+- Releasing: raise the version in `package.json`, run `scripts/sync-version.mjs`, add its `## <version>` section to CHANGELOG.md and merge. `publish.yml` sees the new version on main, publishes it to npm and the MCP Registry, and calls `release.yml` for the GitHub release (`scripts/release-notes.mjs` takes the notes from the changelog). Every merge with a raised version is a release, so raise it only in the pull request that should ship.
 - `scripts/sync-version.mjs` copies the package version into the manifests (`test/manifests.test.ts` checks it);
   `scripts/build-mcpb.mjs` builds the Claude Desktop bundle.
 - `docs/`: the GitHub Pages site. `scripts/site.mjs` fills its terminal blocks with real CLI output on
