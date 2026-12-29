@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { assertNoLinks, insideDir } from "../project/names.js";
 import { contactSheet } from "./capture.js";
@@ -378,16 +378,23 @@ export function pictureType(head: Uint8Array): string | undefined {
 }
 
 function readPicture(file: string): { data: Buffer; type: string } {
-  let size: number;
+  const missing = `path not found: ${file}; give the picture to compare with (.png, .jpg, .webp, .gif, .avif or .bmp)`;
+  let fd: number;
   try {
-    const st = statSync(file);
-    if (!st.isFile()) throw new Error("no file");
-    size = st.size;
+    // checked and read through one handle, so it is the same file; O_NONBLOCK so that a pipe does not hang the open
+    fd = openSync(file, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   } catch {
-    throw new Error(`path not found: ${file}; give the picture to compare with (.png, .jpg, .webp, .gif, .avif or .bmp)`);
+    throw new Error(missing);
   }
-  if (size > MAX_BYTES) throw new Error(`${basename(file)} is ${Math.round(size / 1048576)} MB; a reference may be at most ${MAX_BYTES / 1048576} MB`);
-  const data = readFileSync(file);
+  let data: Buffer;
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile()) throw new Error(missing);
+    if (st.size > MAX_BYTES) throw new Error(`${basename(file)} is ${Math.round(st.size / 1048576)} MB; a reference may be at most ${MAX_BYTES / 1048576} MB`);
+    data = readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
   const type = pictureType(data);
   if (!type) throw new Error(`${basename(file)} is not a picture this reads (.png, .jpg, .webp, .gif, .avif, .bmp)`);
   return { data, type };
