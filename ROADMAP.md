@@ -52,6 +52,10 @@ Done since (unreleased, each has tests):
   sweep a clip for the lowest point and node positions per step.
 - [x] Capture (`three_capture`, `threesmith capture`): frames 1/fps apart on the deterministic clock, a contact
   sheet, still scenes and pops, an `.mp4` with ffmpeg.
+- [x] Setup for every agent (`threesmith setup`): 23 agents, their project config edited in place, undoable.
+- [x] Input feel (`three_feel`): one input against the same run without it: delay, size, end, shake, flash, sound.
+- [x] Frame-rate sweep (`three_play` with `sweep`): the watched values that depend on the frame rate.
+- [x] Reference picture (`three_reference`): a score and the differences in light, colour, framing and detail.
 
 Next:
 

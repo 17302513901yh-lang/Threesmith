@@ -44,6 +44,14 @@ describe("examples shown on the site", () => {
     }
   });
 
+  it("game-mistakes and -fixed: 100/100 in the review, the mistakes show when it runs (docs/games.md, test/games.test.ts)", () => {
+    for (const dir of ["examples/game-mistakes", "examples/game-mistakes-fixed"]) {
+      const r = review({ path: dir });
+      expect(r.score, dir).toBe(100);
+      expect(r.findings, dir).toEqual([]);
+    }
+  });
+
   it("shader-mistakes-fixed: 100/100 and no findings", () => {
     const dir = "examples/shader-mistakes-fixed";
     const r = review({ path: dir });

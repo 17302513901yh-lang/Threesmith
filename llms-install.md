@@ -13,6 +13,15 @@ build, and it needs no API key.
 
 ## Add the server
 
+For most agents one command does it, from the project folder:
+
+```sh
+npx -y threesmith setup --client <your agent> --write   # ids: npx -y threesmith setup --list
+```
+
+It writes the agent's own project config, or prints the entry when that agent only reads a file in the home folder
+(Cline does). By hand:
+
 Add this entry to the MCP settings (for Cline: `cline_mcp_settings.json`, under `mcpServers`):
 
 ```json

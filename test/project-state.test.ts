@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { formatUndo, readJournal, undoJournal, writeFiles } from "../src/project/journal.js";
+import { formatUndo, makeStateDir, readJournal, undoJournal, writeFiles } from "../src/project/journal.js";
 import { assertWritable, ProtectedPathError, resetProtect } from "../src/project/protect.js";
 import { reviewDelta } from "../src/review/delta.js";
 import { applyFeedback, fingerprint, readFeedback, recordFeedback } from "../src/learn/feedback.js";
@@ -24,6 +24,16 @@ describe("journal and undo", () => {
     expect(existsSync(join(dir, "src/b.js"))).toBe(false);
     expect(formatUndo(r)).toContain("restored a.js");
     expect(readJournal(dir)).toHaveLength(0);
+  });
+
+  it("keeps pictures and measurements out of git, and an existing .gitignore as it is", () => {
+    const dir = makeStateDir(join(project({ "package.json": "{}" }), ".threesmith"));
+    const ignore = readFileSync(join(dir, ".gitignore"), "utf8").split("\n");
+    expect(ignore).toEqual(expect.arrayContaining(["last.png", "play*.png", "feel.png", "reference/", "capture/", "perf/", "compare/"]));
+    expect(ignore).not.toContain("baselines/");
+    writeFileSync(join(dir, ".gitignore"), "mine\n");
+    makeStateDir(dir);
+    expect(readFileSync(join(dir, ".gitignore"), "utf8")).toBe("mine\n");
   });
 
   it("leaves a file alone that was changed by hand after the write", () => {

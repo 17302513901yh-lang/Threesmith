@@ -9,6 +9,7 @@ import { settle } from "./clock.js";
 import { runStep, stepLabel, waitFrames, type PlayStep } from "./steps.js";
 import { formatIssues, safeName } from "./util.js";
 import { RAYCAST_INIT, formatRaycast, readRaycast, sweepRaycast, type RaycastReport } from "./raycast.js";
+import { makeStateDir } from "../project/journal.js";
 
 /**
  * Plays a page like a test would: opens it headless, runs steps (input, frames, code, waits for a condition),
@@ -338,7 +339,7 @@ export async function play(opts: PlayOptions): Promise<PlayResult> {
     if (raycasts) result.raycasts = raycasts;
     if (opts.screenshot !== false) {
       const shot = await o.page.screenshot({ type: "png" });
-      mkdirSync(o.stateDir, { recursive: true });
+      makeStateDir(o.stateDir);
       const file = join(o.stateDir, opts.name ? `play-${safeName(opts.name)}.png` : "play.png");
       writeFileSync(file, shot);
       result.screenshot = file;

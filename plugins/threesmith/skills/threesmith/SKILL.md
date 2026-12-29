@@ -27,10 +27,12 @@ and look at the page before you say it works.
    objects, `three_layout`: what floats, is sunk, cuts through, z-fights or has the wrong size, and claims such as
    `"Crate on Table"` (the `layout` skill). Black, empty or wrong:
    `three_inspect` says why per object. To get a look right, `three_tune` the values in a live page and save them
-   into the code. Motion: `three_capture` (frames, contact sheet, pops); animation: `three_animation`. On the real
+   into the code; when the user gave a picture to match, `three_reference` scores the page against it: fix the first
+   difference, run again. Motion: `three_capture` (frames, contact sheet, pops); animation: `three_animation`. On the real
    GPU: `three_session` with `cdp` attaches to the user's own Chrome.
 6. **Proving behaviour:** `three_play` with `steps`, `watch` and `expect`; keep a passing run with `three_scenario`
-   op save. For a state that is slow to reach, `three_session` once and `three_page` to drive it.
+   op save. Movement: the same call with `sweep: [30, 60, 120]` names what depends on the frame rate. Feedback on an
+   input (a jump, a shot, a pickup): `three_feel`, with claims such as `"response <= 100ms"` and `"sound"`. For a state that is slow to reach, `three_session` once and `three_page` to drive it.
 7. **Errors you do not understand:** `three_explain` with the message as printed, `three_lessons` with it as `error`.
    When a fix took more than one try, `three_lesson_add`.
 8. **Speed and memory:** `three_perf` before and after a change; `three_leaks` with the steps of one cycle;

@@ -15,6 +15,8 @@ write the values into the code once they are right.
 2. **Measure first:** `three_look` (or `three_page` op look): how dark the frame is, what is in view, how much of the
    frame each object shows, what is cut or hidden. Say in one sentence what should change ($ARGUMENTS or the user's
    words) in those numbers ("the frame is near black: mean luma 12/255").
+   Did the user give a picture to match? `three_reference` with it: a score and the differences in light, colour,
+   framing and detail, the largest first. Fix framing before colours, and run it again after each save.
 3. **Tune:** `three_tune` op set, one value at a time: `{"object": "sun", "prop": "intensity", "value": 3}`,
    `{"object": "renderer", "prop": "toneMappingExposure", "value": 1.3}`, `{"object": "camera", "prop": "fov",
    "value": 45}`, `{"object": "car", "prop": "material.roughness", "value": 0.4}`, `{"object": "car", "prop":

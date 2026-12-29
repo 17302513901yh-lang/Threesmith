@@ -9,6 +9,7 @@ import { assertFileName, assertNoLinks, insideDir } from "../project/names.js";
 import { openRunPage, runSteps } from "./play.js";
 import { decodePng, encodePng, type Image } from "./png.js";
 import type { PlayStep } from "./steps.js";
+import { makeStateDir } from "../project/journal.js";
 
 /**
  * Frames of a page, exactly 1/fps apart: the page runs on the deterministic clock (time and Math.random are
@@ -116,6 +117,7 @@ export async function capture(opts: CaptureOptions): Promise<CaptureResult> {
       // never through a link: a linked .threesmith or capture/ folder would make this delete outside the project
       assertNoLinks(o.stateDir, dir, "the capture folder");
       rmSync(dir, { recursive: true, force: true });
+      makeStateDir(o.stateDir);
       mkdirSync(dir, { recursive: true });
       const marked = (await o.page.evaluate("(() => { const r = window.__threesmith && window.__threesmith.renderer; const c = (r && r.domElement) || document.querySelector('canvas'); if (!c) return false; c.setAttribute('data-ts-capture', ''); return true; })()")) as boolean;
       for (let i = 0; i < count; i++) {

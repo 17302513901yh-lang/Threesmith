@@ -44,21 +44,21 @@ function fileHash(full: string): string {
 export const stateDir = (root: string): string => join(root, ".threesmith");
 const journalDir = (root: string): string => join(stateDir(root), "journal");
 
-/** .threesmith/ holds baselines (commit them) and local state (journal, review memory): ignore the local part. */
-export function ensureStateDir(root: string): string {
-  const dir = stateDir(root);
+const IGNORED = ["journal/", "review-last.json", "last.png", "play*.png", "feel.png", "diff/", "perf/", "capture/", "compare/", "reference/"];
+
+/** Makes a .threesmith folder. It holds baselines (commit them) and local state (journal, pictures, review memory): its own .gitignore names the local part. */
+export function makeStateDir(dir: string): string {
   mkdirSync(dir, { recursive: true });
-  const ignore = join(dir, ".gitignore");
-  {
-    try {
-      // "wx": create it only when it is not there yet, in one step (an existing one is kept as it is)
-      writeFileSync(ignore, "# local Threesmith state; baselines/ and scenarios/ are meant to be committed\njournal/\nreview-last.json\nlast.png\ndiff/\nperf/\ncapture/\n", { flag: "wx" });
-    } catch {
-      /* already there, or a read-only project */
-    }
+  try {
+    // "wx": create it only when it is not there yet, in one step (an existing one is kept as it is)
+    writeFileSync(join(dir, ".gitignore"), `# local Threesmith state; baselines/ and scenarios/ are meant to be committed\n${IGNORED.join("\n")}\n`, { flag: "wx" });
+  } catch {
+    /* already there, or a read-only project */
   }
   return dir;
 }
+
+export const ensureStateDir = (root: string): string => makeStateDir(stateDir(root));
 
 function entryIds(root: string): number[] {
   const dir = journalDir(root);
