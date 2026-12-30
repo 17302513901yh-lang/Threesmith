@@ -179,4 +179,10 @@ ERROR: 0:120: 'assign' : cannot convert from 'const mediump float' to 'out highp
     expect(locateCode(dir, "gl_FragColor = vec4(colr, 1.0);")).toBe("src/shader.js:3");
     expect(locateCode(dir, "x")).toBeUndefined();
   });
+  it("explains geometry buffer size errors", () => {
+    expect(ids("BufferGeometry: Buffer size too small for points data. Use .dispose() and create a new geometry.")).toEqual(["buffer-resized"]);
+    expect(ids("THREE.WebGLAttributes: The size of the buffer attribute's array buffer does not match the original size. Resizing buffer attributes is not supported.")).toEqual(["buffer-resized"]);
+    expect(ids("hello world")).toEqual([]);
+  });
+
 });

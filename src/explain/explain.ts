@@ -420,6 +420,13 @@ const PATTERNS: Pattern[] = [
     fix: "Run three_fix (pure renames) and three_review; look the new name up with three_api.",
     detail: (m, index) => (m[1] ? where(index, m[1]) : undefined),
   },
+  {
+    id: "buffer-resized",
+    re: /BufferGeometry: Buffer size too small for points data|WebGLAttributes: The size of the buffer attribute's array buffer does not match the original size/,
+    title: "A geometry buffer changed size after upload",
+    cause: "A GPU buffer keeps the size it was first uploaded with; writing more points or giving an attribute a new array of a different length does not resize it.",
+    fix: "Reserve the largest size once and draw fewer vertices with geometry.setDrawRange(0, count), or call geometry.dispose() and create a new geometry (or attribute) with the new size. Resizing the array of an uploaded attribute is not supported.",
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
