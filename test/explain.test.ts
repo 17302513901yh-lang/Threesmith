@@ -100,6 +100,21 @@ describe("explain", () => {
     expect(ids("PropertyBinding: Can not bind to material.materials as node.material does not have a materials array.")).toEqual(["binding-missing-part"]);
     expect(ids("PropertyBinding: Can not bind to material.map as node.material does not have a map.")).toEqual(["binding-missing-part"]);
   });
+  it("explains a second play() on the same Audio object", () => {
+    const [warning] = explain("Audio: Audio is already playing.", index);
+    expect(warning?.id).toBe("audio-already-playing");
+    expect(warning?.fix).toContain("sound.isPlaying");
+    expect(ids("THREE.Audio: Audio is already playing.")).toEqual(["audio-already-playing"]);
+  });
+  it("explains how to control playback at the audio source", () => {
+    const [warning] = explain("Audio: this Audio has no playback control.", index);
+    expect(warning?.id).toBe("audio-no-playback-control");
+    expect(warning?.fix).toContain("element.play()");
+    expect(ids("THREE.Audio: this Audio has no playback control.")).toEqual(["audio-no-playback-control"]);
+  });
+  it("leaves unrelated audio messages unexplained", () => {
+    expect(formatExplanations(explain("Audio: Could not decode the file.", index))).toContain("No known three.js cause");
+  });
   it("matches the real browser and runtime texts, as captured from Chromium, V8 and three r187", () => {
     // Captured in headless Chromium (SwiftShader WebGL) and Node 22.
     const chromium: [string, string][] = [

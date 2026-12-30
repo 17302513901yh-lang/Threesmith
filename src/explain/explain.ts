@@ -320,6 +320,20 @@ const PATTERNS: Pattern[] = [
     fix: "Call raycaster.setFromCamera(pointer, camera) before intersecting, or set raycaster.camera = camera.",
   },
   {
+    id: "audio-already-playing",
+    re: /\bAudio: Audio is already playing\./,
+    title: "The sound is already playing",
+    cause: "You called play() again on the same Audio object while it was still playing.",
+    fix: "Check sound.isPlaying before calling play(). To restart, call sound.stop() first. For overlapping sounds, use a separate Audio instance for each play.",
+  },
+  {
+    id: "audio-no-playback-control",
+    re: /\bAudio: this Audio has no playback control\./,
+    title: "The source controls audio playback",
+    cause: "A media element, MediaStream or AudioNode supplies the sound, so sound.hasPlaybackControl is false.",
+    fix: "Call element.play() and element.pause() on the media element. To rewind after pausing, set element.currentTime = 0. For a stream or audio node, control the source directly.",
+  },
+  {
     id: "ktx2-detect-support",
     re: /KTX2Loader: Missing initialization with `?\.detectSupport/,
     title: "KTX2Loader used before detectSupport()",
