@@ -11,7 +11,7 @@ import type { OpenedPage, PageOptions } from "./page.js";
 import { openRunPage, runSteps } from "./play.js";
 import { decodePng, encodePng, type Image } from "./png.js";
 import { diffSnapshots, SNAPSHOT_EVAL, type SceneDiff, type Snapshot } from "./scene-state.js";
-import { runStep, stepLabel, type PlayStep } from "./steps.js";
+import { keyboardError, runStep, stepLabel, type PlayStep } from "./steps.js";
 import { formatIssues, round } from "./util.js";
 import { makeStateDir } from "../project/journal.js";
 
@@ -138,7 +138,11 @@ async function aim(page: Page, s: PlayStep): Promise<void> {
 async function begin(page: Page, s: PlayStep): Promise<{ after: number; end: () => Promise<unknown> } | undefined> {
   const frames = (ms: number) => Math.max(1, Math.round(ms / DT));
   if (s.type === "press" || s.type === "hold") {
-    await page.keyboard.down(s.key);
+    try {
+      await page.keyboard.down(s.key);
+    } catch (e) {
+      throw keyboardError(s.key, e);
+    }
     return { after: frames(s.type === "hold" ? s.ms : TAP_MS), end: () => page.keyboard.up(s.key) };
   }
   if (s.type === "click") {
