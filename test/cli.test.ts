@@ -334,6 +334,29 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
     expect(knownRule.status).toBe(0);
   });
 
+  it("explains an empty rules result and rejects an unknown category (#11)", () => {
+    const badCategory = spawnSync("node", ["dist/cli.js", "rules", "--category", "perf"]);
+    expect(badCategory.status).toBe(2);
+    expect(badCategory.stderr.toString()).toContain('threesmith: --category must be correctness, api, performance, lifecycle or color (got "perf")');
+
+    const noMatch = spawnSync("node", ["dist/cli.js", "rules", "nosuchrule"]);
+    expect(noMatch.status).toBe(1);
+    expect(noMatch.stdout.toString().trim()).toBe('no rule matches "nosuchrule" (threesmith rules lists all of them)');
+
+    const noMatchJson = spawnSync("node", ["dist/cli.js", "rules", "nosuchrule", "--json"]);
+    expect(noMatchJson.status).toBe(1);
+    expect(JSON.parse(noMatchJson.stdout.toString())).toEqual([]);
+
+    const help = spawnSync("node", ["dist/cli.js", "rules", "--help"]);
+    expect(help.status).toBe(0);
+    for (const category of ["correctness", "api", "performance", "lifecycle", "color"]) {
+      expect(help.stdout.toString()).toContain(category);
+    }
+
+    const valid = spawnSync("node", ["dist/cli.js", "rules", "--category", "performance"]);
+    expect(valid.status).toBe(0);
+  });
+
   it("rejects invalid model lint budgets and accepts valid ones", () => {
     const robot = "examples/agent-mistakes/public/models/robot.glb";
     const cases: Array<[string, string]> = [
