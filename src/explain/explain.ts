@@ -471,6 +471,14 @@ const PATTERNS: Pattern[] = [
     fix: "Register the class from its addon before parse() or load(): loader.register((parser) => new RoundedBoxGeometry(...)), or ObjectLoader.prototype.registerGeometry(name, Geometry) and MaterialLoader.prototype.registerMaterial(name, Material).",
     detail: (m) => `The ${m[2]} type \`${m[3] ?? ""}\` is not registered with ${m[1] ?? ""}.`,
   },
+  {
+    id: "render-target-pixels",
+    re: /(?:THREE\.)?WebGLRenderer\.readRenderTargetPixels(?:Async)?: (renderTarget is not in RGBA or implementation defined format|requested read bounds are out of range)\./,
+    title: "readRenderTargetPixels cannot read the target or the bounds",
+    cause: "The target is not in RGBA (or an implementation format), the array type does not fit its type, or x, y, width and height lie outside the target. GPU picking reads one pixel back and meets both.",
+    fix: "Create the target with format: THREE.RGBAFormat and a type that fits the array (UnsignedByteType with Uint8Array), and keep the read inside the target: renderer.readRenderTargetPixels(target, x, y, width, height, buffer). For picking, read a 1x1 pixel under the pointer inside the canvas bounds.",
+    detail: (m) => `three says: \`${m[1] ?? ""}\`.`,
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
