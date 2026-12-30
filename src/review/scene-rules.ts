@@ -1181,4 +1181,33 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "screenshot-empty",
+    category: "correctness",
+    severity: "warn",
+    title: "Canvas read back without a fresh render",
+    message: "After a frame is shown the browser may clear the drawing buffer, so toDataURL() / toBlob() can capture an empty picture.",
+    fix: "Render in the same handler first ( renderer.render( scene, camera ) ) before reading the canvas, or create the renderer with preserveDrawingBuffer: true.",
+    check(ctx, report) {
+      if (/preserveDrawingBuffer\s*:\s*true/.test(whole(ctx))) return;
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/\.domElement\s*\.\s*(?:toDataURL|toBlob)\s*\(/g)) {
+          const at = m.index ?? 0;
+          let depth = 0;
+          let open = -1;
+          for (let i = at - 1; i >= 0; i--) {
+            const c = f.text[i];
+            if (c === "}") depth++;
+            else if (c === "{") {
+              if (depth === 0) { open = i; break; }
+              depth--;
+            }
+          }
+          const before = open >= 0 ? f.text.slice(open + 1, at) : f.text.slice(0, at);
+          if (/\.render\s*\(|\.renderAsync\s*\(/.test(before)) continue;
+          report(f, at);
+        }
+      }
+    },
+  },
 ];
