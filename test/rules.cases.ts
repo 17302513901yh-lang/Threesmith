@@ -361,6 +361,11 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const m = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 3 });\n` },
     quiet: { "a.js": `${T}import { LineMaterial } from 'three/addons/lines/LineMaterial.js';\nconst m = new LineMaterial({ linewidth: 3 });\nconst b = new THREE.LineBasicMaterial({ linewidth: 1 });\n` },
   },
+  {
+    id: "basic-material-lit-option",
+    fire: { "a.js": `${T}const material = new THREE.MeshBasicMaterial({ color: 0xff8800, roughness: 0.5 });\nconst metal = new THREE.MeshBasicMaterial({ metalness: 0.8 });\nconst glow = new THREE.MeshBasicMaterial({ emissive: 0x222222 });\n` },
+    quiet: { "a.js": `${T}const material = new THREE.MeshStandardMaterial({ color: 0xff8800, roughness: 0.5 });\nconst flat = new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true });\n` },
+  },
 
   // ---- color ----
   {
