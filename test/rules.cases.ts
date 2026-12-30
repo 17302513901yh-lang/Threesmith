@@ -451,4 +451,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
     quiet: { "a.js": `${GL}const scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n  renderer.setSize(window.innerWidth, window.innerHeight);\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
   },
+  {
+    id: "canvas-texture-color-space",
+    fire: { "a.js": `${T}const canvas = document.createElement('canvas');\ncanvas.getContext('2d').fillRect(0, 0, 10, 10);\nconst label = new THREE.CanvasTexture(canvas);\nconst material = new THREE.MeshBasicMaterial({ map: label });\n` },
+    quiet: { "a.js": `${T}const canvas = document.createElement('canvas');\ncanvas.getContext('2d').fillRect(0, 0, 10, 10);\nconst label = new THREE.CanvasTexture(canvas);\nlabel.colorSpace = THREE.SRGBColorSpace;\nconst material = new THREE.MeshBasicMaterial({ map: label });\nconst data = new THREE.CanvasTexture(canvas);\nconst m2 = new THREE.MeshBasicMaterial({ roughnessMap: data });\n` },
+  },
 ];

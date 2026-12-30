@@ -1181,4 +1181,25 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "canvas-texture-color-space",
+    category: "color",
+    severity: "warn",
+    title: "Canvas or video texture used as a color map without colorSpace",
+    message: "What you draw on a canvas and what plays in a video is sRGB; without colorSpace = THREE.SRGBColorSpace on the texture, colors and text look washed out.",
+    fix: "texture.colorSpace = THREE.SRGBColorSpace; (only for color maps; roughness, alpha and other data maps stay as they are).",
+    introducedIn: 152,
+    check(ctx, report) {
+      if (ctx.three.some((f) => f.r3f)) return;
+      for (const f of ctx.three) {
+        const text = f.text;
+        for (const m of text.matchAll(/\b(?:const|let|var)\s+([\w$]+)\s*=\s*new\s+(?:[\w$]+\.)?(?:CanvasTexture|VideoTexture)\s*\(/g)) {
+          const name = m[1] as string;
+          if (new RegExp(String.raw`\b${esc(name)}\s*\.\s*colorSpace\s*=`).test(text)) continue;
+          const used = new RegExp(String.raw`\b(?:map|emissiveMap)\s*:\s*${esc(name)}\b|\.\s*(?:map|emissiveMap)\s*=(?!=)\s*${esc(name)}\b`).test(text);
+          if (used) report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];
