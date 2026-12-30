@@ -742,10 +742,11 @@ export function buildProgram(): Command {
   pageOptions(
     program
       .command("compare")
-      .description("Run the page on two three.js releases (installed and --with) and compare by meaning, each change annotated with the migration note that explains it")
+      .description("Run the page on two three.js releases (installed and --with), or with WebGL and WebGPU (--renderer webgpu), and compare by meaning, each change annotated with the migration note that explains it")
       .argument("<target>", "folder with the page, or an http(s) URL"),
   )
     .option("--with <release>", "r186, 0.186.1, next, previous, latest, or a folder with a three package")
+    .option("--renderer <name>", "webgpu: the same release with WebGLRenderer and with WebGPURenderer, instead of --with")
     .option("--bisect <range>", "r160..r188, or a comma list of releases or folders: the first release where the page changes, breaks, or a claim fails")
     .option("--until <what>", "with --bisect: change (default) or break (new errors, lost objects)")
     .option("--expect <claim...>", "with --bisect: claims as in play; bad = a claim fails")
@@ -756,7 +757,7 @@ export function buildProgram(): Command {
     .option("--fixed-dt <ms>", "ms per frame (default 16.67)")
     .option("--tolerance <ratio>", "share of changed pixels that counts as a change", "0.005")
     .option("--json", "JSON output")
-    .action(async (target: string, o: { with?: string; bisect?: string; until?: string; expect?: string[]; base: string; wait: string; step?: string[]; seed?: string; fixedDt?: string; tolerance: string; json?: boolean } & Record<string, string | boolean | undefined>) => {
+    .action(async (target: string, o: { with?: string; renderer?: string; bisect?: string; until?: string; expect?: string[]; base: string; wait: string; step?: string[]; seed?: string; fixedDt?: string; tolerance: string; json?: boolean } & Record<string, string | boolean | undefined>) => {
       const steps = stepsFrom(o.step);
       const shared = {
         ...pageFrom(target, o as never),
@@ -767,14 +768,18 @@ export function buildProgram(): Command {
         ...(o.fixedDt !== undefined ? { fixedDt: Number(o.fixedDt) } : {}),
       };
       if (o.bisect) {
+        if (o.renderer !== undefined) throw new Error("--bisect looks for a release: use it without --renderer");
         if (o.until && o.until !== "change" && o.until !== "break") throw new Error(`--until must be change or break, got "${o.until}"`);
         const b = await bisect({ ...shared, range: o.bisect, ...(o.until ? { until: o.until as "change" | "break" } : {}), ...(o.expect?.length ? { expect: o.expect } : {}) });
         out(o.json ? JSON.stringify(b, null, 2) : formatBisect(b));
         if (!b.ok) process.exitCode = 1;
         return;
       }
-      if (!o.with) throw new Error("compare needs --with <release> (or --bisect <range>)");
-      const r = await compare({ ...shared, with: o.with, base: o.base });
+      if (o.renderer !== undefined) {
+        if (o.renderer !== "webgpu") throw new Error(`--renderer must be webgpu, got "${o.renderer}"`);
+        if (o.with) throw new Error("--renderer compares on one release (--base): use it without --with");
+      } else if (!o.with) throw new Error("compare needs --with <release> (or --renderer webgpu, or --bisect <range>)");
+      const r = await compare({ ...shared, ...(o.renderer ? { renderer: "webgpu" as const } : { with: o.with! }), base: o.base });
       out(o.json ? JSON.stringify(r, null, 2) : formatCompare(r));
       if (!r.ok) process.exitCode = 1;
     });

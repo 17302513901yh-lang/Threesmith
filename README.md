@@ -132,7 +132,7 @@ resizes its textures and re-encodes them as WebP or KTX2, with bytes and GPU mem
 ### 5. Proves the change and ships it
 
 `three_impact` follows a change to the pages and tests that run it. `three_compare` runs your page on two three
-releases and explains each difference. `three_build` checks the built output before you deploy, including what each
+releases, or with WebGL and WebGPU, and explains each difference. `three_build` checks the built output before you deploy, including what each
 three import costs in bytes. In CI, the GitHub Action posts one receipt on the pull request, and `ci --budget` fails
 the run when the load or the draw calls go over a limit.
 
@@ -260,7 +260,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | `three_perf` | Draw calls, triangles, programs and frame times against a budget and the last run, the cost per object, instancing candidates; `load` measures the load, `idle` finds a page that draws while nothing changes or works on in a hidden tab, `trace` lists one frame's draw calls |
 | `three_device` | The page as on a phone, tablet or low-end laptop: texture limits, memory budget, pixel ratio, context loss |
 | `three_leaks` | Repeat a cycle and report what grows, down to GPU resources never disposed |
-| `three_compare` | The same page on two three releases, each change with the migration note that explains it; `bisect` finds the release |
+| `three_compare` | The same page on two three releases, each change with the migration note that explains it; `bisect` finds the release, `renderer: webgpu` compares WebGL with WebGPU instead |
 
 **live** · a page kept running
 

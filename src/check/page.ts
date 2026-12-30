@@ -11,6 +11,7 @@ import { explain, parseShaderErrors } from "../explain/explain.js";
 import { locateCode } from "../explain/locate.js";
 import type { Issue } from "./check.js";
 import { swapPath } from "../compare/releases.js";
+import { isRendererModule, rendererModule, type RendererSwap } from "../compare/renderer.js";
 import { CancelledError, currentSignal } from "../abort.js";
 
 /** How to open a page: the options check, play, perf and leaks share. */
@@ -41,6 +42,8 @@ export interface PageOptions {
   extraInit?: string[];
   /** Serve this three package (a folder with build/) for every three file the page loads (three_compare; see swapPath). */
   swapThree?: string;
+  /** With swapThree: the renderer `new WebGLRenderer()` makes in the page (see rendererModule). Not set: the page gets three as it is. */
+  swapRenderer?: "webgl" | RendererSwap;
   /** Stops the run and closes the browser when it aborts (an MCP call the client cancelled). Default: the signal of the running call. */
   signal?: AbortSignal;
   /** The whole run may take this long, in ms, before the browser is closed (default 300000, $THREESMITH_PAGE_DEADLINE_MS). */
@@ -400,12 +403,13 @@ export async function openPage(opts: PageOptions & { init?: string[] }): Promise
       (u) => swapPath(u.href) !== undefined,
       async (route) => {
         const rel = swapPath(route.request().url())!;
-        let body: Buffer | undefined;
+        let body: Buffer | string | undefined;
         try {
           body = readFileSync(join(pkg, ...rel.split("/")));
         } catch {
           body = undefined;
         }
+        if (body && opts.swapRenderer && isRendererModule(rel, route.request().url())) body = rendererModule(rel, opts.swapRenderer);
         if (!opened.swapped.includes(rel)) opened.swapped.push(rel);
         if (!body) return route.fulfill({ status: 404, body: `not in this three release: ${rel}` });
         return route.fulfill({ status: 200, body, headers: { "content-type": /\.json$/.test(rel) ? "application/json" : rel.endsWith(".wasm") ? "application/wasm" : "text/javascript; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" } });

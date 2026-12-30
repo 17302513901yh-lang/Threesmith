@@ -681,6 +681,33 @@ because an earlier run had already fetched it — on a first run it says `npm` i
 Worth knowing: `--bisect <range>` halves over a range of
 releases to the first that changes or breaks the page.
 
+`--renderer webgpu` compares renderers instead of releases: the same page and the same
+three (r172 or later), drawn by `WebGLRenderer` and by `WebGPURenderer`. The page's code
+stays as it is. The shader example shows what a GLSL material does:
+
+```sh
+threesmith compare examples/shader-mistakes --root . --renderer webgpu
+```
+
+```
+Threesmith compare: FAIL WebGL r187 (0.187.0, installed) → WebGPU r187 (0.187.0, installed): the page breaks with WebGPURenderer – http://127.0.0.1:5173/examples/shader-mistakes/index.html
+  WebGL r187 (0.187.0, installed): page says r187; 2 objects; calls 1, triangles 3968, programs 1, textures 0; 1 error(s), 0 warning(s); luminance 22.9
+  WebGPU r187 (0.187.0, installed): page says r187; 2 objects; calls 1, triangles 3968, programs 4, textures 2; 1 error(s), 0 warning(s); luminance 16.5
+▲ [error-new] new error on WebGPU: console-error: THREE.NodeBuilder: Material "ShaderMaterial" is not compatible.
+    expected: main.js:15 ShaderMaterial is GLSL and does not run under WebGPURenderer – port it to a node material. (threesmith migrate --webgpu)
+· [error-gone] error gone on WebGPU: console-error: THREE.WebGLProgram: Shader Error 0 - VALIDATE_STATUS false
+▲ [pixels] 27.9% of the pixels changed in a 422x382 area at 189,218; mean luminance 22.9 → 16.5 (-6.4)
+    expected: main.js:15 ShaderMaterial is GLSL and does not run under WebGPURenderer (above)
+▲ [region] Scene > Mesh: -53.5% luminance (22.9 → 10.6) in its box on screen 138,157,703,600
+    expected: main.js:15 ShaderMaterial is GLSL and does not run under WebGPURenderer (above)
+diff: examples/shader-mistakes/.threesmith/compare/diff-r187-webgl-r187-webgpu.png
+screenshots: examples/shader-mistakes/.threesmith/compare/r187-webgl.png | examples/shader-mistakes/.threesmith/compare/r187-webgpu.png
+note: Both runs use the same three, the deterministic clock (seed, fixed_dt) and SwiftShader. The page's `new WebGLRenderer(...)` made a WebGPURenderer with alpha: false unless it asks for alpha (WebGPURenderer has it on by default), and init() was awaited before the first frame: do both when you move. Not counted: the pass in which WebGPURenderer converts the colours, and edges that it only smooths another way.
+```
+
+On a browser without a WebGPU adapter, `WebGPURenderer` falls back to WebGL 2. The report
+then names `WebGPURenderer on WebGL 2` and fails, since it did not test WebGPU.
+
 ## leaks
 
 Repeat a cycle of steps and report what grows per cycle — GPU resources never disposed,

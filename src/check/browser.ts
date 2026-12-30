@@ -13,7 +13,7 @@ export const WEBGL_ARGS = [
 ];
 
 /** WebGPU in headless Chromium is best effort: it needs these flags and a Vulkan/software adapter. */
-export const WEBGPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,UseSkiaRenderer", "--use-webgpu-adapter=swiftshader"];
+export const WEBGPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,UseSkiaRenderer", "--use-webgpu-adapter=swiftshader", "--use-vulkan=swiftshader"];
 
 /** Chrome and Edge where they install by default, used when no Playwright Chromium is there (Edge comes with Windows). */
 export function systemBrowsers(env: NodeJS.ProcessEnv = process.env, platform: string = process.platform): string[] {
