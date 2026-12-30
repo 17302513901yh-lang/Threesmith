@@ -93,7 +93,8 @@ main.js:29 warn [clip-action-unused] clipAction() only creates the action; nothi
 ```
 
 Worth knowing: `--compact` prints one line per finding; `--fail-on <severity>` exits 1
-on findings of that severity or worse.
+on findings of that severity or worse; `--watch` prints the review, waits for a save and prints
+what is new and what is fixed since the last time (ignores `node_modules` and `.threesmith`, Ctrl+C stops).
 
 ## fix
 
@@ -223,11 +224,11 @@ materials are listed as skipped.
 
 Frames of the page, 1/fps apart on the deterministic clock, with a contact sheet —
 and the ffmpeg line for an .mp4. The demo scene does not move, so every frame is the
-same; add steps for a page that animates. `capture` has no `--root` option, so the
-target here is the repository root and `--entry` points at the page.
+same; add steps for a page that animates. Like the other page commands,
+`capture` takes `--root` for a page that needs files above its own folder.
 
 ```sh
-threesmith capture . --entry examples/demo/index.html --seconds 1
+threesmith capture examples/demo --root . --seconds 1
 ```
 
 ```
@@ -1204,7 +1205,7 @@ pcf-soft-shadow (api, info): PCFSoftShadowMap is deprecated
 ```
 
 Worth knowing: `--category <name>` lists only one category; with no query it lists
-all 131 rules.
+all 165 rules.
 
 ## undo
 
@@ -1320,3 +1321,16 @@ writes outside the project: for an agent that only reads a file in your home fol
 
 `mcp` runs the MCP server on stdio, for Claude Code, Codex, Cursor and the rest. See
 the install table in the [README](../README.md#install-in-your-agent).
+
+## completion
+
+Print a completion script for bash, zsh or fish. The script is built from the installed program, so every command,
+subcommand and option completes without being listed by hand.
+
+```sh
+threesmith completion bash >> ~/.bashrc
+threesmith completion zsh > "${fpath[1]}/_threesmith"
+threesmith completion fish > ~/.config/fish/completions/threesmith.fish
+```
+
+Open a new shell (or source the file) after you write it.

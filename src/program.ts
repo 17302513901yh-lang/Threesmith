@@ -20,7 +20,7 @@ import { indexFor } from "./core.js";
 import { formatMarkdown, formatText } from "./review/format.js";
 import { formatFix, fix } from "./review/fix.js";
 import { review } from "./review/review.js";
-import type { Severity } from "./review/types.js";
+import { CATEGORIES, type Severity } from "./review/types.js";
 import { doctor, formatDoctor } from "./doctor/doctor.js";
 import { explain, formatExplanations } from "./explain/explain.js";
 import { formatScene } from "./check/inspect.js";
@@ -66,6 +66,7 @@ import {
   checkModelSetup,
   formatIdentify,
   formatKinds,
+  formatKindsMatching,
   formatLint,
   formatModelInfo,
   formatModelNeeds,
@@ -82,6 +83,8 @@ import {
   viewModel,
 } from "./model/index.js";
 import { formatCompact } from "./review/compact.js";
+import { formatDelta, reviewDelta } from "./review/delta.js";
+import { createWatchRunner, watchFiles } from "./review/watch.js";
 import { join, relative, resolve } from "node:path";
 import { statSync } from "node:fs";
 import { basename } from "node:path";
@@ -95,12 +98,25 @@ import { feel, formatFeel } from "./check/feel.js";
 import { formatReference, reference } from "./check/reference.js";
 import { formatClients, formatSetup, planSetup } from "./setup/setup.js";
 import type { PerfBudget } from "./check/perf.js";
+import { COMPLETION_SHELLS, completionScript, type CompletionShell } from "./completion.js";
 
 const ascii = useAscii();
 
 /** --seed and --fixed-dt as clock options, checked like the MCP tools check them (clockSettings throws on bad values). */
 function clockFrom(o: { seed?: string; fixedDt?: string }): { seed?: number; fixedDt?: number } {
-  const c = { ...(o.seed !== undefined ? { seed: Number(o.seed) } : {}), ...(o.fixedDt !== undefined ? { fixedDt: Number(o.fixedDt) } : {}) };
+  let seed: number | undefined;
+  if (o.seed !== undefined) {
+    seed = Number(o.seed);
+    if (o.seed.trim() === "" || !Number.isSafeInteger(seed)) throw new Error(`--seed must be a whole number (got "${o.seed}")`);
+  }
+  let fixedDt: number | undefined;
+  if (o.fixedDt !== undefined) {
+    fixedDt = Number(o.fixedDt);
+    if (o.fixedDt.trim() === "" || !Number.isFinite(fixedDt) || fixedDt <= 0 || fixedDt > 1000) {
+      throw new Error(`--fixed-dt must be more than 0 and at most 1000 ms (got "${o.fixedDt}")`);
+    }
+  }
+  const c = { ...(seed !== undefined ? { seed } : {}), ...(fixedDt !== undefined ? { fixedDt } : {}) };
   clockSettings(c);
   return c;
 }
@@ -160,6 +176,16 @@ function wholeNumberBetween(name: string, value: string, min: number, max: numbe
   return n;
 }
 
+const FAIL_ON_VALUES = ["error", "warn", "info", "none"] as const;
+
+/** --fail-on as a severity gate; a typo is an error, not a gate that is silently off. */
+function failOnFrom(value: string): Severity | "none" {
+  if (!(FAIL_ON_VALUES as readonly string[]).includes(value)) {
+    throw new Error(`--fail-on must be error, warn, info or none (got "${value}")`);
+  }
+  return value as Severity | "none";
+}
+
 function parseRuleList(raw: string, flag: string): string[] {
   const ids = raw.split(",").map((s) => s.trim()).filter(Boolean);
   const known = new Set(RULES.map((r) => r.id));
@@ -187,6 +213,7 @@ export function buildProgram(): Command {
     .option("--full", "full class description")
     .option("--json", "JSON output")
     .action((query: string, o: { path: string; three?: string; inherited?: boolean; full?: boolean; json?: boolean }) => {
+      if (!query.trim().replace(/^THREE\./, "").trim()) throw new Error("give a name to look up, e.g. Mesh or WebGLRenderer.setSize");
       const r = lookup(indexFor(o.path, o.three), query, { ...(o.inherited ? { inherited: true } : {}), ...(o.full ? { full: true } : {}) });
       const hint = r.found ? undefined : apiHintFor(projectRootOf(o.path), query);
       if (!r.found) recordApiMiss(query, r.suggestions ?? []);
@@ -204,6 +231,7 @@ export function buildProgram(): Command {
     .option("--limit <n>", "max results", "15")
     .option("--json", "JSON output")
     .action((query: string, o: { path: string; three?: string; members?: boolean; limit: string; json?: boolean }) => {
+      if (!query.trim()) throw new Error("give part of a name to search for, e.g. box");
       const limit = positiveInt("--limit", o.limit);
       const index = indexFor(o.path, o.three);
       const hits = search(index, query, { ...(o.members ? { members: true } : {}), limit });
@@ -224,11 +252,30 @@ export function buildProgram(): Command {
     .option("--min-score <n>", "exit 1 when the score is lower")
     .option("--fail-on <severity>", "exit 1 on findings of this severity or worse: error | warn | info | none", "none")
     .option("--disable <rules>", "comma separated rule ids to skip")
+    .option("--watch", "review again when a saved file changes, with what is new and fixed (Ctrl+C stops)")
     .action(
-      (path: string, o: { three?: string; json?: boolean; markdown?: boolean; sarif?: string; compact?: boolean; limit: string; minScore?: string; failOn: string; disable?: string }) => {
+      (path: string, o: { three?: string; json?: boolean; markdown?: boolean; sarif?: string; compact?: boolean; limit: string; minScore?: string; failOn: string; disable?: string; watch?: boolean }) => {
+        const failOn = failOnFrom(o.failOn);
+        const minScore = o.minScore !== undefined ? numberBetween("--min-score", o.minScore, 0, 100) : undefined;
         existingPath(path);
         const limit = positiveInt("--limit", o.limit);
         const disable = o.disable ? parseRuleList(o.disable, "--disable") : undefined;
+        if (o.watch) {
+          const root = projectRootOf(statSync(path).isDirectory() ? path : join(path, ".."));
+          const run = (first: boolean): void => {
+            const { review: r } = applyFeedback(review({ path, ...(o.three ? { three: o.three } : {}), ...(disable ? { disable } : {}) }));
+            const delta = reviewDelta(root, r);
+            if (first) out(o.json ? JSON.stringify(r, null, 2) : formatText(r, { limit }));
+            else out(formatCompact(r, { headerOnly: true }) + "\n" + formatDelta(delta, { cap: limit }));
+          };
+          run(true);
+          const stop = watchFiles(root, createWatchRunner(() => run(false)));
+          process.on("SIGINT", () => {
+            stop();
+            process.exit(0);
+          });
+          return;
+        }
         const { review: r, learned } = applyFeedback(review({ path, ...(o.three ? { three: o.three } : {}), ...(disable ? { disable } : {}) }));
         const note = formatLearned(learned);
         if (note && !o.json) process.stderr.write(note + "\n");
@@ -238,8 +285,8 @@ export function buildProgram(): Command {
         }
         out(o.json ? JSON.stringify(r, null, 2) : o.markdown ? formatMarkdown(r, { limit }) : o.compact ? formatCompact(r, { limit }) : formatText(r, { limit }));
         const rank: Record<string, number> = { error: 0, warn: 1, info: 2 };
-        if (o.failOn !== "none" && r.findings.some((f) => (rank[f.severity] ?? 9) <= (rank[o.failOn] ?? -1))) process.exitCode = 1;
-        if (o.minScore !== undefined && r.score !== null && r.score < Number(o.minScore)) process.exitCode = 1;
+        if (failOn !== "none" && r.findings.some((f) => (rank[f.severity] ?? 9) <= (rank[failOn] ?? 99))) process.exitCode = 1;
+        if (minScore !== undefined && r.score !== null && r.score < minScore) process.exitCode = 1;
       },
     );
 
@@ -345,16 +392,17 @@ export function buildProgram(): Command {
     .description("Frames of the page 1/fps apart on the deterministic clock, a contact sheet, still scenes and pops, and an .mp4 with ffmpeg")
     .argument("<target>", "folder with the page, or an http(s) URL")
     .option("--entry <file>", "HTML file inside the folder", "index.html")
+    .option("--root <dir>", "folder to serve, when the page needs files above its own folder")
     .option("--fps <n>", "frames per second", "30")
     .option("--seconds <s>", "length", "2")
     .option("--wait <ms>", "let the scene run this long first", "500")
     .option("--steps <json>", "steps first, as JSON (see play)")
     .option("--name <name>", "capture folder under .threesmith/capture", "capture")
     .option("--video", "encode an .mp4 with ffmpeg")
-    .action(async (target: string, o: { entry: string; fps: string; seconds: string; wait: string; steps?: string; name: string; video?: boolean }) => {
+    .action(async (target: string, o: { entry: string; root?: string; fps: string; seconds: string; wait: string; steps?: string; name: string; video?: boolean }) => {
       const seconds = Number(o.seconds);
       if (!(seconds > 0)) throw new Error(`--seconds must be a number above 0 (got "${o.seconds}")`);
-      const r = await capture({ target, entry: o.entry, fps: positiveInt("--fps", o.fps), seconds, wait: Number(o.wait) || 0, name: o.name, ...(o.video ? { video: true } : {}), ...(o.steps ? { steps: parsePlaySteps(JSON.parse(o.steps)) } : {}) });
+      const r = await capture({ target, entry: o.entry, ...(o.root ? { root: o.root } : {}), fps: positiveInt("--fps", o.fps), seconds, wait: Number(o.wait) || 0, name: o.name, ...(o.video ? { video: true } : {}), ...(o.steps ? { steps: parsePlaySteps(JSON.parse(o.steps)) } : {}) });
       out(formatCapture(r));
       if (!r.ok) process.exitCode = 1;
     });
@@ -479,6 +527,7 @@ export function buildProgram(): Command {
     .option("--json", "JSON output")
     .action((words: string[], o: { path: string; json?: boolean }) => {
       const text = words.length ? words.join(" ") : readFileSync(0, "utf8");
+      if (!text.trim()) throw new Error("give the error text as an argument or on stdin");
       let index;
       try {
         index = indexFor(o.path);
@@ -575,7 +624,7 @@ export function buildProgram(): Command {
     .option("--json", "JSON output")
     .action(async (target: string, o: { step?: string[]; watch?: string[]; expect?: string[]; wait: string; save?: string; overwrite?: boolean; json?: boolean } & Record<string, string | boolean | undefined>) => {
       const steps = stepsFrom(o.step);
-      const opts: PlayOptions = { ...pageFrom(target, o as never), wait: Number(o.wait), ...(steps ? { steps } : {}), ...(o.watch ? { watch: o.watch } : {}), ...(o.expect ? { expect: o.expect } : {}), ...clockFrom(o as { seed?: string; fixedDt?: string }) };
+      const opts: PlayOptions = { ...pageFrom(target, o as never), wait: positiveInt("--wait", o.wait), ...(steps ? { steps } : {}), ...(o.watch ? { watch: o.watch } : {}), ...(o.expect ? { expect: o.expect } : {}), ...clockFrom(o as { seed?: string; fixedDt?: string }) };
       if (typeof o["sweep"] === "string") {
         if (o.save) throw new Error("--sweep compares runs; use --save without it to keep one as a scenario");
         const s = await sweepPlay(opts, o["sweep"].split(",").filter((x) => x.trim()).map(Number));
@@ -843,8 +892,17 @@ export function buildProgram(): Command {
     .action((o: { short?: boolean }) => out(o.short ? SPEC_CHEAT : `${SPEC_HELP}\n\nExample:\n${JSON.stringify(EXAMPLE_SPEC, null, 1)}`));
   model
     .command("kinds")
-    .description("Every ready-made kind with its parameters")
-    .action(() => out(formatKinds()));
+    .description("Every ready-made kind with its parameters, or only those whose name or description has a word")
+    .argument("[word]", "only kinds whose name or description has this word")
+    .action((word?: string) => {
+      if (word === undefined) {
+        out(formatKinds());
+        return;
+      }
+      const r = formatKindsMatching(word);
+      out(r.text);
+      if (!r.found) process.exitCode = 1;
+    });
   model
     .command("recipes")
     .description("The ready-made recipes, or the full spec of one to edit")
@@ -960,6 +1018,8 @@ export function buildProgram(): Command {
     .option("--out <file>", "write the markdown receipt to this file")
     .option("--json", "JSON output")
     .action(async (path: string, o: { three?: string; minScore?: string; failOn: string; check?: string; entry: string; root?: string; baseline?: string; updateBaseline?: boolean; wait: string; disable?: string; scenarios: boolean; compare?: string; impact?: string; junit?: string; sarif?: string; summary?: string; out?: string; json?: boolean; budget?: string }) => {
+      const failOn = failOnFrom(o.failOn);
+      const minScore = o.minScore !== undefined ? numberBetween("--min-score", o.minScore, 0, 100) : undefined;
       existingPath(path);
       const ciBudget = o.budget !== undefined ? splitBudget(budgetFrom(o.budget, [...PERF_BUDGET_KEYS, ...LOAD_BUDGET_KEYS])) : undefined;
       if (ciBudget && !o.check) throw new Error("--budget needs --check <target>: the page to measure");
@@ -970,11 +1030,11 @@ export function buildProgram(): Command {
       const r = await ci({
         path,
         scenarios: o.scenarios,
-        failOn: o.failOn as Severity | "none",
+        failOn,
         ...(o.compare ? { compare: o.compare } : {}),
         ...(o.impact ? { impact: o.impact } : {}),
         ...(o.three ? { three: o.three } : {}),
-        ...(o.minScore !== undefined ? { minScore: Number(o.minScore) } : {}),
+        ...(minScore !== undefined ? { minScore } : {}),
         ...(disable ? { disable } : {}),
         ...(checkOptions ? { check: checkOptions } : {}),
         ...(ciBudget ? { budget: { ...(ciBudget.rest as PerfBudget), ...ciBudget.load } } : {}),
@@ -1060,6 +1120,7 @@ export function buildProgram(): Command {
     .option("--limit <n>", "max lessons", "10")
     .option("--json", "JSON output")
     .action((words: string[], o: { error?: string; rule?: string; topic?: string; id?: string; verdict?: string; limit: string; json?: boolean }) => {
+      const limit = positiveInt("--limit", o.limit);
       const verdict = o.verdict;
       if (verdict !== undefined) {
         if (!o.id) throw new Error("--verdict needs --id");
@@ -1089,7 +1150,6 @@ export function buildProgram(): Command {
         out(o.json ? JSON.stringify(hit, null, 2) : formatLesson(hit));
         return;
       }
-      const limit = Number(o.limit);
       const topic = o.topic as (typeof LESSON_TOPICS)[number] | undefined;
       const hits = o.error ? lessonsForError(o.error, { limit }) : o.rule ? lessonsForRule(o.rule, { limit }) : searchLessons(words.join(" "), { ...(topic ? { topic } : {}), limit });
       out(o.json ? JSON.stringify(hits, null, 2) : formatLessonList(hits, o.error ?? o.rule ?? words.join(" ")));
@@ -1193,12 +1253,16 @@ export function buildProgram(): Command {
     .command("rules")
     .description("List every review rule with its category, severity, release gating and fix")
     .argument("[query]", "words in the id or title")
-    .option("--category <name>", "only this category")
+    .option("--category <name>", `only this category: ${CATEGORIES.join(" | ")}`)
     .option("--json", "JSON output")
     .action((query: string | undefined, o: { category?: string; json?: boolean }) => {
+      if (o.category !== undefined && !(CATEGORIES as readonly string[]).includes(o.category)) {
+        throw new Error(`--category must be ${CATEGORIES.slice(0, -1).join(", ")} or ${CATEGORIES[CATEGORIES.length - 1]} (got "${o.category}")`);
+      }
       const q = query?.toLowerCase();
       const list = RULES.filter((r) => (!o.category || r.category === o.category) && (!q || `${r.id} ${r.title}`.toLowerCase().includes(q)));
       if (o.json) out(JSON.stringify(list.map(({ check: _c, ...r }) => r), null, 2));
+      else if (!list.length) out(query !== undefined ? `no rule matches "${query}" (threesmith rules lists all of them)` : "no rule matches (threesmith rules lists all of them)");
       else out(list.map((r) => `${r.id} (${r.category}, ${r.severity}${r.removedIn ? `, removed r${r.removedIn}` : ""}): ${r.title}\n  fix: ${r.fix}`).join("\n"));
       if (!list.length) process.exitCode = 1;
     });
@@ -1347,6 +1411,17 @@ export function buildProgram(): Command {
       }
       const { serveStdio } = await import("./mcp/server.js");
       await serveStdio(options);
+    });
+
+  program
+    .command("completion")
+    .description("Print a shell completion script for bash, zsh or fish")
+    .argument("<shell>", "bash | zsh | fish")
+    .action((shell: string) => {
+      if (!COMPLETION_SHELLS.includes(shell as CompletionShell)) {
+        throw new Error(`unknown shell "${shell}"; use bash, zsh or fish`);
+      }
+      out(completionScript(program, shell as CompletionShell));
     });
 
   return program;
