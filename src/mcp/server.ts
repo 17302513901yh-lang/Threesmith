@@ -779,7 +779,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     .array(z.record(z.string(), z.unknown()))
     .optional()
     .describe(
-      'Steps in order: {"type":"click","selector":"#start"} or {x,y}, {"type":"press","key":"Space"}, {"type":"hold","key":"ArrowRight","ms":300}, {"type":"drag","from":[x,y],"to":[x,y]}, {"type":"wheel","deltaY":200}, {"type":"wait","ms":500}, {"type":"wait-for","selector":"canvas"}, {"type":"frames","n":10}, {"type":"eval","js":"app.start()"}, {"type":"until","js":"$(\'ball\').position.y < 0","timeout":5000}.',
+      'Steps in order: {"type":"click","selector":"#start"} or {x,y}, {"type":"press","key":"Space"}, {"type":"hold","key":"ArrowRight","ms":300}, {"type":"drag","from":[x,y],"to":[x,y]}, {"type":"wheel","deltaY":200}, {"type":"tap","x":200,"y":300} or {selector}, {"type":"swipe","from":[x,y],"to":[x,y],"ms":200}, {"type":"pinch","x":200,"y":300,"from":200,"to":80} (pixels between two fingers), {"type":"gamepad","buttons":["A"],"left":[1,0],"ms":500}, {"type":"wait","ms":500}, {"type":"wait-for","selector":"canvas"}, {"type":"frames","n":10}, {"type":"eval","js":"app.start()"}, {"type":"until","js":"$(\'ball\').position.y < 0","timeout":5000}.',
     );
   const pageOpts = (a: { target: string; entry?: string | undefined; root?: string | undefined; width?: number | undefined; height?: number | undefined; webgpu?: boolean | undefined; ignore?: string[] | undefined }): PageOptions => ({
     target: /^https?:/.test(a.target) ? a.target : where(a.target),
@@ -814,7 +814,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Run steps and watch the scene",
       description:
-        "Prove that a change does what it should. Open the page headless, run steps (click, press, hold, drag, wheel, wait, frames, eval, until) and read `watch` expressions in the live scene after every frame and step, with `scene`, `camera`, `renderer`, `info` (renderer.info), `$('name')` and `$$('Type')` in scope (window globals such as `app` work too). `expect` claims are judged at the end, at any moment or at every frame, each pass or fail with its value, time, frame and step. Watched values come back only where they changed. Also page and console errors with explanations, and a screenshot. `sweep: [30, 60, 120]` runs it at each frame rate and names every watched value that depends on it (movement per frame instead of per second: twice as fast on a 120 Hz screen). When it passes, keep it with three_scenario op save.",
+        "Prove that a change does what it should. Open the page headless, run steps (click, press, hold, drag, wheel, tap, swipe, pinch, gamepad, wait, frames, eval, until) and read `watch` expressions in the live scene after every frame and step, with `scene`, `camera`, `renderer`, `info` (renderer.info), `$('name')` and `$$('Type')` in scope (window globals such as `app` work too). `expect` claims are judged at the end, at any moment or at every frame, each pass or fail with its value, time, frame and step. Watched values come back only where they changed. Also page and console errors with explanations, and a screenshot. `sweep: [30, 60, 120]` runs it at each frame rate and names every watched value that depends on it (movement per frame instead of per second: twice as fast on a 120 Hz screen). When it passes, keep it with three_scenario op save.",
       inputSchema: {
         ...pageParams,
         wait: z.number().int().min(0).max(30000).optional().describe("ms to let the scene run before the first step (default 1000)"),
@@ -859,7 +859,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         "Measure what one input does to the picture (a jump, a shot, a pickup, a button). The page runs twice on the deterministic clock with the same seed, with the input and without it, so every pixel that differs is caused by it, whatever else moves. Returns the ms until something is seen, the share of the picture it changes at its peak and where, when the picture is back to what it would have been (or what lasts), camera shake, flash, the sounds it starts, the objects it added, moved or removed, and a contact sheet. Verdicts: nothing visible, late (over 100 ms), easy to miss, a hard full-screen flash, a camera that does not come back. `expect` claims: \"response <= 100ms\", \"peak >= 2%\", \"settles <= 600ms\", \"flash <= 40\", \"sound\", \"not shake\". Use it after you add or tune feedback, and when a control seems dead.",
       inputSchema: {
         ...pageParams,
-        input: z.record(z.string(), z.unknown()).describe('the one input: {"type":"press","key":"Space"}, {"type":"click","x":400,"y":300}, {"type":"hold","key":"KeyW","ms":300}, a drag, a wheel, or {"type":"eval","js":"game.hit()"}'),
+        input: z.record(z.string(), z.unknown()).describe('the one input: {"type":"press","key":"Space"}, {"type":"click","x":400,"y":300}, {"type":"hold","key":"KeyW","ms":300}, a drag, a wheel, a tap, a swipe, a pinch, {"type":"gamepad","buttons":["A"]}, or {"type":"eval","js":"game.hit()"}'),
         steps: playStep,
         wait: z.number().int().min(0).max(30000).optional().describe("ms before the steps (default 1000)"),
         watch_ms: z.number().int().min(100).max(5000).optional().describe("how long to watch after the input (default 1500)"),
