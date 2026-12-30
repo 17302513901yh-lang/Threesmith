@@ -547,4 +547,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const leafAlpha = new THREE.TextureLoader().load('/leaf-alpha.png');\nconst leaf = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha });\n` },
     quiet: { "a.js": `${T}const leafAlpha = new THREE.TextureLoader().load('/leaf-alpha.png');\nconst leaf = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha, alphaTest: 0.5 });\nconst soft = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha, transparent: true });\nconst hashed = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha, alphaHash: true });\n` },
   },
+  {
+    id: "opacity-without-transparent",
+    fire: { "a.js": `${T}const glass = new THREE.MeshStandardMaterial({ color: 0x88ccff, opacity: 0.4 });\n` },
+    quiet: { "a.js": `${T}const glass = new THREE.MeshStandardMaterial({ color: 0x88ccff, opacity: 0.4, transparent: true });\nconst solid = new THREE.MeshStandardMaterial({ opacity: 1 });\nconst hashed = new THREE.MeshStandardMaterial({ opacity: 0.5, alphaHash: true });\n` },
+  },
 ];
