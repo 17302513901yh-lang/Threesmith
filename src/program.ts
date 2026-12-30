@@ -1060,6 +1060,7 @@ export function buildProgram(): Command {
     .option("--limit <n>", "max lessons", "10")
     .option("--json", "JSON output")
     .action((words: string[], o: { error?: string; rule?: string; topic?: string; id?: string; verdict?: string; limit: string; json?: boolean }) => {
+      const limit = positiveInt("--limit", o.limit);
       const verdict = o.verdict;
       if (verdict !== undefined) {
         if (!o.id) throw new Error("--verdict needs --id");
@@ -1089,7 +1090,6 @@ export function buildProgram(): Command {
         out(o.json ? JSON.stringify(hit, null, 2) : formatLesson(hit));
         return;
       }
-      const limit = Number(o.limit);
       const topic = o.topic as (typeof LESSON_TOPICS)[number] | undefined;
       const hits = o.error ? lessonsForError(o.error, { limit }) : o.rule ? lessonsForRule(o.rule, { limit }) : searchLessons(words.join(" "), { ...(topic ? { topic } : {}), limit });
       out(o.json ? JSON.stringify(hits, null, 2) : formatLessonList(hits, o.error ?? o.rule ?? words.join(" ")));
