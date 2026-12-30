@@ -1181,4 +1181,21 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "frame-rate-lerp",
+    category: "performance",
+    severity: "info",
+    title: "Frame-rate dependent lerp in the render loop",
+    message: "A fixed lerp factor in the animation loop catches up twice as fast on a 120 Hz screen as on a 60 Hz one.",
+    fix: "Use a time-based step: camera.position.lerp( target, 1 - Math.exp( -6 * delta ) ). threesmith play --sweep measures frame-rate dependence.",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const b of loopBodies(f)) {
+          const body = f.text.slice(b.start, b.end);
+          const re = /\.(?:lerp|slerp)\s*\(\s*[^,()]+,\s*(\d*\.?\d+)\s*\)|\.lerpVectors\s*\(\s*[^,()]+,\s*[^,()]+,\s*(\d*\.?\d+)\s*\)/g;
+          for (const m of body.matchAll(re)) report(f, b.start + (m.index ?? 0));
+        }
+      }
+    },
+  },
 ];
