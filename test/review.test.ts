@@ -102,6 +102,14 @@ describe("review", () => {
     expect(ids(r)).toContain("types-mismatch");
   });
 
+  it("reports a single number on the set line with a fix for the affected transform", () => {
+    const code = "import * as THREE from 'three';\nconst mesh = new THREE.Mesh();\nmesh.scale\n  .set(-0.5);\nmesh.position.set(1);\n";
+    const hits = reviewFiles({ "a.js": code }).findings.filter((f) => f.rule === "scale-set-one-number");
+    expect(hits.map((f) => f.line)).toEqual([4, 5]);
+    expect(hits[0]!.fix).toContain("scale.setScalar( -0.5 )");
+    expect(hits[1]!.fix).toContain("position.set( 1, 0, 0 )");
+  });
+
   it("reports degrees passed to rotateX/Y/Z on objects and geometries", () => {
     const T = "import * as THREE from 'three';\n";
     const lines = [
@@ -517,6 +525,7 @@ describe("no false alarms on three's own addons", () => {
     expect(r.threeFiles).toBeGreaterThan(100);
     expect(r.findings.filter((f) => f.rule === "unknown-symbol")).toEqual([]);
     expect(r.findings.filter((f) => f.rule === "color-components-255")).toEqual([]);
+    expect(r.findings.filter((f) => f.rule === "scale-set-one-number")).toEqual([]);
   });
 });
 

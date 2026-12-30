@@ -344,6 +344,14 @@ window.addEventListener("click", (e) => {
     quiet: { "a.js": `${T}const mesh = new THREE.Mesh(new THREE.BoxGeometry());\nmesh.position.set(1, 2, 3);\nmesh.position.x = 1;\nmesh.position.copy(v);\nmesh.scale.multiplyScalar(2);\nif (mesh.position == v) {}\nclass Particle { constructor() { this.position = new THREE.Vector3(); } }\nconst particle = { position: null };\nparticle.position = new THREE.Vector3();\nconst light = new THREE.PointLight();\nlight.color = '#ffffff';\n` },
   },
   {
+    id: "scale-set-one-number",
+    fire: { "a.js": `${T}const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial());\nmesh.scale.set(2);\n` },
+    quiet: {
+      "a.js": `${T}const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial());\nmesh.scale.setScalar(2);\nmesh.scale.set(2, 2, 2);\nmesh.scale.set(...size);\nmesh.position.set(1, 0, 0);\nmesh.position.set(...coords);\nmesh.position.set(getPosition());\nconst example = 'mesh.scale.set(2)';\n`,
+      "box.jsx": `${R3F}function Box({ ref }) {\n  useFrame(() => { ref.current.scale.set(getScale()); ref.current.position.set(1); });\n  return <mesh ref={ref} scale={2} />;\n}\n`,
+    },
+  },
+  {
     id: "rotation-degrees",
     fire: { "a.js": `${T}mesh.rotation.x = 90;\ncube.rotation.set(0, 180, 0);\nplane.rotateX(-90);\ncube.rotateY(180);\nplane.geometry.rotateZ(-270);\n` },
     quiet: { "a.js": `${T}mesh.rotation.x = Math.PI / 2;\ncube.rotation.set(0, 1.5, 0);\nmesh.rotation.y = 0.90;\nmesh.rotateX(Math.PI / 2);\nmesh.rotateX(-Math.PI / 2);\nmesh.rotateY(0.5);\nmesh.rotateY(delta * 2);\nmesh.rotateZ(angle);\nmesh.rotateX(90.5);\nmesh.rotateX(0.90);\nmesh.rotateY(1800);\nmesh.rotateX(THREE.MathUtils.degToRad(90));\n` },
