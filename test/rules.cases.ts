@@ -607,4 +607,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nconst model = new GLTFLoader().load('/robot.glb');\nscene.add(model);\nconst loader = new GLTFLoader();\nconst other = loader.load('/other.glb');\n` },
     quiet: { "a.js": `${T}import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nconst texture = new THREE.TextureLoader().load('/wood.jpg');\nconst gltf = await new GLTFLoader().loadAsync('/robot.glb');\nscene.add(gltf.scene);\nconst loader = new GLTFLoader();\nloader.load('a.glb', (gltf) => scene.add(gltf.scene));\n` },
   },
+  {
+    id: "matrix-auto-update-off",
+    fire: { "a.js": `${T}const rock = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial());\nrock.matrixAutoUpdate = false;\nrock.position.set(4, 0, 2);\nscene.add(rock);\n` },
+    quiet: { "a.js": `${T}const rock = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial());\nrock.matrixAutoUpdate = false;\nrock.position.set(4, 0, 2);\nrock.updateMatrix();\nscene.add(rock);\n` },
+  },
 ];

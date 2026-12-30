@@ -1898,4 +1898,31 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+
+  // ---- matrixAutoUpdate ----
+  {
+    id: "matrix-auto-update-off",
+    category: "correctness",
+    severity: "warn",
+    title: "Object moved with matrixAutoUpdate = false",
+    message: "With matrixAutoUpdate off, changes to position, rotation or scale do not show until updateMatrix() is called.",
+    fix: "Call rock.updateMatrix(); after moving it (or leave matrixAutoUpdate on when the object moves).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        const text = f.text;
+        for (const m of text.matchAll(/([\w$]+)\s*\.\s*matrixAutoUpdate\s*=\s*false/g)) {
+          const name = m[1] as string;
+          const n = esc(name);
+          const base = (m.index ?? 0) + m[0].length;
+          const rest = text.slice(base);
+          const mv = new RegExp(String.raw`\b${n}\s*\.\s*(?:position|rotation|scale|quaternion)\s*(?:\.\s*(?:set|copy|add|sub|setScalar|multiplyScalar|setFromEuler|setFromQuaternion|setFromAxisAngle)\s*\(|\s*\.\s*[xyz]\s*[-+*/]?=(?!=)|\s*=(?!=))|\b${n}\s*\.\s*(?:translate[XYZ]?|rotate[XYZ]?|lookAt)\s*\(`, "g");
+          const move = mv.exec(rest);
+          if (!move) continue;
+          const after = rest.slice((move.index ?? 0) + move[0].length);
+          if (new RegExp(String.raw`\b${n}\s*\.\s*updateMatrix\s*\(`).test(after)) continue;
+          report(f, base + (move.index ?? 0));
+        }
+      }
+    },
+  },
 ];
