@@ -353,6 +353,11 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const m = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 3 });\n` },
     quiet: { "a.js": `${T}import { LineMaterial } from 'three/addons/lines/LineMaterial.js';\nconst m = new LineMaterial({ linewidth: 3 });\nconst b = new THREE.LineBasicMaterial({ linewidth: 1 });\n` },
   },
+  {
+    id: "loop-called-not-passed",
+    fire: { "a.js": `${T}function animate() { renderer.render(scene, camera); }\nrenderer.setAnimationLoop(animate());\nrequestAnimationFrame(animate());\n` },
+    quiet: { "a.js": `${T}function animate() { renderer.render(scene, camera); }\nfunction makeLoop() { return () => renderer.render(scene, camera); }\nrenderer.setAnimationLoop(animate);\nrenderer.setAnimationLoop(() => animate());\nrenderer.setAnimationLoop(createLoop());\nrenderer.setAnimationLoop(makeLoop());\n` },
+  },
 
   // ---- color ----
   {
