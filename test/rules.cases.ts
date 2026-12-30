@@ -577,4 +577,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const normals = new THREE.TextureLoader().load('/wall-normal.jpg');\nnormals.colorSpace = THREE.SRGBColorSpace;\nconst wall = new THREE.MeshStandardMaterial({ normalMap: normals });\n` },
     quiet: { "a.js": `${T}const color = new THREE.TextureLoader().load('/wall.jpg');\ncolor.colorSpace = THREE.SRGBColorSpace;\nconst normals = new THREE.TextureLoader().load('/wall-normal.jpg');\nconst wall = new THREE.MeshStandardMaterial({ map: color, normalMap: normals });\n` },
   },
+  {
+    id: "texture-repeat-no-wrap",
+    fire: { "a.js": `${T}const tiles = new THREE.TextureLoader().load('/tiles.jpg');\ntiles.colorSpace = THREE.SRGBColorSpace;\ntiles.repeat.set(4, 4);\n` },
+    quiet: { "a.js": `${T}const tiles = new THREE.TextureLoader().load('/tiles.jpg');\ntiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;\ntiles.repeat.set(4, 4);\nconst atlas = new THREE.TextureLoader().load('/atlas.jpg');\natlas.repeat.set(0.25, 0.25);\n` },
+  },
 ];
