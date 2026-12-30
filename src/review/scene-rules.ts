@@ -2,8 +2,6 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { colorComponents } from "./color-components.js";
 import { maskStrings } from "./extra-util.js";
-import { maskStrings } from "./extra-util.js";
-import { maskStrings } from "./extra-util.js";
 import { assignedName, buildExports, callArgs, closeOf, esc, legacy, loopBodies, numberLiteral, splitTop, usesOf, whole } from "./parse.js";
 import type { SourceFile } from "./source.js";
 import type { Ctx, Report, Rule } from "./types.js";
@@ -68,38 +66,6 @@ function codeBodyAt(text: string, at: number, blocks = braceRanges(text)): { sta
 /** Body `{...}` of a function or arrow expression starting at `from` in `text`. */
 function functionBodyAt(text: string, from: number): { start: number; end: number } | undefined {
   const head = /^\s*(?:async\s+)?(?:function\b[^(]{0,80})?(?:\(|([\w$]+)\s*=>)/.exec(text.slice(from, from + 300));
-  if (!head) return undefined;
-  let i = from + head[0].length;
-  if (!head[1]) {
-    const close = closeOf(text, i - 1);
-    if (close < 0) return undefined;
-    i = close + 1;
-  }
-  const open = /^\s*(?::[^={]{0,160})?(?:=>\s*)?\{/.exec(text.slice(i, i + 240));
-  if (!open) return undefined;
-  const start = i + open[0].length - 1;
-  const end = closeOf(text, start);
-  return end < 0 ? undefined : { start, end };
-}
-
-/** Bodies of `function NAME(...) {...}` and `const NAME = (...) => {...}`. */
-function namedBodies(text: string, name: string): { start: number; end: number }[] {
-  const out: { start: number; end: number }[] = [];
-  const n = esc(name);
-  for (const m of text.matchAll(new RegExp(String.raw`function\s+${n}\s*\(`, "g"))) {
-    const b = functionBodyAt(text, m.index ?? 0);
-    if (b) out.push(b);
-  }
-  for (const m of text.matchAll(new RegExp(String.raw`(?:const|let|var)\s+${n}\s*=\s*(?:async\s+)?`, "g"))) {
-    const b = functionBodyAt(text, (m.index ?? 0) + m[0].length);
-    if (b) out.push(b);
-  }
-  return out;
-}
-
-/** Body `{...}` of a function or arrow expression starting at `from` in `text`. */
-function functionBodyAt(text: string, from: number): { start: number; end: number } | undefined {
-  const head = /^\s*(?:async\s+)?(?:function[^(]{0,80})?(?:\(|([\w$]+)\s*=>)/.exec(text.slice(from, from + 300));
   if (!head) return undefined;
   let i = from + head[0].length;
   if (!head[1]) {
