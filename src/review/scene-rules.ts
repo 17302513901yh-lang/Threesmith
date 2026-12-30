@@ -1181,4 +1181,17 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "exposure-without-tone-mapping",
+    category: "correctness",
+    severity: "warn",
+    title: "toneMappingExposure without toneMapping",
+    message: "The renderer starts with NoToneMapping, so toneMappingExposure changes nothing until a tone mapping is set.",
+    fix: "renderer.toneMapping = THREE.ACESFilmicToneMapping; before setting toneMappingExposure.",
+    check(ctx, report) {
+      if (/\btoneMapping\s*(?:[:=](?!=)|,)/.test(whole(ctx))) return;
+      if (ctx.three.some((f) => f.r3f)) return; // R3F turns on ACES filmic tone mapping by default
+      for (const f of ctx.three) for (const m of f.text.matchAll(/\.toneMappingExposure\s*=\s*(?!=)/g)) report(f, m.index ?? 0);
+    },
+  },
 ];
