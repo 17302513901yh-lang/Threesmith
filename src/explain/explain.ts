@@ -420,6 +420,13 @@ const PATTERNS: Pattern[] = [
     fix: "Run three_fix (pure renames) and three_review; look the new name up with three_api.",
     detail: (m, index) => (m[1] ? where(index, m[1]) : undefined),
   },
+  {
+    id: "pointer-lock-unavailable",
+    re: /PointerLockControls: Unable to use Pointer Lock API/,
+    title: "The browser refused Pointer Lock",
+    cause: "Pointer lock needs a user gesture (a click); it also fails inside an iframe without allow=\"pointer-lock\", or right after the player pressed Escape, when the browser blocks an immediate re-lock.",
+    fix: "Call controls.lock() inside a click handler, add allow=\"pointer-lock\" to the iframe, and wait for a new click after Escape before calling lock() again.",
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {

@@ -179,4 +179,10 @@ ERROR: 0:120: 'assign' : cannot convert from 'const mediump float' to 'out highp
     expect(locateCode(dir, "gl_FragColor = vec4(colr, 1.0);")).toBe("src/shader.js:3");
     expect(locateCode(dir, "x")).toBeUndefined();
   });
+  it("explains PointerLockControls refusal", () => {
+    expect(ids("THREE.PointerLockControls: Unable to use Pointer Lock API")).toEqual(["pointer-lock-unavailable"]);
+    expect(ids("PointerLockControls: Unable to use Pointer Lock API")).toEqual(["pointer-lock-unavailable"]);
+    expect(ids("hello world")).toEqual([]);
+  });
+
 });
