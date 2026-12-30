@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+
+This version was built by @Nitjsefnie too. Thank you!
+
+- **Change it by hand in the page, keep it in the code.** Drag a lamp, use a GUI panel or the browser console: `three_tune` op `read` finds what changed and shows the line it belongs to, and `save` writes it, undoably. A value that the code calculates is reported and stays as it is. Thanks to @Nitjsefnie! (#263, #370)
+- **`compare --renderer webgpu` draws your page with WebGL and with WebGPU**, without a change to its code, and explains the differences. When WebGPU falls back to WebGL 2, the report says so and does not pass. Thanks to @Nitjsefnie! (#266, #368)
+
 ## 0.11.0
 
 This version was built by @Nitjsefnie. Thank you!
