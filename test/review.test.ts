@@ -169,6 +169,45 @@ describe("rules: each fires and has a quiet twin", () => {
   });
 });
 
+describe("position-set-vector", () => {
+  it("points to the set call and suggests copying the actual argument", () => {
+    const src = [
+      "import * as THREE from 'three';",
+      "const target = new THREE.Vector3(1, 2, 3);",
+      "const offset = target.clone();",
+      "mesh.position.set(target);",
+      "mesh.position",
+      "  .set(offset);",
+      "mesh.position.set(other.position);",
+      "mesh.position.set(parent.child.scale);",
+    ].join("\n");
+    const hits = reviewFiles({ "main.js": src }).findings;
+    expect(hits.map((f) => f.line)).toEqual([4, 6, 7, 8]);
+    expect(hits.map((f) => f.fix)).toEqual(["target", "offset", "other.position", "parent.child.scale"].map((arg) => `.position.copy(${arg});`));
+  });
+
+  it("ignores scalars, spreads, unrelated calls and examples in text", () => {
+    const src = [
+      "import * as THREE from 'three';",
+      "let value = new THREE.Vector3();",
+      "mesh.scale.set(value);",
+      "mesh.position.set(value, 0, 0);",
+      "mesh.position.set(...other.position);",
+      "mesh.position.set(other.position.x);",
+      "const x = value.clone().x;",
+      "mesh.position.set(x);",
+      "const size = new THREE.Vector3().length();",
+      "mesh.position.set(size);",
+      "mesh.position.set(unknown);",
+      "value = 1;",
+      "mesh.position.set(value);",
+      "// mesh.position.set(other.position);",
+      "const example = 'mesh.position.set(other.scale)';",
+    ].join("\n");
+    expect(ids(reviewFiles({ "main.js": src }))).not.toContain("position-set-vector");
+  });
+});
+
 describe("missing-target-arg chained calls", () => {
   const head = "import * as THREE from 'three';\nconst mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());\n";
   const hits = (body: string) => reviewFiles({ "main.js": head + body }).findings.filter((f) => f.rule === "missing-target-arg");
@@ -517,6 +556,7 @@ describe("no false alarms on three's own addons", () => {
     expect(r.threeFiles).toBeGreaterThan(100);
     expect(r.findings.filter((f) => f.rule === "unknown-symbol")).toEqual([]);
     expect(r.findings.filter((f) => f.rule === "color-components-255")).toEqual([]);
+    expect(r.findings.filter((f) => f.rule === "position-set-vector")).toEqual([]);
   });
 });
 
