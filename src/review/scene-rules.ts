@@ -1702,4 +1702,31 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "shader-fog-uniforms",
+    category: "correctness",
+    severity: "warn",
+    title: "ShaderMaterial with fog: true but no fog uniforms",
+    message: "With scene.fog set, three writes uniforms.fogColor.value; a fog ShaderMaterial without UniformsLib.fog (or fogColor, fogDensity, fogNear and fogFar) throws on the first frame.",
+    fix: "uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { ...your uniforms }]) (or add fogColor, fogDensity, fogNear and fogFar yourself).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/new\s+(?:[\w$]+\.)?ShaderMaterial\s*\(/g)) {
+          const a = callArgs(f.text, (m.index ?? 0) + m[0].length - 1);
+          if (!a) continue;
+          const arg = f.text.slice(a.start, a.end);
+          if (!/\bfog\s*:\s*true/.test(arg)) continue;
+          const um = /\buniforms\s*:\s*([\w$]+)/.exec(arg);
+          let utext = arg;
+          if (um) {
+            const decl = new RegExp(String.raw`\b(?:const|let|var)\s+${esc(um[1] as string)}\s*(?::[^=]{0,60})?=\s*([\s\S]*?;)`).exec(f.text);
+            if (!decl) continue;
+            utext = decl[1] ?? "";
+          }
+          if (/UniformsLib\s*\.\s*fog|\bfogColor\b/.test(utext)) continue;
+          report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];

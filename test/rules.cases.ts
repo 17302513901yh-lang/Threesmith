@@ -567,4 +567,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const raycaster = new THREE.Raycaster();\naddEventListener('click', () => {\n  const hits = raycaster.intersectObjects(scene.children);\n  hits[0].object.material.color.set('red');\n});\n` },
     quiet: { "a.js": `${T}const raycaster = new THREE.Raycaster();\naddEventListener('click', () => {\n  const hits = raycaster.intersectObjects(scene.children);\n  if (hits.length > 0) hits[0].object.material.color.set('red');\n  const point = hits[0]?.point;\n});\n` },
   },
+  {
+    id: "shader-fog-uniforms",
+    fire: { "a.js": `${T}const material = new THREE.ShaderMaterial({ fog: true, uniforms: { uTime: { value: 0 } }, vertexShader: vs, fragmentShader: fs });\n` },
+    quiet: { "a.js": `${T}const material = new THREE.ShaderMaterial({ fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]), vertexShader: vs, fragmentShader: fs });\n` },
+  },
 ];
