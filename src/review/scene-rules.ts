@@ -38,6 +38,68 @@ function refs(text: string, name: string): { at: number; after: string }[] {
   }));
 }
 
+/** Body `{...}` of a function or arrow expression starting at `from` in `text`. */
+function functionBodyAt(text: string, from: number): { start: number; end: number } | undefined {
+  const head = /^\s*(?:async\s+)?(?:function[^(]{0,80})?(?:\(|([\w$]+)\s*=>)/.exec(text.slice(from, from + 300));
+  if (!head) return undefined;
+  let i = from + head[0].length;
+  if (!head[1]) {
+    const close = closeOf(text, i - 1);
+    if (close < 0) return undefined;
+    i = close + 1;
+  }
+  const open = /^\s*(?::[^={]{0,160})?(?:=>\s*)?\{/.exec(text.slice(i, i + 240));
+  if (!open) return undefined;
+  const start = i + open[0].length - 1;
+  const end = closeOf(text, start);
+  return end < 0 ? undefined : { start, end };
+}
+
+/** Bodies of `function NAME(...) {...}` and `const NAME = (...) => {...}`. */
+function namedBodies(text: string, name: string): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  const n = esc(name);
+  for (const m of text.matchAll(new RegExp(String.raw`function\s+${n}\s*\(`, "g"))) {
+    const b = functionBodyAt(text, m.index ?? 0);
+    if (b) out.push(b);
+  }
+  for (const m of text.matchAll(new RegExp(String.raw`(?:const|let|var)\s+${n}\s*=\s*(?:async\s+)?`, "g"))) {
+    const b = functionBodyAt(text, (m.index ?? 0) + m[0].length);
+    if (b) out.push(b);
+  }
+  return out;
+}
+
+/** Bodies of callbacks passed to addEventListener(...) or assigned to on* properties. */
+function eventHandlerBodies(f: SourceFile): { start: number; end: number }[] {
+  const text = f.text;
+  const out: { start: number; end: number }[] = [];
+  for (const m of text.matchAll(/\baddEventListener\s*\(/g)) {
+    const open = (m.index ?? 0) + m[0].length - 1;
+    const args = callArgs(text, open);
+    if (!args) continue;
+    const cb = splitTop(text.slice(args.start, args.end))[1];
+    if (!cb) continue;
+    const b = functionBodyAt(cb.text, 0);
+    if (b) out.push({ start: args.start + cb.at + b.start, end: args.start + cb.at + b.end });
+    else {
+      const name = /^\s*([\w$]+)\s*$/.exec(cb.text)?.[1];
+      if (name) for (const nb of namedBodies(text, name)) out.push(nb);
+    }
+  }
+  for (const m of text.matchAll(/(?:^|[^\w$.])(?:[\w$]+\.)?on(?:click|pointerdown|pointerup|mousedown|mouseup|wheel|keydown|keyup|resize|input|change|load)\s*=\s*/g)) {
+    const after = (m.index ?? 0) + m[0].length;
+    const rest = text.slice(after, after + 800);
+    const b = functionBodyAt(rest, 0);
+    if (b) out.push({ start: after + b.start, end: after + b.end });
+    else {
+      const name = /^\s*([\w$]+)\s*(?:[;,\n]|$)/.exec(rest)?.[1];
+      if (name) for (const nb of namedBodies(text, name)) out.push(nb);
+    }
+  }
+  return out;
+}
+
 const CONTROLS = "OrbitControls|MapControls|TrackballControls|ArcballControls|FlyControls|FirstPersonControls|TransformControls|PointerLockControls";
 const BUNDLERS = /^(?:vite|webpack|parcel|rollup|esbuild|snowpack|wmr|astro|next|nuxt|@sveltejs\/kit|@vitejs\/[\w-]+|@web\/dev-server|react-scripts|@angular\/cli|gatsby|vue-cli-service|@vue\/cli-service|turbopack|rspack|@rspack\/cli|bun)$/;
 
@@ -1177,6 +1239,35 @@ export const SCENE_RULES: Rule[] = [
         for (const b of componentBodies(f)) {
           const body = renderOnly(f.text.slice(b.start + 1, b.end));
           for (const m of body.matchAll(heavy)) report(f, b.start + 1 + (m.index ?? 0));
+        }
+      }
+    },
+  },
+  // ---- cameras ----
+  {
+    id: "shadow-camera-not-updated",
+    category: "correctness",
+    severity: "warn",
+    title: "Shadow camera changed after the first frame without updateProjectionMatrix()",
+    message: "A shadow camera's `left`/`right`/`top`/`bottom`/`near`/`far` changed in an event handler or the render loop only takes effect after `light.shadow.camera.updateProjectionMatrix()`.",
+    fix: "After the shadow camera change: light.shadow.camera.updateProjectionMatrix();",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        if (f.r3f) continue;
+        const bodies = [...eventHandlerBodies(f), ...loopBodies(f)];
+        for (const b of bodies) {
+          const seg = f.text.slice(b.start, b.end + 1);
+          const re = /((?:[\w$]+\.)*shadow\s*\.\s*camera)\s*\.\s*(left|right|top|bottom|near|far)\s*(?:\+=|-=|\*=|=)(?!=)/g;
+          for (const m of seg.matchAll(re)) {
+            const after = seg.slice((m.index ?? 0) + m[0].length);
+            if (/\.\s*updateProjectionMatrix\s*\(/.test(after)) continue;
+            const at = b.start + (m.index ?? 0) + m[0].indexOf(m[2] as string);
+            report(f, at, {
+              message: `\`${m[1]}.${m[2]}\` changes the shadow camera after the first frame, but \`${m[1]}.updateProjectionMatrix()\` is not called, so the shadow map does not change.`,
+              fix: `${m[1]}.updateProjectionMatrix(); after the change.`,
+            });
+            break;
+          }
         }
       }
     },

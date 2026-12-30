@@ -451,4 +451,14 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
     quiet: { "a.js": `${GL}const scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n  renderer.setSize(window.innerWidth, window.innerHeight);\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
   },
+  // ---- cameras ----
+  {
+    id: "shadow-camera-not-updated",
+    fire: {
+      "a.js": `${T}const sun = new THREE.DirectionalLight();\naddEventListener('click', () => {\n  sun.shadow.camera.left = -50;\n  sun.shadow.camera.right = 50;\n});\n`,
+    },
+    quiet: {
+      "a.js": `${T}const sun = new THREE.DirectionalLight();\nsun.shadow.camera.left = -50;\naddEventListener('click', () => {\n  sun.shadow.camera.right = 50;\n  sun.shadow.camera.updateProjectionMatrix();\n});\n`,
+    },
+  },
 ];
