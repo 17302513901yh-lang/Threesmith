@@ -507,4 +507,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(), new THREE.MeshStandardMaterial(), 100);\nscene.add(trees);\n` },
     quiet: { "a.js": `${T}const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(), new THREE.MeshStandardMaterial(), 100);\nfor (let i = 0; i < 100; i++) trees.setMatrixAt(i, m.makeTranslation(i, 0, 0));\nscene.add(trees);\n` },
   },
+  {
+    id: "second-animation-loop",
+    fire: { "a.js": `${T}function animate() {\n  requestAnimationFrame(animate);\n  renderer.render(scene, camera);\n}\nanimate();\nrestartButton.addEventListener('click', () => { animate(); });\n` },
+    quiet: { "a.js": `${T}let frame = 0;\nfunction animate() {\n  frame = requestAnimationFrame(animate);\n  renderer.render(scene, camera);\n}\nanimate();\nrestartButton.addEventListener('click', () => { cancelAnimationFrame(frame); animate(); });\n` },
+  },
 ];
