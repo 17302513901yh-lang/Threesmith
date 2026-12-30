@@ -907,7 +907,7 @@ A node has a "name" and any of these (every node becomes an Object3D with the sa
 
 ### model kinds
 
-Every ready-made kind with its parameters. The list is long (110 kinds); the first two:
+Every ready-made kind with its parameters. The list is long (115 kinds); the first two:
 
 ```sh
 threesmith model kinds
