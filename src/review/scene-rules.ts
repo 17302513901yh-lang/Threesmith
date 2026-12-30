@@ -1683,4 +1683,23 @@ export const SCENE_RULES: Rule[] = [
       for (const f of ctx.three) for (const re of res) for (const m of f.text.matchAll(re)) report(f, m.index ?? 0);
     },
   },
+  {
+    id: "raycast-hit-unchecked",
+    category: "correctness",
+    severity: "warn",
+    title: "Raycast hit used without checking for an empty list",
+    message: "intersectObjects returns an empty array when nothing is hit, so hits[0].object throws Cannot read properties of undefined on a click into empty space.",
+    fix: "Check first: if (hits.length > 0) hits[0].object... or use hits[0]?.point.",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        const vars = new Set<string>();
+        for (const m of f.text.matchAll(/\b(?:const|let|var)\s+([\w$]+)\s*=\s*[\w$.]+\.intersect\w*\s*\(/g)) vars.add(m[1] as string);
+        for (const v of vars) {
+          const e = esc(v);
+          if (new RegExp(String.raw`\b${e}\s*\.\s*length\b|\b${e}\s*\[\s*0\s*\]\s*\?\.|if\s*\(\s*${e}\s*\[\s*0\s*\]\s*\)|\bconst\s*\[\s*[\w$]+\s*\]\s*=\s*${e}\b`).test(f.text)) continue;
+          for (const m of f.text.matchAll(new RegExp(String.raw`\b${e}\s*\[\s*0\s*\]\s*\.`, "g"))) report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];

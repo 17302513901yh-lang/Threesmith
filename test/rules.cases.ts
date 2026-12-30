@@ -562,4 +562,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const material = new THREE.MeshStandardMaterial({ color: 'ff0000' });\n` },
     quiet: { "a.js": `${T}const material = new THREE.MeshStandardMaterial({ color: '#ff0000' });\nconst other = new THREE.MeshStandardMaterial({ color: 'red' });\nconst third = new THREE.Color(0xff0000);\n` },
   },
+  {
+    id: "raycast-hit-unchecked",
+    fire: { "a.js": `${T}const raycaster = new THREE.Raycaster();\naddEventListener('click', () => {\n  const hits = raycaster.intersectObjects(scene.children);\n  hits[0].object.material.color.set('red');\n});\n` },
+    quiet: { "a.js": `${T}const raycaster = new THREE.Raycaster();\naddEventListener('click', () => {\n  const hits = raycaster.intersectObjects(scene.children);\n  if (hits.length > 0) hits[0].object.material.color.set('red');\n  const point = hits[0]?.point;\n});\n` },
+  },
 ];
