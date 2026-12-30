@@ -35,7 +35,13 @@ describe("idle: when a hidden page gets the finding", () => {
     const issue = hidden(180, 90);
     expect(issue).toMatchObject({ kind: "hidden-work", severity: "warn" });
     expect(issue!.message).toContain("180 timer callbacks ran and 90 frames were drawn in 3 s while the page was hidden");
+    expect(issue!.message).toContain("The hidden tab is simulated: its timers ran at full speed");
     expect(issue!.message).toContain("visibilitychange");
+  });
+
+  it("says in the output too that the hidden tab is simulated", () => {
+    const r = { ...raw(), ok: true, url: "http://127.0.0.1/", seconds: 3, measured: true, issues: [] };
+    expect(formatIdle(r)).toContain("Hidden for 3 s (simulated, timers at full speed): 0 timer callback(s) ran, 0 frame(s) drawn");
   });
 
   it("counts timers that do not draw, and drawing without a timer", () => {

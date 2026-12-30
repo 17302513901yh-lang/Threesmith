@@ -39,7 +39,7 @@ export interface IdleRaw {
   /** Pixels that changed at least once, over all canvases that were drawn on. */
   changedPixels: number;
   totalPixels: number;
-  /** What ran while the page was hidden: callbacks of setTimeout and setInterval, and tasks that drew with WebGL. */
+  /** What ran while the page was hidden (simulated, timers at full speed): callbacks of setTimeout and setInterval, and tasks that drew with WebGL. */
   hidden: { timers: number; frames: number };
 }
 
@@ -167,7 +167,7 @@ export function hiddenIssue({ hidden }: IdleRaw, seconds: number): Issue | undef
     severity: "warn",
     message:
       `${hidden.timers} timer callbacks ran and ${hidden.frames} frames were drawn in ${seconds} s while the page was hidden: it works on in a tab nobody sees. ` +
-      `A browser stops requestAnimationFrame in a hidden tab, but only slows setTimeout and setInterval down, to about once a second. ` +
+      `The hidden tab is simulated: its timers ran at full speed. In a real one a browser stops requestAnimationFrame, but only slows setTimeout and setInterval down, to about once a second. ` +
       `Draw from renderer.setAnimationLoop(), and stop the other timers on 'visibilitychange' while document.hidden is true.`,
   };
 }
@@ -214,7 +214,7 @@ export function formatIdle(r: IdleResult): string {
     } else if (r.contexts.includes("webgpu")) out.push("Not measured: the page draws with WebGPU, and only WebGL drawing is seen here.");
     else if (!r.contexts.some((c) => c.includes("webgl"))) out.push("Nothing was drawn: the page has no WebGL canvas.");
     else out.push(r.ok ? "Nothing was drawn: the page draws on demand." : "Nothing was drawn.");
-    out.push(`Hidden for ${r.seconds} s: ${r.hidden.timers} timer callback(s) ran, ${r.hidden.frames} frame(s) drawn`);
+    out.push(`Hidden for ${r.seconds} s (simulated, timers at full speed): ${r.hidden.timers} timer callback(s) ran, ${r.hidden.frames} frame(s) drawn`);
   }
   out.push(...formatIssues(r.issues));
   if (r.frames) out.push("note: WebGL is rasterized on the CPU here and each frame is read back, so fewer frames are drawn than on a real screen, which asks for 60 a second or more.");
