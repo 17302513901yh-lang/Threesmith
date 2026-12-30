@@ -1981,6 +1981,26 @@
         "old tutorial",
         "api lookup"
       ]
+    },
+    {
+      "id": "interaction/xr-black-or-stuck-in-headset",
+      "topic": "interaction",
+      "title": "An XR page that works on the desktop is black or stuck in the headset",
+      "symptom": "The page draws on a monitor, but in the headset it is black, tiny or frozen, or the session never starts.",
+      "cause": "The renderer is not marked as an XR renderer, the page is not served over HTTPS, or the frame loop is not driven by setAnimationLoop. The headset also ignores a camera that is moved inside the loop instead of a rig group that holds it.",
+      "fix": "Set renderer.xr.enabled = true, serve the page over HTTPS, drive the loop with renderer.setAnimationLoop, and move a Group that holds the camera and the controllers instead of moving the camera itself.",
+      "test": "Start the session from the headset browser, turn your head and check that the view follows without a resize; check that the session reports presenting.",
+      "tags": [
+        "xr",
+        "vr",
+        "webxr",
+        "headset",
+        "black screen",
+        "immersive",
+        "setanimationloop",
+        "stereo",
+        "controller"
+      ]
     }
   ]
 }
