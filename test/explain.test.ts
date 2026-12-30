@@ -203,4 +203,12 @@ ERROR: 0:120: 'assign' : cannot convert from 'const mediump float' to 'out highp
     expect(locateCode(dir, "gl_FragColor = vec4(colr, 1.0);")).toBe("src/shader.js:3");
     expect(locateCode(dir, "x")).toBeUndefined();
   });
+  it("explains unknown ObjectLoader and MaterialLoader types", () => {
+    const geo = explain('ObjectLoader: Unknown geometry type "RoundedBoxGeometry". Use .registerGeometry() before starting the deserialization process.', index);
+    expect(geo.map((e) => e.id)).toEqual(["loader-unknown-type"]);
+    expect(geo[0]?.detail).toContain("RoundedBoxGeometry");
+    expect(ids('MaterialLoader: Unknown material type "CustomMaterial". Use .registerMaterial() before starting the deserialization process.')).toEqual(["loader-unknown-type"]);
+    expect(ids("hello world")).toEqual([]);
+  });
+
 });
