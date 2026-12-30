@@ -420,6 +420,14 @@ const PATTERNS: Pattern[] = [
     fix: "Run three_fix (pure renames) and three_review; look the new name up with three_api.",
     detail: (m, index) => (m[1] ? where(index, m[1]) : undefined),
   },
+  {
+    id: "loader-unknown-type",
+    re: /(ObjectLoader|MaterialLoader): Unknown (geometry|material) type "([^"]+)"\. Use \.register(Geometry|Material)\(\)/,
+    title: "A serialized object names a type three does not know",
+    cause: "The JSON given to ObjectLoader or MaterialLoader names a class that is not built into three; addons such as RoundedBoxGeometry, and custom materials or geometries, must be registered before loading.",
+    fix: "Register the class from its addon before parse() or load(): loader.register((parser) => new RoundedBoxGeometry(...)), or ObjectLoader.prototype.registerGeometry(name, Geometry) and MaterialLoader.prototype.registerMaterial(name, Material).",
+    detail: (m) => `The ${m[2]} type \`${m[3] ?? ""}\` is not registered with ${m[1] ?? ""}.`,
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
