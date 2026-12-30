@@ -179,4 +179,14 @@ ERROR: 0:120: 'assign' : cannot convert from 'const mediump float' to 'out highp
     expect(locateCode(dir, "gl_FragColor = vec4(colr, 1.0);")).toBe("src/shader.js:3");
     expect(locateCode(dir, "x")).toBeUndefined();
   });
+  it("explains SubtractiveBlending and MultiplyBlending errors", () => {
+    expect(ids("WebGLState: SubtractiveBlending requires material.premultipliedAlpha = true")).toEqual(["blending-premultiplied-alpha"]);
+    expect(ids("WebGLState: MultiplyBlending requires material.premultipliedAlpha = true")).toEqual(["blending-premultiplied-alpha"]);
+    expect(ids('WebGPURenderer: "SubtractiveBlending" requires "material.premultipliedAlpha = true".')).toEqual(["blending-premultiplied-alpha"]);
+    const wgpu = explain('WebGPURenderer: "MultiplyBlending" requires "blendMode.premultipliedAlpha = true".', index);
+    expect(wgpu[0]?.id).toBe("blending-premultiplied-alpha");
+    expect(wgpu[0]?.detail).toContain("MultiplyBlending");
+    expect(ids("hello world")).toEqual([]);
+  });
+
 });

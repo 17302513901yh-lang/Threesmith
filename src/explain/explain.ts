@@ -420,6 +420,14 @@ const PATTERNS: Pattern[] = [
     fix: "Run three_fix (pure renames) and three_review; look the new name up with three_api.",
     detail: (m, index) => (m[1] ? where(index, m[1]) : undefined),
   },
+  {
+    id: "blending-premultiplied-alpha",
+    re: /(SubtractiveBlending|MultiplyBlending)"?\s+requires\s+"?(?:[\w$]+\.)?premultipliedAlpha = true/,
+    title: "SubtractiveBlending or MultiplyBlending without premultiplied alpha",
+    cause: "Both blend modes only work with premultipliedAlpha: true on the material (or blend mode); three refuses the draw call otherwise.",
+    fix: "Set material.premultipliedAlpha = true (and transparent: true when the object must blend with what is behind it), or use a supported mode such as NormalBlending.",
+    detail: (m) => `\`${m[1] ?? ""}\` needs premultipliedAlpha: true.`,
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
