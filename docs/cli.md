@@ -1015,7 +1015,10 @@ Checked against three r187. 2 three.js files · 3 errors · 8 warnings · 3 note
 Worth knowing: `--check <target>` also runs the headless check on a folder or URL;
 `--min-score <n>` fails below that score; `--budget <list>` measures the `--check`
 page and fails over a limit (`--budget firstFrameMs=3000,calls=200`), with a Budget
-section in the receipt. The GitHub Action posts this receipt on pull requests (input
+section in the receipt. `--html <file>` writes the receipt as one HTML page that works
+offline: the score, the findings with their code, the scenarios and the screenshots
+(inlined as data URLs), readable on a phone and in dark mode. Project text is escaped.
+The GitHub Action posts this receipt on pull requests (input
 `budget` for the limits).
 
 ## doctor
