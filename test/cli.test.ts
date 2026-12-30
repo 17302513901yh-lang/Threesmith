@@ -16,6 +16,13 @@ describe("ci receipt", () => {
     expect(bad.reasons.join(" ")).toContain("below the minimum");
     expect(bad.markdown).toContain("❌ fail");
   });
+
+  it("rejects an invalid failOn or minScore before reviewing", async () => {
+    const dir = project({});
+    await expect(ci({ path: dir, failOn: "warning" as never })).rejects.toThrow('--fail-on must be error, warn, info or none (got "warning")');
+    await expect(ci({ path: dir, minScore: Number("abc") })).rejects.toThrow('--min-score must be a number from 0 to 100 (got "NaN")');
+    await expect(ci({ path: dir, minScore: 101 })).rejects.toThrow('--min-score must be a number from 0 to 100 (got "101")');
+  });
 });
 
 describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
@@ -374,6 +381,25 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
 
     const valid = spawnSync("node", ["dist/cli.js", "rules", "--category", "performance"]);
     expect(valid.status).toBe(0);
+  });
+
+  it("rejects an unknown --fail-on and a bad --min-score with exit code 2 (#10)", () => {
+    const dir = "examples/agent-mistakes";
+    for (const cmd of [["review", dir], ["ci", dir, "--no-scenarios"]]) {
+      const badFailOn = spawnSync("node", ["dist/cli.js", ...cmd, "--fail-on", "warning"]);
+      expect(badFailOn.status, cmd.join(" ")).toBe(2);
+      expect(badFailOn.stderr.toString()).toContain('threesmith: --fail-on must be error, warn, info or none (got "warning")');
+
+      for (const value of ["abc", "-1", "101", ""]) {
+        const badScore = spawnSync("node", ["dist/cli.js", ...cmd, "--min-score", value]);
+        expect(badScore.status, `${cmd.join(" ")} ${value}`).toBe(2);
+        expect(badScore.stderr.toString()).toContain(`threesmith: --min-score must be a number from 0 to 100 (got "${value}")`);
+      }
+    }
+    const warn = spawnSync("node", ["dist/cli.js", "review", dir, "--fail-on", "warn"]);
+    expect(warn.status).toBe(1);
+    const ciWarn = spawnSync("node", ["dist/cli.js", "ci", dir, "--no-scenarios", "--min-score", "90"]);
+    expect(ciWarn.status).toBe(1);
   });
 
   it("rejects invalid model lint budgets and accepts valid ones", () => {
