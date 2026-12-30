@@ -1231,6 +1231,46 @@ error main.js:26 [asset-case] "/models/Robot.glb" only matches public/models/rob
 
 Worth knowing: `--limit <n>` caps the problems shown (default 50).
 
+`assets search` finds free CC0 textures, HDRs and models at Poly Haven and ambientCG:
+
+```sh
+threesmith assets search wood floor --limit 1
+```
+
+```
+Free assets for "wood floor": 2 shown, 102 at Poly Haven, 87 at ambientCG.
+polyhaven:wood_floor  Wood Floor: texture, CC0, 2.9 MB at 1k (also 2k, 4k, 8k)
+  page https://polyhaven.com/a/wood_floor
+  file https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_floor/wood_floor_diff_1k.jpg (+4 more)
+ambientcg:WoodFloor051  Wood Floor 051: texture, CC0, 4.9 MB at 1k (also 2k, 4k, 8k)
+  page https://ambientcg.com/a/WoodFloor051
+  file https://ambientcg.com/get?file=WoodFloor051_1K-JPG.zip
+All CC0: free for any use, no credit needed. `threesmith assets get <id> --write` (three_asset_search with id and write: true) saves one in the project.
+```
+
+`assets get` lists the files of one of them, each map with the material property it belongs
+in. `--write` saves them in the project as one step that `undo` takes back:
+
+```sh
+threesmith assets get polyhaven:wood_floor --write
+```
+
+```
+polyhaven:wood_floor  Wood Floor: texture, CC0, 2.9 MB at 1k (also 2k, 4k, 8k), from Poly Haven (https://polyhaven.com/a/wood_floor)
+Written to public/textures/wood_floor/ (journal 1; three_undo takes it back):
+  wood_floor_diff_1k.jpg  717 KB  map
+  wood_floor_nor_gl_1k.jpg  413 KB  normalMap
+  wood_floor_rough_1k.jpg  515 KB  roughnessMap
+  wood_floor_ao_1k.jpg  677 KB  aoMap
+  wood_floor_disp_1k.jpg  667 KB  displacementMap
+Set colorSpace = THREE.SRGBColorSpace on the map only; the other maps stay as they are.
+```
+
+Worth knowing: `--type texture|hdri|model` and `--source polyhaven|ambientcg` narrow the
+search, `--res 2k` takes another resolution (default 1k), `--out <dir>` another folder. Only
+the search words and asset ids are sent. A folder that is itself called `search` or `get` is
+checked with `threesmith assets ./search`.
+
 ## decoders
 
 Wire Draco, KTX2 and meshopt with the decoder files of the installed three: what each

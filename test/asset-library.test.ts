@@ -65,6 +65,7 @@ function zipOf(entries: [string, Buffer, ("stored" | "deflated")?][]): Buffer {
 
 const ZIPS: Record<string, Buffer> = {
   "WoodFloor051_1K-JPG.zip": zipOf(["usdc", "blend", "mtlx"].map((e): [string, Buffer] => [`WoodFloor051_1K-JPG.${e}`, bytes(e)]).concat(["Color", "NormalDX", "NormalGL", "Roughness"].map((m) => [`WoodFloor051_1K-JPG_${m}.jpg`, bytes(m)]), [["WoodFloor051.png", bytes("preview")]])),
+  "Lava004_1K-JPG.zip": zipOf(["Color", "Emission", "Roughness"].map((m) => [`Lava004_1K-JPG_${m}.jpg`, bytes(m)])),
   "EveningSkyHDRI049B_1K.zip": zipOf([["EveningSkyHDRI049B_1K_HDR.exr", bytes("exr"), "deflated"], ["EveningSkyHDRI049B_1K_TONEMAPPED.jpg", bytes("jpg")]]),
   "3DApple002_LQ-1K-JPG.zip": zipOf(["_Color.jpg", "_NormalDX.jpg", ".mtl", ".obj", ".blend"].map((e) => [`3DApple002_LQ-1K-JPG${e}`, bytes(e)])),
 };
@@ -76,6 +77,7 @@ const cg = (id: string, type: string, title: string, sizes: string[]): object =>
 });
 const CG = [
   cg("WoodFloor051", "material", "Wood Floor 051", ["1K-JPG", "2K-JPG", "1K-PNG"]),
+  cg("Lava004", "material", "Lava 004", ["1K-JPG"]),
   cg("EveningSkyHDRI049B", "hdri", "Evening Sky HDRI 049 B", ["1K", "2K"]),
   cg("3DApple002", "3d-model", "Apple 002", ["LQ-1K-JPG", "SQ-2K-JPG"]),
 ] as { id: string; type: string; title: string }[];
@@ -226,6 +228,12 @@ describe("assets get", () => {
       expect(readdirSync(join(dir, "public", folder)).sort()).toEqual(files);
     }
     expect(readFileSync(join(dir, "public/hdri/EveningSkyHDRI049B_1K_HDR.exr"))).toEqual(bytes("exr"));
+  });
+
+  it("names every map that holds colours", async () => {
+    const said = await run("assets", "get", "ambientcg:Lava004", "-p", vite(), "--write");
+    expect(said).toContain("Set colorSpace = THREE.SRGBColorSpace on the map and the emissiveMap only");
+    expect(await run("assets", "get", "polyhaven:wood_floor", "-p", vite())).toContain("SRGBColorSpace on the map only");
   });
 
   it("writes nothing when a file arrives damaged", async () => {

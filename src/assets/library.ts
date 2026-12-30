@@ -392,9 +392,10 @@ export function formatFreeAsset(a: FreeAsset, dir: string, saved?: { files: Asse
   for (const f of list) out.push(`  ${f.name}  ${mb(f.bytes)}${f.slot ? `  ${f.slot}` : ""}${!saved && "url" in f ? `  ${f.url as string}` : ""}`);
   if (!saved && a.source === "ambientcg") out.push("The zip is unpacked and only the files a page needs are kept.");
   const names = list.map((f) => f.name);
-  if (list.some((f) => f.slot === "map") && a.kind === "texture") out.push("Set colorSpace = THREE.SRGBColorSpace on the map only; the other maps stay as they are.");
+  const colours = ["map", "emissiveMap"].filter((slot) => list.some((f) => f.slot === slot)).join(" and the ");
+  if (colours && a.kind === "texture") out.push(`Set colorSpace = THREE.SRGBColorSpace on the ${colours} only; the other maps stay as they are.`);
   if (names.some((n) => n.endsWith(".hdr"))) out.push("Load it with HDRLoader (RGBELoader before r180), mapping = THREE.EquirectangularReflectionMapping, as scene.environment.");
   if (names.some((n) => n.endsWith(".exr"))) out.push("Load it with EXRLoader, mapping = THREE.EquirectangularReflectionMapping, as scene.environment.");
-  if (names.some((n) => n.endsWith(".obj"))) out.push("Load it with OBJLoader and set the maps on its material; set colorSpace = THREE.SRGBColorSpace on the map only.");
+  if (names.some((n) => n.endsWith(".obj"))) out.push(`Load it with OBJLoader and set the maps on its material${colours ? `; set colorSpace = THREE.SRGBColorSpace on the ${colours} only` : ""}.`);
   return out.join("\n");
 }
