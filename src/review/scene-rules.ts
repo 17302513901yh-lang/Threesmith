@@ -1578,4 +1578,22 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "position-alias",
+    category: "correctness",
+    severity: "warn",
+    title: "Saved a live vector reference instead of a copy",
+    message: "const start = mesh.position stores the same object, not a copy: when the mesh moves, start moves too, so copying it back does nothing.",
+    fix: "const start = mesh.position.clone(); (the same for rotation, scale and quaternion).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        const text = f.text;
+        for (const m of text.matchAll(/\b(?:const|let|var)\s+([\w$]+)\s*=\s*([\w$]+)\s*\.\s*(position|rotation|scale|quaternion)\s*(?=[;\n])/g)) {
+          const name = m[1] as string, obj = m[2] as string, prop = m[3] as string;
+          const back = new RegExp(String.raw`\b${esc(obj)}\s*\.\s*${prop}\s*\.\s*copy\s*\(\s*${esc(name)}\s*\)`);
+          if (back.test(text)) report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];

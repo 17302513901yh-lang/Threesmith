@@ -537,4 +537,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const glass = new THREE.MeshStandardMaterial({ transmission: 1, roughness: 0 });\n` },
     quiet: { "a.js": `${T}const glass = new THREE.MeshPhysicalMaterial({ transmission: 1, roughness: 0, ior: 1.5 });\nconst wall = new THREE.MeshStandardMaterial({ roughness: 0.8 });\n` },
   },
+  {
+    id: "position-alias",
+    fire: { "a.js": `${T}const start = mesh.position;\nfunction reset() { mesh.position.copy(start); }\nrenderer.setAnimationLoop(() => { mesh.position.x += 0.1; });\n` },
+    quiet: { "a.js": `${T}const start = mesh.position.clone();\nfunction reset() { mesh.position.copy(start); }\nconst p = mesh.position;\np.x += 1;\n` },
+  },
 ];
