@@ -2001,6 +2001,26 @@
         "stereo",
         "controller"
       ]
+    },
+    {
+      "id": "loading/content-security-policy-blocks-loaders",
+      "topic": "loading",
+      "title": "A strict content security policy blocks models and textures that load fine in development",
+      "symptom": "Models or compressed textures fail to load only on the deployed site, and the console mentions a policy violation or a blocked worker.",
+      "cause": "GLTFLoader makes blob URLs for embedded images, and the DRACOLoader and KTX2Loader decoders start workers that compile wasm. A strict policy blocks blob URLs, workers and wasm.",
+      "fix": "Allow what the loaders use: img-src and connect-src for blob and data, worker-src for blob, and script-src with wasm-unsafe-eval for the decoders. Serve the decoder files from the same origin.",
+      "test": "Open the page with the real policy and load a compressed model; the console should show no policy violation.",
+      "tags": [
+        "csp",
+        "content security policy",
+        "blob",
+        "worker",
+        "wasm",
+        "draco",
+        "ktx2",
+        "model fails to load",
+        "deployed only"
+      ]
     }
   ]
 }
