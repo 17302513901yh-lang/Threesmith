@@ -1181,4 +1181,26 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "texture-repeat-no-wrap",
+    category: "correctness",
+    severity: "warn",
+    title: "texture.repeat > 1 without RepeatWrapping",
+    message: "Textures default to ClampToEdgeWrapping, so the edge row of pixels is stretched over the rest instead of the image repeating.",
+    fix: "Set texture.wrapS = texture.wrapT = THREE.RepeatWrapping (or MirroredRepeatWrapping) next to the repeat.",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/\b([\w$]+)\s*\.\s*repeat\s*\.\s*set\s*\(([^)]*)\)/g)) {
+          const v = m[1] as string;
+          const nums = (m[2] ?? "").split(",").map((x) => Number(x.trim())).filter((n) => !Number.isNaN(n));
+          if (!nums.some((n) => n > 1)) continue;
+          const e = esc(v);
+          const reS = new RegExp(String.raw`\b${e}\s*\.\s*wrapS[^\n;]*?(?:Mirrored)?RepeatWrapping|wrapS\s*:\s*(?:THREE\s*\.\s*)?(?:Mirrored)?RepeatWrapping`);
+          const reT = new RegExp(String.raw`\b${e}\s*\.\s*wrapT[^\n;]*?(?:Mirrored)?RepeatWrapping|wrapT\s*:\s*(?:THREE\s*\.\s*)?(?:Mirrored)?RepeatWrapping`);
+          if (reS.test(f.text) && reT.test(f.text)) continue;
+          report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];
