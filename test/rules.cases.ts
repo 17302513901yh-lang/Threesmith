@@ -451,4 +451,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
     quiet: { "a.js": `${GL}const scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n  renderer.setSize(window.innerWidth, window.innerHeight);\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
   },
+  {
+    id: "composer-no-render-pass",
+    fire: { "a.js": `${T}import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';\nconst composer = new EffectComposer(renderer);\ncomposer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 1, 0.4, 0.8));\ncomposer.addPass(new OutputPass());\n` },
+    quiet: { "a.js": `${T}import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';\nconst composer = new EffectComposer(renderer);\ncomposer.addPass(new RenderPass(scene, camera));\ncomposer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 1, 0.4, 0.8));\ncomposer.addPass(new OutputPass());\n` },
+  },
 ];
