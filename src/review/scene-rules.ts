@@ -1839,4 +1839,43 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+
+  // ---- mixer time ----
+  {
+    id: "mixer-milliseconds",
+    category: "correctness",
+    severity: "warn",
+    title: "mixer.update() given milliseconds instead of seconds",
+    message: "AnimationMixer.update(delta) takes seconds; the animation-loop callback parameter is a timestamp in milliseconds, so passing it makes the animation jump to its end.",
+    fix: "Pass a delta in seconds: mixer.update( timer.getDelta() ) or mixer.update( clock.getDelta() ).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        const text = f.text;
+        const mixers = new Set(created({ ...ctx, three: [f] }, "AnimationMixer").flatMap((c) => (c.name ? [c.name] : [])));
+        const check = (body: string, param: string, offset: number): void => {
+          for (const m of body.matchAll(/\.\s*update\s*\(\s*([\w$]+)\s*\)/g)) {
+            if (m[1] !== param) continue;
+            const before = body.slice(Math.max(0, (m.index ?? 0) - 80), m.index ?? 0);
+            const recv = /([\w$]+)\s*$/.exec(before)?.[1];
+            if (!recv || !mixers.has(recv)) continue;
+            report(f, offset + (m.index ?? 0));
+          }
+        };
+        for (const m of text.matchAll(/setAnimationLoop\s*\(\s*(?:async\s+)?(?:function\s*[\w$]*\s*)?\(\s*([\w$]+)[^)]*\)\s*(?:=>\s*)?\{|setAnimationLoop\s*\(\s*([\w$]+)\s*=>\s*\{/g)) {
+          const open = (m.index ?? 0) + m[0].length - 1;
+          const close = closeOf(text, open);
+          if (close < 0) continue;
+          check(text.slice(open, close), (m[1] ?? m[2]) as string, open);
+        }
+        for (const m of text.matchAll(/setAnimationLoop\s*\(\s*([\w$]+)\s*\)/g)) {
+          const name = m[1] as string;
+          for (const d of text.matchAll(new RegExp(String.raw`function\s+${esc(name)}\s*\(\s*([\w$]+)[^)]*\)\s*\{`, "g"))) {
+            const open = (d.index ?? 0) + d[0].length - 1;
+            const close = closeOf(text, open);
+            if (close > 0) check(text.slice(open, close), d[1] as string, open);
+          }
+        }
+      }
+    },
+  },
 ];

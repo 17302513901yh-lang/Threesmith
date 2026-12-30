@@ -597,4 +597,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}new GLTFLoader().load('/robot.glb', (gltf) => {\n  gltf.scene.castShadow = true;\n  scene.add(gltf.scene);\n});\n` },
     quiet: { "a.js": `${T}new GLTFLoader().load('/robot.glb', (gltf) => {\n  gltf.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; });\n  scene.add(gltf.scene);\n});\n` },
   },
+  {
+    id: "mixer-milliseconds",
+    fire: { "a.js": `${GL}const mixer = new THREE.AnimationMixer(model);\nrenderer.setAnimationLoop((time) => {\n  mixer.update(time);\n  renderer.render(scene, camera);\n});\n` },
+    quiet: { "a.js": `${GL}const mixer = new THREE.AnimationMixer(model);\nconst timer = new THREE.Timer();\nrenderer.setAnimationLoop((time) => {\n  timer.update(time);\n  mixer.update(timer.getDelta());\n  renderer.render(scene, camera);\n});\n`, "b.jsx": `${R3F}function Rig() {\n  const mixer = new THREE.AnimationMixer(model);\n  useFrame((state, delta) => { mixer.update(delta); });\n  return null;\n}\n` },
+  },
 ];
