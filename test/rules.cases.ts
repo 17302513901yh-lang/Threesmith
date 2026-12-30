@@ -502,4 +502,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const renderer = new THREE.WebGLRenderer();\nrenderer.toneMappingExposure = 1.5;\n` },
     quiet: { "a.js": `${T}const renderer = new THREE.WebGLRenderer();\nrenderer.toneMapping = THREE.ACESFilmicToneMapping;\nrenderer.toneMappingExposure = 1.5;\n` },
   },
+  {
+    id: "instances-never-placed",
+    fire: { "a.js": `${T}const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(), new THREE.MeshStandardMaterial(), 100);\nscene.add(trees);\n` },
+    quiet: { "a.js": `${T}const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(), new THREE.MeshStandardMaterial(), 100);\nfor (let i = 0; i < 100; i++) trees.setMatrixAt(i, m.makeTranslation(i, 0, 0));\nscene.add(trees);\n` },
+  },
 ];

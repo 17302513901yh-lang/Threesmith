@@ -1421,4 +1421,23 @@ export const SCENE_RULES: Rule[] = [
       for (const f of ctx.three) for (const m of f.text.matchAll(/\.toneMappingExposure\s*=\s*(?!=)/g)) report(f, m.index ?? 0);
     },
   },
+  {
+    id: "instances-never-placed",
+    category: "correctness",
+    severity: "warn",
+    title: "InstancedMesh without setMatrixAt",
+    message: "An InstancedMesh starts with every instance matrix identical, so all copies sit on top of each other and look like one.",
+    fix: "Place each instance: for ( let i = 0; i < count; i++ ) mesh.setMatrixAt( i, matrix ); then mesh.instanceMatrix.needsUpdate = true;",
+    check(ctx, report) {
+      if (/\.setMatrixAt\s*\(|\.instanceMatrix\b/.test(whole(ctx))) return;
+      if (/\b(?:ShaderMaterial|NodeMaterial|MeshBasicNodeMaterial|MeshStandardNodeMaterial|MeshPhysicalNodeMaterial)\b|['\"]three\/tsl['\"]/.test(whole(ctx))) return;
+      for (const c of created(ctx, "InstancedMesh")) {
+        if (c.name) {
+          const passed = new RegExp(String.raw`(?<!\.)\b(?!add\b|setMatrixAt\b|setColorAt\b)[A-Za-z_$][\w$]*\s*\([^;]{0,160}(?<![\w$.])${esc(c.name)}(?![\w$])`);
+          if (passed.test(c.f.text) || new RegExp(String.raw`\breturn\s+(?:this\.)?${esc(c.name)}(?![\w$])`).test(c.f.text)) continue;
+        }
+        report(c.f, c.at);
+      }
+    },
+  },
 ];
