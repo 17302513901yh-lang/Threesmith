@@ -223,11 +223,11 @@ materials are listed as skipped.
 
 Frames of the page, 1/fps apart on the deterministic clock, with a contact sheet —
 and the ffmpeg line for an .mp4. The demo scene does not move, so every frame is the
-same; add steps for a page that animates. `capture` has no `--root` option, so the
-target here is the repository root and `--entry` points at the page.
+same; add steps for a page that animates. Like the other page commands,
+`capture` takes `--root` for a page that needs files above its own folder.
 
 ```sh
-threesmith capture . --entry examples/demo/index.html --seconds 1
+threesmith capture examples/demo --root . --seconds 1
 ```
 
 ```
