@@ -23,7 +23,7 @@ draws, and builds the 3D models it needs. Local and MIT licensed. All of it is f
   <a href="https://laaielichter.github.io/Threesmith/models.html">Models</a> ·
   <a href="examples/agent-mistakes">Example</a> ·
   <a href="examples/shader-mistakes">Shader example</a> ·
-  <a href="docs/translations/README.zh-TW.md">Translations</a> ·
+  <a href="docs/translations/README.zh-TW.md">Translations</a> (<a href="docs/translations/README.de.md">Deutsch</a>) ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 <p align="center">
