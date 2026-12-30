@@ -38,6 +38,62 @@ function refs(text: string, name: string): { at: number; after: string }[] {
   }));
 }
 
+/** `{...}` ranges of a file. */
+function braceRanges(text: string): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== "{") continue;
+    const end = closeOf(text, i);
+    if (end > i) out.push({ start: i, end });
+  }
+  return out;
+}
+
+/** True when the block opening at `open` is an if/for/while/switch/try/else/catch body, not a function body. */
+function controlBlock(text: string, open: number): boolean {
+  const before = text.slice(Math.max(0, open - 160), open);
+  return /(?:\b(?:if|for|while|switch|catch|with)\s*\([^;{}]*\)|\belse|\btry|\bfinally|\bdo)\s*$/.test(before);
+}
+
+/** Innermost function or callback body that contains `at` (control blocks like if/for are walked through); undefined at the top level. */
+function codeBodyAt(text: string, at: number, blocks = braceRanges(text)): { start: number; end: number } | undefined {
+  const inside = blocks.filter((b) => b.start < at && at < b.end).sort((a, b) => a.end - a.start - (b.end - b.start));
+  for (const b of inside) if (!controlBlock(text, b.start)) return b;
+  return undefined;
+}
+
+/** Body `{...}` of a function or arrow expression starting at `from` in `text`. */
+function functionBodyAt(text: string, from: number): { start: number; end: number } | undefined {
+  const head = /^\s*(?:async\s+)?(?:function\b[^(]{0,80})?(?:\(|([\w$]+)\s*=>)/.exec(text.slice(from, from + 300));
+  if (!head) return undefined;
+  let i = from + head[0].length;
+  if (!head[1]) {
+    const close = closeOf(text, i - 1);
+    if (close < 0) return undefined;
+    i = close + 1;
+  }
+  const open = /^\s*(?::[^={]{0,160})?(?:=>\s*)?\{/.exec(text.slice(i, i + 240));
+  if (!open) return undefined;
+  const start = i + open[0].length - 1;
+  const end = closeOf(text, start);
+  return end < 0 ? undefined : { start, end };
+}
+
+/** Bodies of `function NAME(...) {...}` and `const NAME = (...) => {...}`. */
+function namedBodies(text: string, name: string): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  const n = esc(name);
+  for (const m of text.matchAll(new RegExp(String.raw`function\s+${n}\s*\(`, "g"))) {
+    const b = functionBodyAt(text, m.index ?? 0);
+    if (b) out.push(b);
+  }
+  for (const m of text.matchAll(new RegExp(String.raw`(?:const|let|var)\s+${n}\s*=\s*(?:async\s+)?`, "g"))) {
+    const b = functionBodyAt(text, (m.index ?? 0) + m[0].length);
+    if (b) out.push(b);
+  }
+  return out;
+}
+
 const CONTROLS = "OrbitControls|MapControls|TrackballControls|ArcballControls|FlyControls|FirstPersonControls|TransformControls|PointerLockControls";
 const BUNDLERS = /^(?:vite|webpack|parcel|rollup|esbuild|snowpack|wmr|astro|next|nuxt|@sveltejs\/kit|@vitejs\/[\w-]+|@web\/dev-server|react-scripts|@angular\/cli|gatsby|vue-cli-service|@vue\/cli-service|turbopack|rspack|@rspack\/cli|bun)$/;
 
@@ -1177,6 +1233,41 @@ export const SCENE_RULES: Rule[] = [
         for (const b of componentBodies(f)) {
           const body = renderOnly(f.text.slice(b.start + 1, b.end));
           for (const m of body.matchAll(heavy)) report(f, b.start + 1 + (m.index ?? 0));
+        }
+      }
+    },
+  },
+
+  // ---- cameras ----
+  {
+    id: "projection-not-updated",
+    category: "correctness",
+    severity: "warn",
+    title: "Camera projection changed without updateProjectionMatrix()",
+    message: "Changing `fov`, `zoom`, `near` or `far` after the camera is made only takes effect after `camera.updateProjectionMatrix()`.",
+    fix: "After the change, in the same handler or function: camera.updateProjectionMatrix();",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        if (f.r3f) continue;
+        const ranges = braceRanges(f.text);
+        const cams = new Set<string>();
+        for (const m of f.text.matchAll(new RegExp(String.raw`(?:const|let|var)\s+([\w$]+)\s*(?::[^=]{0,60})?=\s*new\s+(?:[\w$]+\.)*\w*Camera\s*\(`, "g"))) cams.add(m[1] as string);
+        for (const m of f.text.matchAll(new RegExp(String.raw`(?:this\.)?([\w$]+)\s*=\s*new\s+(?:[\w$]+\.)*\w*Camera\s*\(`, "g"))) cams.add(m[1] as string);
+        const re = /((?:this\.)?[\w$]+(?:\.[\w$]+)*)\s*\.\s*(fov|zoom|near|far)\s*(?:\+=|-=|\*=|=)(?!=)/g;
+        for (const m of f.text.matchAll(re)) {
+          const recv = m[1] as string;
+          const prop = m[2] as string;
+          if (/(?:^|\.)shadow\s*\.\s*camera$/.test(recv)) continue; // shadow-camera-not-updated reports those
+          const bare = recv.replace(/^this\./, "");
+          if (!/[\w$]*(?:camera|cam\d*)$/i.test(bare) && !cams.has(recv) && !cams.has(bare)) continue;
+          const at = (m.index ?? 0) + m[0].indexOf(prop);
+          const body = codeBodyAt(f.text, at, ranges);
+          if (!body) continue; // set once at the top level while building the camera
+          if (/\.\s*updateProjectionMatrix\s*\(/.test(f.text.slice(at, body.end + 1))) continue;
+          report(f, at, {
+            message: `\`${recv}.${prop}\` changes the camera, but \`${recv}.updateProjectionMatrix()\` is not called in this function, so the picture does not change.`,
+            fix: `${recv}.updateProjectionMatrix(); after changing ${prop}.`,
+          });
         }
       }
     },
