@@ -242,4 +242,10 @@ ERROR: 0:120: 'assign' : cannot convert from 'const mediump float' to 'out highp
     expect(ids("hello world")).toEqual([]);
   });
 
+  it("explains PointerLockControls refusal", () => {
+    expect(ids("THREE.PointerLockControls: Unable to use Pointer Lock API")).toEqual(["pointer-lock-unavailable"]);
+    expect(ids("PointerLockControls: Unable to use Pointer Lock API")).toEqual(["pointer-lock-unavailable"]);
+    expect(ids("hello world")).toEqual([]);
+  });
+
 });

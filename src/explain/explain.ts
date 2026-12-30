@@ -501,6 +501,13 @@ const PATTERNS: Pattern[] = [
     cause: "BufferGeometry.computeTangents() reads all four attributes: a serialized or hand-built geometry has no index or no normals, or the model has no uvs.",
     fix: "Give the geometry an index with mergeVertices(geometry) from 'three/addons/utils/BufferGeometryUtils.js', call geometry.computeVertexNormals() for normals, and make sure a uv attribute exists (it must come from the model or the geometry that made it; it cannot be made up).",
   },
+  {
+    id: "pointer-lock-unavailable",
+    re: /PointerLockControls: Unable to use Pointer Lock API/,
+    title: "The browser refused Pointer Lock",
+    cause: "Pointer lock needs a user gesture (a click); it also fails inside an iframe without allow=\"pointer-lock\", or right after the player pressed Escape, when the browser blocks an immediate re-lock.",
+    fix: "Call controls.lock() inside a click handler, add allow=\"pointer-lock\" to the iframe, and wait for a new click after Escape before calling lock() again.",
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
