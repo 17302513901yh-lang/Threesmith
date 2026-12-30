@@ -512,4 +512,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}function animate() {\n  requestAnimationFrame(animate);\n  renderer.render(scene, camera);\n}\nanimate();\nrestartButton.addEventListener('click', () => { animate(); });\n` },
     quiet: { "a.js": `${T}let frame = 0;\nfunction animate() {\n  frame = requestAnimationFrame(animate);\n  renderer.render(scene, camera);\n}\nanimate();\nrestartButton.addEventListener('click', () => { cancelAnimationFrame(frame); animate(); });\n` },
   },
+  {
+    id: "keydown-movement",
+    fire: { "a.js": `${T}addEventListener('keydown', (e) => {\n  if (e.key === 'w') player.position.z -= 0.5;\n});\n` },
+    quiet: { "a.js": `${T}const keys = new Set();\naddEventListener('keydown', (e) => keys.add(e.code));\naddEventListener('keyup', (e) => keys.delete(e.code));\nrenderer.setAnimationLoop(() => {\n  if (keys.has('KeyW')) player.position.z -= 4 * delta;\n});\n` },
+  },
 ];

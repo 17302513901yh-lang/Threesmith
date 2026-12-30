@@ -1470,4 +1470,25 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "keydown-movement",
+    category: "correctness",
+    severity: "info",
+    title: "Movement inside a keydown handler",
+    message: "The keyboard repeats at its own pace, so moving in a keydown handler gives jerky steps and only one key at a time.",
+    fix: "Track pressed keys (keys.add( e.code ) on keydown, delete on keyup) and move every frame with delta in setAnimationLoop (see docs/games.md).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/addEventListener\s*\(\s*['"]keydown['"]\s*,/g)) {
+          const open = (m.index ?? 0) + m[0].indexOf("(");
+          const close = closeOf(f.text, open);
+          if (close < 0) continue;
+          const body = f.text.slice(open + 1, close);
+          if (/\brepeat\b/.test(body)) continue;
+          const re = /(?:\.(?:position|rotation)\s*\.\s*[xyz]\s*[-+]?=\s*|\.translate[XYZ]?\s*\(\s*)(-?\d*\.\d+)\b/g;
+          for (const mm of body.matchAll(re)) report(f, open + 1 + (mm.index ?? 0));
+        }
+      }
+    },
+  },
 ];
