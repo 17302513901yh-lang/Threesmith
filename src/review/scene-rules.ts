@@ -1181,4 +1181,26 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "alphamap-without-transparent",
+    category: "correctness",
+    severity: "warn",
+    title: "alphaMap without transparent, alphaTest or alphaHash",
+    message: "An opaque material writes alpha 1, so the holes of the alphaMap are drawn solid.",
+    fix: "Add transparent: true (or alphaTest: 0.5, or alphaHash: true) to the material options.",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/new\s+(?:[\w$]+\.)?Mesh\w*Material\s*\(/g)) {
+          const a = callArgs(f.text, (m.index ?? 0) + m[0].length - 1);
+          if (!a) continue;
+          const arg = f.text.slice(a.start, a.end);
+          if (!/\balphaMap\s*:/.test(arg)) continue;
+          if (/\btransparent\s*:\s*true|\balphaTest\s*:|\balphaHash\s*:\s*true/.test(arg)) continue;
+          const name = assignedName(f.text, m.index ?? 0);
+          if (name && new RegExp(String.raw`\b${esc(name)}\s*\.\s*(?:transparent\s*=\s*true|alphaTest\s*=|alphaHash\s*=\s*true)`).test(f.text)) continue;
+          report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];

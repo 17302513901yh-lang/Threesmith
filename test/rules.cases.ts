@@ -451,4 +451,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
     quiet: { "a.js": `${GL}const scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n  renderer.setSize(window.innerWidth, window.innerHeight);\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
   },
+  {
+    id: "alphamap-without-transparent",
+    fire: { "a.js": `${T}const leafAlpha = new THREE.TextureLoader().load('/leaf-alpha.png');\nconst leaf = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha });\n` },
+    quiet: { "a.js": `${T}const leafAlpha = new THREE.TextureLoader().load('/leaf-alpha.png');\nconst leaf = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha, alphaTest: 0.5 });\nconst soft = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha, transparent: true });\nconst hashed = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha, alphaHash: true });\n` },
+  },
 ];
