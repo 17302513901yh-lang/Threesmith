@@ -515,6 +515,14 @@ const PATTERNS: Pattern[] = [
     cause: "controls.attach(mesh) ran before scene.add(mesh), or the mesh was removed from the scene without controls.detach().",
     fix: "Call scene.add(mesh) before controls.attach(mesh), and call controls.detach() before you remove or delete the mesh.",
   },
+  {
+    id: "blending-premultiplied-alpha",
+    re: /(SubtractiveBlending|MultiplyBlending)"?\s+requires\s+"?(?:[\w$]+\.)?premultipliedAlpha = true/,
+    title: "SubtractiveBlending or MultiplyBlending without premultiplied alpha",
+    cause: "Both blend modes only work with premultipliedAlpha: true on the material (or blend mode); three refuses the draw call otherwise.",
+    fix: "Set material.premultipliedAlpha = true (and transparent: true when the object must blend with what is behind it), or use a supported mode such as NormalBlending.",
+    detail: (m) => `\`${m[1] ?? ""}\` needs premultipliedAlpha: true.`,
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
