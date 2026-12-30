@@ -1092,6 +1092,45 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "loop-called-not-passed",
+    category: "correctness",
+    severity: "error",
+    title: "Animation loop function called instead of passed",
+    message: "Calling the animation function with `()` runs it immediately and passes its return value (`undefined`) to the loop instead of the function itself.",
+    fix: "Pass the function reference without parentheses: renderer.setAnimationLoop(animate) or requestAnimationFrame(animate).",
+    check(ctx, report) {
+      const returnsNothing = (text: string, name: string): boolean => {
+        const n = esc(name);
+        const decl = new RegExp(
+          String.raw`(?:^|[^\w$.])(?:async\s+)?function\s+${n}\s*\([^)]*\)\s*\{|(?:const|let|var)\s+${n}\s*=\s*(?:async\s+)?(?:function(?:\s+[\w$]+)?\s*\([^)]*\)|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)\s*\{`,
+        ).exec(text);
+        if (!decl) return false;
+        const open = decl.index + decl[0].length - 1;
+        const close = closeOf(text, open);
+        if (close < 0) return false;
+        const body = text.slice(open + 1, close);
+        return !/\breturn[ \t]+(?![;}\r\n])/.test(body);
+      };
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/(?:\.\s*setAnimationLoop|\brequestAnimationFrame)\s*\(/g)) {
+          const a = callArgs(f.text, (m.index ?? 0) + m[0].length - 1);
+          if (!a) continue;
+          const first = splitTop(f.text.slice(a.start, a.end))[0];
+          const call = first && /^\s*([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*$/.exec(first.text);
+          if (!call?.[1] || !returnsNothing(f.text, call[1])) continue;
+          const fn = call[1];
+          const isRaf = m[0].includes("requestAnimationFrame");
+          report(f, m.index ?? 0, {
+            message: isRaf
+              ? `\`requestAnimationFrame(${fn}())\` calls \`${fn}\` immediately instead of scheduling it, which causes a stack overflow.`
+              : `\`setAnimationLoop(${fn}())\` calls \`${fn}\` once immediately and passes \`undefined\` to the loop, so animation never runs.`,
+            fix: isRaf ? `requestAnimationFrame(${fn});` : `renderer.setAnimationLoop(${fn});`,
+          });
+        }
+      }
+    },
+  },
 
   // ---- renamed options and deprecations ----
   {

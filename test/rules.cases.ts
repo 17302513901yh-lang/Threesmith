@@ -371,6 +371,11 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const renderer = new THREE.WebGLRenderer({ canvas: '#scene' });\nconst gpu = new THREE.WebGPURenderer({ canvas: "app" });\n` },
     quiet: { "a.js": `${T}const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#scene') });\nconst other = new THREE.WebGLRenderer({ canvas });\nconst gpu = new THREE.WebGPURenderer({ canvas: document.getElementById('app') });\n` },
   },
+  {
+    id: "loop-called-not-passed",
+    fire: { "a.js": `${T}function animate() { renderer.render(scene, camera); }\nrenderer.setAnimationLoop(animate());\nrequestAnimationFrame(animate());\n` },
+    quiet: { "a.js": `${T}function animate() { renderer.render(scene, camera); }\nfunction makeLoop() { return () => renderer.render(scene, camera); }\nrenderer.setAnimationLoop(animate);\nrenderer.setAnimationLoop(() => animate());\nrenderer.setAnimationLoop(createLoop());\nrenderer.setAnimationLoop(makeLoop());\n` },
+  },
 
   // ---- color ----
   {
