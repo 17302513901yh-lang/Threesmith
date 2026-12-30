@@ -420,6 +420,14 @@ const PATTERNS: Pattern[] = [
     fix: "Run three_fix (pure renames) and three_review; look the new name up with three_api.",
     detail: (m, index) => (m[1] ? where(index, m[1]) : undefined),
   },
+  {
+    id: "batchedmesh-limits",
+    re: /BatchedMesh: (Maximum item count reached|Maximum geometry count reached|Reserved space request exceeds the maximum buffer size|All geometries must consistently have "index")\./,
+    title: "A BatchedMesh ran past the sizes it was created with",
+    cause: "new BatchedMesh(maxInstanceCount, maxVertexCount, maxIndexCount, material) fixes its capacities up front; adding more instances or geometries than those numbers, requesting more space than the buffer holds, or mixing indexed and non-indexed geometries fails.",
+    fix: "Create the BatchedMesh with larger maxima, count or grow the slots with setInstanceCount(...) and setGeometrySize(...), and make every geometry either indexed or non-indexed (add an index, or call geometry.toNonIndexed()).",
+    detail: (m) => `three says: \`${m[1] ?? ""}\`.`,
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
