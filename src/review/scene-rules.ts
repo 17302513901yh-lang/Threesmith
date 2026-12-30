@@ -1491,4 +1491,16 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "composer-no-render-pass",
+    category: "correctness",
+    severity: "error",
+    title: "EffectComposer without a RenderPass",
+    message: "The composer only runs its passes; without one that draws the scene, the effects work on an empty picture and the page is black.",
+    fix: "composer.addPass( new RenderPass( scene, camera ) ); as the first pass (import { RenderPass } from 'three/addons/postprocessing/RenderPass.js').",
+    check(ctx, report) {
+      if (/\b(?:RenderPass|SSAARenderPass|TAARenderPass|RenderPixelatedPass|TexturePass)\b/.test(whole(ctx))) return;
+      for (const c of created(ctx, "EffectComposer")) if (/from\s+['"]three\/(?:addons|examples\/jsm)\/postprocessing\/EffectComposer\.js['"]/.test(c.f.text)) report(c.f, c.at);
+    },
+  },
 ];

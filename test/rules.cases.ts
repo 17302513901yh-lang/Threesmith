@@ -517,4 +517,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}addEventListener('keydown', (e) => {\n  if (e.key === 'w') player.position.z -= 0.5;\n});\n` },
     quiet: { "a.js": `${T}const keys = new Set();\naddEventListener('keydown', (e) => keys.add(e.code));\naddEventListener('keyup', (e) => keys.delete(e.code));\nrenderer.setAnimationLoop(() => {\n  if (keys.has('KeyW')) player.position.z -= 4 * delta;\n});\n` },
   },
+  {
+    id: "composer-no-render-pass",
+    fire: { "a.js": `${T}import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';\nconst composer = new EffectComposer(renderer);\ncomposer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 1, 0.4, 0.8));\ncomposer.addPass(new OutputPass());\n` },
+    quiet: { "a.js": `${T}import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';\nconst composer = new EffectComposer(renderer);\ncomposer.addPass(new RenderPass(scene, camera));\ncomposer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 1, 0.4, 0.8));\ncomposer.addPass(new OutputPass());\n` },
+  },
 ];
