@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { colorComponents } from "./color-components.js";
 import { maskStrings } from "./extra-util.js";
 import { maskStrings } from "./extra-util.js";
+import { maskStrings } from "./extra-util.js";
 import { assignedName, buildExports, callArgs, closeOf, esc, legacy, loopBodies, numberLiteral, splitTop, usesOf, whole } from "./parse.js";
 import type { SourceFile } from "./source.js";
 import type { Ctx, Report, Rule } from "./types.js";
@@ -990,6 +991,50 @@ export const SCENE_RULES: Rule[] = [
             ? `Use scale.setScalar( ${value} ) for uniform scale or scale.set( x, y, z ) for separate axes.`
             : `Pass all three coordinates, e.g. position.set( ${value}, 0, 0 ) for a point on the x-axis.`;
           report(f, m.index + m[0].indexOf("set"), { fix });
+        }
+      }
+    },
+  },
+  {
+    id: "position-set-vector",
+    category: "correctness",
+    severity: "error",
+    title: "Vector passed to position.set()",
+    message: "position.set(x, y, z) stores a lone vector in x and leaves y undefined, so the object disappears.",
+    fix: "Use mesh.position.copy(target) to copy all three coordinates.",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        if (!/\.\s*position\s*\.\s*set\s*\(/.test(f.text)) continue;
+        const code = maskStrings(f.text);
+        const vectors = new Set<string>();
+        // Read assignments and calls in order so a reassigned name stops counting as a vector.
+        for (const m of code.matchAll(/=(?![=>])|\.\s*position\s*\.\s*set\s*\(/g)) {
+          const at = m.index + m[0].length;
+          if (m[0] === "=") {
+            const name = assignedName(code, at);
+            if (!name) continue;
+            const rhs = code.slice(at);
+            const ctor = /^\s*new\s+(?:([\w$]+)\s*\.\s*)?([\w$]+)\s*\(/.exec(rhs);
+            vectors.delete(name);
+            if (ctor) {
+              const isVector = ctor[1] ? f.namespaces.has(ctor[1]) && ctor[2] === "Vector3" : f.named.get(ctor[2]!) === "Vector3";
+              if (!isVector) continue;
+            }
+            const init = ctor ?? /^\s*[\w$]+(?:\s*\.\s*[\w$]+)*\s*\.\s*clone\s*\((?=\s*\))/.exec(rhs);
+            if (!init) continue;
+            // A chained access such as v.clone().x may already be a number.
+            const end = closeOf(code, at + init[0].length - 1);
+            if (end >= 0 && !/^\s*\./.test(code.slice(end + 1))) vectors.add(name);
+            continue;
+          }
+          const end = closeOf(code, at - 1);
+          if (end < 0) continue;
+          const args = splitTop(f.text.slice(at, end));
+          if (args.length !== 1) continue;
+          const arg = args[0]!.text.trim();
+          if (arg.startsWith("...")) continue;
+          if (!vectors.has(arg) && !/\.\s*(?:position|scale)$/.test(arg)) continue;
+          report(f, m.index + m[0].indexOf("set"), { fix: `.position.copy(${arg});` });
         }
       }
     },

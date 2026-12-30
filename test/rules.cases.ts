@@ -360,6 +360,11 @@ window.addEventListener("click", (e) => {
     },
   },
   {
+    id: "position-set-vector",
+    fire: { "a.js": `${T}const target = new THREE.Vector3(1, 2, 3);\nconst mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial());\nmesh.position.set(target);\n` },
+    quiet: { "a.js": `${T}const target = new THREE.Vector3(1, 2, 3);\nconst mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial());\nmesh.position.copy(target);\nmesh.position.set(target.x, target.y, target.z);\n` },
+  },
+  {
     id: "rotation-degrees",
     fire: { "a.js": `${T}mesh.rotation.x = 90;\ncube.rotation.set(0, 180, 0);\nplane.rotateX(-90);\ncube.rotateY(180);\nplane.geometry.rotateZ(-270);\nmesh.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 90);\nmesh.rotateOnAxis(new THREE.Vector3(0, 1, 0), 180);\nmesh.rotateOnWorldAxis(axis, -45);\n` },
     quiet: { "a.js": `${T}mesh.rotation.x = Math.PI / 2;\ncube.rotation.set(0, 1.5, 0);\nmesh.rotation.y = 0.90;\nmesh.rotateX(Math.PI / 2);\nmesh.rotateX(-Math.PI / 2);\nmesh.rotateY(0.5);\nmesh.rotateY(delta * 2);\nmesh.rotateZ(angle);\nmesh.rotateX(90.5);\nmesh.rotateX(0.90);\nmesh.rotateY(1800);\nmesh.rotateX(THREE.MathUtils.degToRad(90));\nmesh.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);\nmesh.rotateOnAxis(new THREE.Vector3(0, 1, 0), 0.02);\nmesh.rotateOnWorldAxis(axis, 90 * Math.PI / 180);\n` },
