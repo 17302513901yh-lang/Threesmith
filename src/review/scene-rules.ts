@@ -1532,4 +1532,32 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "remove-while-iterating",
+    category: "correctness",
+    severity: "warn",
+    title: "Children removed while iterating over them",
+    message: "Removing from the live children array while walking it skips every second object (and inside traverse it throws).",
+    fix: "Use scene.clear(), copy first ( [...level.children].forEach(...) ), or go backwards from children.length - 1.",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        const text = f.text;
+        for (const m of text.matchAll(/\b([\w$]+)\s*\.\s*children\s*\.\s*forEach\s*\(/g)) {
+          const open = (m.index ?? 0) + m[0].length - 1;
+          const close = closeOf(text, open);
+          if (close < 0) continue;
+          if (new RegExp(String.raw`\b${esc(m[1] as string)}\s*\.\s*remove\s*\(`).test(text.slice(open + 1, close))) report(f, m.index ?? 0);
+        }
+        for (const m of text.matchAll(/\bfor\s*\(\s*(?:const|let|var)\s+([\w$]+)\s+of\s+([\w$]+)\s*\.\s*children\s*\)/g)) {
+          const after = text.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 240);
+          if (new RegExp(String.raw`\b${esc(m[2] as string)}\s*\.\s*remove\s*\(\s*${esc(m[1] as string)}\s*\)`).test(after)) report(f, m.index ?? 0);
+        }
+        for (const m of text.matchAll(/\.\s*traverse\s*\(/g)) {
+          const open = (m.index ?? 0) + m[0].length - 1;
+          const close = closeOf(text, open);
+          if (close > 0 && /\.\s*remove\s*\(/.test(text.slice(open + 1, close))) report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];

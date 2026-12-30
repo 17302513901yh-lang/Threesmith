@@ -527,4 +527,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const renderer = new THREE.WebGLRenderer();\nbutton.addEventListener('click', () => {\n  const url = renderer.domElement.toDataURL('image/png');\n  save(url);\n});\n` },
     quiet: { "a.js": `${T}const renderer = new THREE.WebGLRenderer();\nbutton.addEventListener('click', () => {\n  renderer.render(scene, camera);\n  const url = renderer.domElement.toDataURL('image/png');\n  save(url);\n});\n` },
   },
+  {
+    id: "remove-while-iterating",
+    fire: { "a.js": `${T}function clearLevel() {\n  scene.children.forEach((child) => scene.remove(child));\n}\n` },
+    quiet: { "a.js": `${T}function clearLevel() {\n  scene.clear();\n  [...level.children].forEach((child) => level.remove(child));\n  for (let i = level.children.length - 1; i >= 0; i--) level.remove(level.children[i]);\n}\n` },
+  },
 ];
