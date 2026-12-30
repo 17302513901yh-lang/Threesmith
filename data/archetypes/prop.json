@@ -3940,5 +3940,112 @@
   "pitfalls": [
    "Sink the base a little into the ground so it does not seem to float, and keep one node per stone so they can be scattered."
   ]
+ },
+ {
+  "id": "prop.laptop",
+  "name": "laptop",
+  "description": "A laptop computer with a screen lid that opens about a hinge.",
+  "aliases": [
+   "laptop",
+   "laptops",
+   "notebook computer",
+   "laptop computer",
+   "draagbare computer",
+   "notebook"
+  ],
+  "extends": "prop",
+  "scale": {
+   "length": [
+    0.18,
+    0.45
+   ],
+   "width": [
+    0.25,
+    0.5
+   ],
+   "height": [
+    0.01,
+    0.4
+   ],
+   "source": "general knowledge: typical laptop size, 11 to 17 inch screen",
+   "confidence": "C"
+  },
+  "parts": [
+   {
+    "name": "Base",
+    "role": "body",
+    "required": true,
+    "count": 1,
+    "aliases": [
+     "base",
+     "body",
+     "chassis",
+     "bottom",
+     "bodem"
+    ]
+   },
+   {
+    "name": "Lid",
+    "role": "lid",
+    "required": true,
+    "count": 1,
+    "moves": [
+     {
+      "kind": "hinge",
+      "axis": "x"
+     }
+    ],
+    "pivot": "hinge",
+    "aliases": [
+     "lid",
+     "cover",
+     "deksel",
+     "scherm"
+    ],
+    "note": "Hinged at the back edge of the base."
+   },
+   {
+    "name": "Screen",
+    "role": "screen",
+    "required": false,
+    "count": 1,
+    "aliases": [
+     "screen",
+     "display",
+     "scherm"
+    ]
+   },
+   {
+    "name": "Keyboard",
+    "role": "keyboard",
+    "required": false,
+    "count": 1,
+    "aliases": [
+     "keyboard",
+     "keys",
+     "toetsenbord"
+    ]
+   },
+   {
+    "name": "Touchpad",
+    "role": "touchpad",
+    "required": false,
+    "count": 1,
+    "aliases": [
+     "touchpad",
+     "trackpad"
+    ]
+   },
+   {
+    "name": "Hinge",
+    "role": "hinge",
+    "required": false,
+    "count": 1,
+    "aliases": [
+     "hinge",
+     "scharnier"
+    ]
+   }
+  ]
  }
 ]
