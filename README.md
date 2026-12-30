@@ -124,7 +124,7 @@ with the fix and a score to raise.
 </p>
 
 A library of **1000 parametric base models** (furniture, street, storage, nature, buildings, vehicles, props),
-searchable in English or Dutch, plus 110 ready-made kinds from cars to dragons. Each one is a clean `.glb` with UVs,
+searchable in English or Dutch, plus 115 ready-made kinds from cars to dragons. Each one is a clean `.glb` with UVs,
 textures and a node per part, and passes the model lint. Change it by parameter, or copy its spec and make it yours.
 `model render` draws any `.glb` as a turntable contact sheet with your project's three.js, and `gltf optimize`
 resizes its textures and re-encodes them as WebP or KTX2, with bytes and GPU memory per texture before and after.
@@ -286,7 +286,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | --- | --- |
 | `three_model_brief` | One page before you build a model: nearest kind, parts, real size, rules, order of tools |
 | `three_model_identify` | What a thing is (English or Dutch): parts, pivots, typical size, usual mistakes |
-| `three_model_spec` | The JSON model spec, an example, and the 110 ready-made kinds |
+| `three_model_spec` | The JSON model spec, an example, and the 115 ready-made kinds |
 | `three_model_library` | 1000 ready-made base models (furniture, street, storage, nature, buildings, vehicles, props), searchable in English or Dutch, each with parameters |
 | `three_model_build` | A clean, deterministic `.glb` from a kind, a library id or a spec, linted |
 | `three_model_view` | A `.glb` as text: front, side and top views, parts with sizes, parts that do not touch; `render` draws a turntable picture |
