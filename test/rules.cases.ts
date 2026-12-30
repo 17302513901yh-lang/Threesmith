@@ -497,4 +497,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}renderer.setAnimationLoop(() => {\n  camera.position.lerp(target, 0.1);\n  renderer.render(scene, camera);\n});\n` },
     quiet: { "a.js": `${T}renderer.setAnimationLoop(() => {\n  camera.position.lerp(target, 1 - Math.exp(-6 * delta));\n  camera.position.x = THREE.MathUtils.damp(camera.position.x, 3, 6, delta);\n  renderer.render(scene, camera);\n});\n` },
   },
+  {
+    id: "exposure-without-tone-mapping",
+    fire: { "a.js": `${T}const renderer = new THREE.WebGLRenderer();\nrenderer.toneMappingExposure = 1.5;\n` },
+    quiet: { "a.js": `${T}const renderer = new THREE.WebGLRenderer();\nrenderer.toneMapping = THREE.ACESFilmicToneMapping;\nrenderer.toneMappingExposure = 1.5;\n` },
+  },
 ];
