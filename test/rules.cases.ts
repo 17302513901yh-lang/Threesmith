@@ -617,4 +617,14 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nnew GLTFLoader().load('/robot.glb', (gltf) => {\n  const robot = gltf.scene;\n  scene.add(robot);\n  addEventListener('click', () => {\n    const hits = raycaster.intersectObject(robot, false);\n    if (hits.length) select(robot);\n  });\n});\n` },
     quiet: { "a.js": `${T}import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nnew GLTFLoader().load('/robot.glb', (gltf) => {\n  const robot = gltf.scene;\n  scene.add(robot);\n  addEventListener('click', () => {\n    const hits = raycaster.intersectObject(robot);\n    const ground = raycaster.intersectObject(floorMesh, false);\n    if (hits.length) select(robot);\n  });\n});\n` },
   },
+  // ---- cameras ----
+  {
+    id: "projection-not-updated",
+    fire: {
+      "a.js": `${T}const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\naddEventListener('wheel', () => {\n  camera.zoom += 0.1;\n});\n`,
+    },
+    quiet: {
+      "a.js": `${T}const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\ncamera.near = 0.5;\naddEventListener('wheel', () => {\n  camera.zoom += 0.1;\n  camera.updateProjectionMatrix();\n});\nconst settings = { zoom: 1 };\nsettings.zoom = 2;\n`,
+    },
+  },
 ];
