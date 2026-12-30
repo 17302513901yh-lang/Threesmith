@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { colorComponents } from "./color-components.js";
-import { assignedName, buildExports, callArgs, closeOf, esc, legacy, loopBodies, splitTop, usesOf, whole } from "./parse.js";
+import { maskStrings } from "./extra-util.js";
+import { assignedName, buildExports, callArgs, closeOf, esc, legacy, loopBodies, numberLiteral, splitTop, usesOf, whole } from "./parse.js";
 import type { SourceFile } from "./source.js";
 import type { Ctx, Report, Rule } from "./types.js";
 
@@ -947,6 +948,27 @@ export const SCENE_RULES: Rule[] = [
         for (const name of names) {
           const re = new RegExp(String.raw`(?<![\w$.])${esc(name)}\s*\.\s*(position|rotation|quaternion|scale)\s*=(?!=)`, "g");
           for (const m of f.text.matchAll(re)) report(f, m.index ?? 0, { fix: `${name}.${fixes[m[1] ?? "position"]}` });
+        }
+      }
+    },
+  },
+  {
+    id: "scale-set-one-number",
+    category: "correctness",
+    severity: "error",
+    title: "Vector3.set() called with one number",
+    message: "Vector3.set() with one number leaves y undefined. The transform matrix then contains NaN and the object can disappear.",
+    fix: "Use scale.setScalar( 2 ) for uniform scale or pass all three coordinates to set( x, y, z ).",
+    check(ctx, report) {
+      const re = new RegExp(String.raw`(?<![\w$])(scale|position)\s*\.\s*set\s*\(\s*${numberLiteral}\s*(?:,\s*)?\)`, "g");
+      for (const f of ctx.three) {
+        if (f.r3f) continue;
+        for (const m of maskStrings(f.text).matchAll(re)) {
+          const value = m[2]!.replace(/\s/g, "");
+          const fix = m[1] === "scale"
+            ? `Use scale.setScalar( ${value} ) for uniform scale or scale.set( x, y, z ) for separate axes.`
+            : `Pass all three coordinates, e.g. position.set( ${value}, 0, 0 ) for a point on the x-axis.`;
+          report(f, m.index + m[0].indexOf("set"), { fix });
         }
       }
     },
