@@ -160,6 +160,16 @@ function wholeNumberBetween(name: string, value: string, min: number, max: numbe
   return n;
 }
 
+const FAIL_ON_VALUES = ["error", "warn", "info", "none"] as const;
+
+/** --fail-on as a severity gate; a typo is an error, not a gate that is silently off. */
+function failOnFrom(value: string): Severity | "none" {
+  if (!(FAIL_ON_VALUES as readonly string[]).includes(value)) {
+    throw new Error(`--fail-on must be error, warn, info or none (got "${value}")`);
+  }
+  return value as Severity | "none";
+}
+
 function parseRuleList(raw: string, flag: string): string[] {
   const ids = raw.split(",").map((s) => s.trim()).filter(Boolean);
   const known = new Set(RULES.map((r) => r.id));
@@ -226,6 +236,8 @@ export function buildProgram(): Command {
     .option("--disable <rules>", "comma separated rule ids to skip")
     .action(
       (path: string, o: { three?: string; json?: boolean; markdown?: boolean; sarif?: string; compact?: boolean; limit: string; minScore?: string; failOn: string; disable?: string }) => {
+        const failOn = failOnFrom(o.failOn);
+        const minScore = o.minScore !== undefined ? numberBetween("--min-score", o.minScore, 0, 100) : undefined;
         existingPath(path);
         const limit = positiveInt("--limit", o.limit);
         const disable = o.disable ? parseRuleList(o.disable, "--disable") : undefined;
@@ -238,8 +250,8 @@ export function buildProgram(): Command {
         }
         out(o.json ? JSON.stringify(r, null, 2) : o.markdown ? formatMarkdown(r, { limit }) : o.compact ? formatCompact(r, { limit }) : formatText(r, { limit }));
         const rank: Record<string, number> = { error: 0, warn: 1, info: 2 };
-        if (o.failOn !== "none" && r.findings.some((f) => (rank[f.severity] ?? 9) <= (rank[o.failOn] ?? -1))) process.exitCode = 1;
-        if (o.minScore !== undefined && r.score !== null && r.score < Number(o.minScore)) process.exitCode = 1;
+        if (failOn !== "none" && r.findings.some((f) => (rank[f.severity] ?? 9) <= (rank[failOn] ?? 99))) process.exitCode = 1;
+        if (minScore !== undefined && r.score !== null && r.score < minScore) process.exitCode = 1;
       },
     );
 
@@ -960,6 +972,8 @@ export function buildProgram(): Command {
     .option("--out <file>", "write the markdown receipt to this file")
     .option("--json", "JSON output")
     .action(async (path: string, o: { three?: string; minScore?: string; failOn: string; check?: string; entry: string; root?: string; baseline?: string; updateBaseline?: boolean; wait: string; disable?: string; scenarios: boolean; compare?: string; impact?: string; junit?: string; sarif?: string; summary?: string; out?: string; json?: boolean; budget?: string }) => {
+      const failOn = failOnFrom(o.failOn);
+      const minScore = o.minScore !== undefined ? numberBetween("--min-score", o.minScore, 0, 100) : undefined;
       existingPath(path);
       const ciBudget = o.budget !== undefined ? splitBudget(budgetFrom(o.budget, [...PERF_BUDGET_KEYS, ...LOAD_BUDGET_KEYS])) : undefined;
       if (ciBudget && !o.check) throw new Error("--budget needs --check <target>: the page to measure");
@@ -970,11 +984,11 @@ export function buildProgram(): Command {
       const r = await ci({
         path,
         scenarios: o.scenarios,
-        failOn: o.failOn as Severity | "none",
+        failOn,
         ...(o.compare ? { compare: o.compare } : {}),
         ...(o.impact ? { impact: o.impact } : {}),
         ...(o.three ? { three: o.three } : {}),
-        ...(o.minScore !== undefined ? { minScore: Number(o.minScore) } : {}),
+        ...(minScore !== undefined ? { minScore } : {}),
         ...(disable ? { disable } : {}),
         ...(checkOptions ? { check: checkOptions } : {}),
         ...(ciBudget ? { budget: { ...(ciBudget.rest as PerfBudget), ...ciBudget.load } } : {}),
