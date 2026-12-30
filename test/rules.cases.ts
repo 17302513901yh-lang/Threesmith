@@ -592,4 +592,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const video = document.createElement('video');\nvideo.src = '/intro.mp4';\nvideo.play();\nconst screen = new THREE.VideoTexture(video);\nscreen.colorSpace = THREE.SRGBColorSpace;\n` },
     quiet: { "a.js": `${T}const video = document.createElement('video');\nvideo.src = '/intro.mp4';\nvideo.muted = true;\nvideo.playsInline = true;\nvideo.play();\nconst screen = new THREE.VideoTexture(video);\nscreen.colorSpace = THREE.SRGBColorSpace;\n` },
   },
+  {
+    id: "cast-shadow-on-group",
+    fire: { "a.js": `${T}new GLTFLoader().load('/robot.glb', (gltf) => {\n  gltf.scene.castShadow = true;\n  scene.add(gltf.scene);\n});\n` },
+    quiet: { "a.js": `${T}new GLTFLoader().load('/robot.glb', (gltf) => {\n  gltf.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; });\n  scene.add(gltf.scene);\n});\n` },
+  },
 ];

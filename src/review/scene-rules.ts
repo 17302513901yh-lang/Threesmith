@@ -1820,4 +1820,23 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "cast-shadow-on-group",
+    category: "correctness",
+    severity: "warn",
+    title: "castShadow set on a Group or loaded model",
+    message: "castShadow and receiveShadow are not passed on to children: a Group draws nothing itself, so the loaded model casts no shadow.",
+    fix: "gltf.scene.traverse( ( o ) => { if ( o.isMesh ) o.castShadow = true; } );",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        const text = f.text;
+        for (const m of text.matchAll(/\bgltf\s*\.\s*scene\s*\.\s*(?:castShadow|receiveShadow)\s*=\s*true/g)) report(f, m.index ?? 0);
+        for (const g of text.matchAll(/\b(?:const|let|var)\s+([\w$]+)\s*=\s*new\s+(?:[\w$]+\.)?Group\s*\(/g)) {
+          const name = g[1] as string;
+          const set = new RegExp(String.raw`\b${esc(name)}\s*\.\s*(?:castShadow|receiveShadow)\s*=\s*true`).exec(text);
+          if (set) report(f, set.index ?? 0);
+        }
+      }
+    },
+  },
 ];
