@@ -222,6 +222,14 @@ export const CASES: RuleCase[] = [
 
   // ---- camera ----
   {
+    id: "lookat-array",
+    fire: { "a.js": `${T}const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\ncamera.position.z = 5;\ncamera.lookAt([0, 0, 0]);\n` },
+    quiet: {
+      "a.js": `${T}const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\ncamera.position.z = 5;\ncamera.lookAt(0, 0, 0);\ncamera.lookAt(new THREE.Vector3());\ncamera.lookAt(...[0, 0, 0]);\ncamera.lookAt([new THREE.Vector3()][0]);\n// camera.lookAt([0, 0, 0]);\nconst example = 'camera.lookAt([0,0,0])';\n`,
+      "Scene.jsx": `${R3F}const view = <perspectiveCamera lookAt={[0, 0, 0]} />;\n`,
+    },
+  },
+  {
     id: "camera-aspect-fixed",
     fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst camera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);\nrenderer.render(scene, camera);\n` },
     quiet: { "a.js": `${GL}renderer.setSize(512, 512);\nconst camera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);\nconst cam2 = new THREE.PerspectiveCamera(75, 1, 0.1, 100);\nrenderer.render(scene, camera);\nrenderer.render(scene, cam2);\nfunction resize() { cam2.aspect = innerWidth / innerHeight; }\n` },

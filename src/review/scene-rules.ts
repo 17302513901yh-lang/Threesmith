@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { colorComponents } from "./color-components.js";
+import { maskStrings } from "./extra-util.js";
 import { assignedName, buildExports, callArgs, closeOf, esc, legacy, loopBodies, splitTop, usesOf, whole } from "./parse.js";
 import type { SourceFile } from "./source.js";
 import type { Ctx, Report, Rule } from "./types.js";
@@ -547,6 +548,26 @@ export const SCENE_RULES: Rule[] = [
   legacy("update-range-removed", "updateRange was replaced by addUpdateRange()", /\.updateRange\b/, "`BufferAttribute.updateRange` was deprecated in r159 and removed in r169.", "attribute.clearUpdateRanges(); attribute.addUpdateRange( start, count ); attribute.needsUpdate = true;", { deprecatedIn: 159, removedIn: 169, introducedIn: 159 }),
 
   // ---- camera and depth ----
+  {
+    id: "lookat-array",
+    category: "correctness",
+    severity: "error",
+    title: "lookAt() called with an array",
+    message: "Passing an array to lookAt() makes the object's quaternion NaN. A camera can then render a blank scene without throwing an error.",
+    fix: "Pass three numbers or a Vector3, e.g. lookAt( 0, 0, 0 ) or lookAt( new THREE.Vector3() ).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        if (!f.text.includes("lookAt")) continue;
+        const code = maskStrings(f.text);
+        for (const m of code.matchAll(/\.\s*lookAt\s*\(\s*\[/g)) {
+          const end = closeOf(code, m.index + m[0].length - 1);
+          // The array must be the whole argument. [a, b][i] can be a Vector3.
+          if (end < 0 || !/^\s*(?:,\s*)?\)/.test(code.slice(end + 1))) continue;
+          report(f, m.index + m[0].indexOf("lookAt"));
+        }
+      }
+    },
+  },
   {
     id: "camera-aspect-fixed",
     category: "correctness",
