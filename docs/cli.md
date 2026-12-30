@@ -561,12 +561,22 @@ threesmith perf examples/demo --root . --seconds 3 --idle
 ```
 Threesmith idle: DRAWS WHILE NOTHING CHANGES – http://127.0.0.1:5173/examples/demo/index.html (left alone for 3 s)
 104 frame(s) drawn in 3 s with 520 draw and clear call(s), 0 pixel(s) changed, 103 frame(s) the same as the one before
+Hidden for 3 s (simulated, timers at full speed): 0 timer callback(s) ran, 0 frame(s) drawn
 ▲ [idle-drawing] 104 frames drawn in 3 s, 0 pixels changed: the page draws the same picture again and again, which keeps the GPU awake and drains a phone's battery. Draw on demand: call render() once when the scene is ready, and again only when something changes (the 'change' event of the controls, a resize, a model or texture that finished loading, each frame of an animation while it runs). In React Three Fiber: <Canvas frameloop="demand">.
 note: WebGL is rasterized on the CPU here and each frame is read back, so fewer frames are drawn than on a real screen, which asks for 60 a second or more.
 ```
 
 One changed pixel in that time counts as movement, and there is no finding. Use `--step`
 to open the view you want to measure. Only WebGL drawing is seen, not WebGPU.
+
+After that the page is hidden for the same time, as when another tab is in front.
+Browsers stop `requestAnimationFrame` there, so the loop of the demo rests. They only
+slow `setInterval` and `setTimeout` down, to about once a second, so a game that moves
+its world with a timer works on. It gets the finding `hidden-work` when timers run
+twice a second or more, or when it still draws. The page is told that it is hidden
+(`document.hidden`, `visibilitychange`), so one that stops its timers then gets none.
+The hidden tab is simulated, so the numbers are those of timers at full speed. Timers in
+a worker are not seen.
 
 `--trace` measures nothing over time; it lists the draw calls of one frame, with the
 state changed before each one and hints on what to merge or instance

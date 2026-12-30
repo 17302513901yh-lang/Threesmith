@@ -87,6 +87,7 @@ export type IssueKind =
   | "blank"
   | "no-frames"
   | "idle-drawing"
+  | "hidden-work"
   | "video"
   | "baseline-diff"
   | "baseline-size"

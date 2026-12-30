@@ -688,7 +688,7 @@ export function buildProgram(): Command {
     .option("--name <name>", "name for the comparison with the last run")
     .option("--no-save", "do not keep this run")
     .option("--load", "also measure the load: time to the first non-blank frame, waits on shader compiles, long tasks, bytes per asset type")
-    .option("--idle", "instead of measuring: leave the page alone, and report frames drawn while no pixel changes")
+    .option("--idle", "instead of measuring: leave the page alone, and report frames drawn while no pixel changes; then hide it, and report timers and drawing that go on")
     .option("--trace", "instead of measuring: list the draw calls of one frame (object, material, program, geometry, state changes) with instancing, merge and redundant-state hints")
     .option("--trace-offset <n>", "with --trace: first draw to list", "0")
     .option("--trace-limit <n>", "with --trace: draws to list (1 to 200)", "40")
