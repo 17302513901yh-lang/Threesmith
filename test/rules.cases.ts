@@ -451,4 +451,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
     quiet: { "a.js": `${GL}const scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n  renderer.setSize(window.innerWidth, window.innerHeight);\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
   },
+  {
+    id: "raycast-hit-unchecked",
+    fire: { "a.js": `${T}const raycaster = new THREE.Raycaster();\naddEventListener('click', () => {\n  const hits = raycaster.intersectObjects(scene.children);\n  hits[0].object.material.color.set('red');\n});\n` },
+    quiet: { "a.js": `${T}const raycaster = new THREE.Raycaster();\naddEventListener('click', () => {\n  const hits = raycaster.intersectObjects(scene.children);\n  if (hits.length > 0) hits[0].object.material.color.set('red');\n  const point = hits[0]?.point;\n});\n` },
+  },
 ];
