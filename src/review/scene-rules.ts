@@ -1181,4 +1181,34 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "second-animation-loop",
+    category: "performance",
+    severity: "warn",
+    title: "Animation loop started again in an event handler",
+    message: "This function requests its own next frame, so every call starts another loop; after a few clicks the game runs several times as fast and uses several times the power.",
+    fix: "Start the loop once, and in the handler cancel the old frame first: cancelAnimationFrame( frame ); animate(); (or only restart if it is not already running).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        const selfLoops = new Set<string>();
+        for (const m of f.text.matchAll(/function\s+([\w$]+)\s*\([^)]{0,200}\)\s*\{/g)) {
+          const open = (m.index ?? 0) + m[0].length - 1;
+          const close = closeOf(f.text, open);
+          const name = m[1] as string;
+          if (close > 0 && new RegExp(String.raw`requestAnimationFrame\s*\(\s*${esc(name)}\s*\)`).test(f.text.slice(open, close))) selfLoops.add(name);
+        }
+        for (const name of selfLoops) {
+          for (const h of f.text.matchAll(/addEventListener\s*\(/g)) {
+            const open = (h.index ?? 0) + h[0].length - 1;
+            const close = closeOf(f.text, open);
+            if (close < 0) continue;
+            const handler = f.text.slice(open + 1, close);
+            if (/\bcancelAnimationFrame\s*\(/.test(handler)) continue;
+            const call = new RegExp(String.raw`(?<![\w$.])${esc(name)}\s*\(`).exec(handler);
+            if (call) report(f, open + 1 + call.index);
+          }
+        }
+      }
+    },
+  },
 ];
