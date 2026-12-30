@@ -197,6 +197,28 @@ accessibility: 1 canvas(es), 1 finding(s) · motion 0%
 screenshot: ./examples/demo/.threesmith/last.png
 ```
 
+`--browser firefox` or `--browser webkit` (the engine of Safari) opens the page in that
+browser instead of Chromium. Playwright installs it with
+`npx playwright-core install --with-deps webkit`. A page can pass in one browser and fail
+in another, and each browser draws its own pixels, so its baselines are kept apart
+(`.threesmith/baselines/webkit/`):
+
+```sh
+threesmith check examples/demo --root . --browser webkit
+```
+
+```
+Threesmith check: PASS – http://127.0.0.1:5173/examples/demo/index.html
+canvases 1 · contexts webgl2 · frames 112 · three r187
+browser webkit 27.2
+backend WebGL 2 · adapter Apple GPU
+screenshot: ./examples/demo/.threesmith/last.png
+```
+
+Firefox on Linux has WebGL only with a display. Without a screen, put `xvfb-run` in front
+of the command; Playwright's `--with-deps` installs it.
+The other commands that open a page use Chromium, and so does `--webgpu`.
+
 `--shaders` runs no page: it compiles every `ShaderMaterial` and `RawShaderMaterial`
 whose shaders are literal strings with the installed three's chunks, and maps each
 GLSL error to the file and line of the source. On the shader example:
@@ -445,7 +467,9 @@ pictures (before, first change, peak, back, end): examples/game-mistakes/.threes
 ```
 
 Worth knowing: `--expect "response <= 100ms" "peak >= 2%" "sound"` judges claims and exits 1 when one fails; `--steps`
-brings the page to where the input matters.
+brings the page to where the input matters. The input can also be a tap, a swipe, a pinch or a gamepad
+([the steps](#touch-and-gamepad)): the time counts from the moment the finger lands or the button goes down, so a game
+that waits for the end of a swipe answers after its `ms`.
 
 ## play
 
@@ -483,6 +507,22 @@ Threesmith play at 30, 60, 120 fps: FAIL – http://127.0.0.1:5173/examples/game
     It moves a fixed amount per frame. fix: multiply the step by the seconds since the last frame (const dt = timer.getDelta(); x += speed * dt).
 screenshot: examples/game-mistakes/.threesmith/play.png
 ```
+
+### Touch and gamepad
+
+`play`, `feel` and every other command that takes steps like these can play with thumbs or a controller:
+
+| Step | What it does |
+| --- | --- |
+| `{"type":"tap","x":200,"y":300}` | one finger down and up, or `"selector":"#start"` |
+| `{"type":"swipe","from":[100,300],"to":[300,300],"ms":200}` | one finger moves; 200 ms unless you say so |
+| `{"type":"pinch","x":200,"y":300,"from":200,"to":80}` | two fingers around a point, `from` and `to` are the pixels between them; 200 ms |
+| `{"type":"gamepad","buttons":["A"],"left":[1,0],"ms":500}` | holds buttons and sticks (`left`, `right`, each from -1 to 1, up is -1), then lets go; 100 ms |
+
+The page gets real touch and pointer events, and opens as on a device with a touch screen. As on a phone, a swipe scrolls
+the page unless the canvas has `touch-action: none`. The buttons are A, B, X, Y, LB, RB, LT, RT, Back, Start, LS, RS, Up,
+Down, Left and Right, in the standard mapping. The gamepad connects just before its first step. `check --steps` has none
+of these.
 
 ## scenario
 

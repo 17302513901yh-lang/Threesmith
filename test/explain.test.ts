@@ -43,6 +43,19 @@ describe("explain", () => {
     expect(ids("hello world")).toEqual([]);
     expect(formatExplanations([])).toContain("No known");
   });
+  it("knows the same failures in the words of Firefox and WebKit", () => {
+    const say = (text: string) => explain(text, index).map((e) => `${e.id}${e.detail ? `: ${e.detail}` : ""}`);
+    for (const text of ["The specifier “three” was a bare specifier, but was not remapped to anything. Relative module specifiers must start with “./”, “../” or “/”.", "Module name, 'three/addons/loaders/GLTFLoader.js' does not resolve to a valid URL."]) expect(say(text), text).toEqual(["bare-specifier"]);
+    const orbit = say("The requested module 'three' does not provide an export named 'OrbitControls'");
+    for (const text of ["The requested module 'http://127.0.0.1/three.module.js' doesn't provide an export named: 'OrbitControls'", "Importing binding name 'OrbitControls' is not found."]) expect(say(text), text).toEqual(orbit);
+    expect(say("undefined is not a constructor (evaluating 'new THREE.Geometry()')")).toEqual(say("THREE.Geometry is not a constructor"));
+    for (const text of ["can't access property \"boundingSphere\", geometry is undefined", "undefined is not an object (evaluating 'geometry.boundingSphere')"]) expect(say(text), text).toEqual(["undefined-geometry"]);
+    for (const text of ["can't access property \"rotation\", model is null", "null is not an object (evaluating 'this.model.rotation')"]) expect(say(text), text).toEqual(["used-before-load"]);
+    expect(say("undefined is not an object (evaluating 'mat.needsUpdate = true')")).toEqual(["needs-update-undefined"]);
+    expect(say("THREE.ObjectLoader: Can't parse ./scene.json. JSON Parse error: Unrecognized token '<'")).toEqual(["html-instead-of-model"]);
+    // a property three does not have says nothing about three
+    for (const text of ["can't access property \"length\", list is undefined", "undefined is not an object (evaluating 'list.length')", "undefined is not a constructor (evaluating 'new makeThing()')", "Module name, 'lodash' does not resolve to a valid URL."]) expect(say(text), text).toEqual([]);
+  });
   it("recognises shader, loader, module and R3F messages", () => {
     const one = (msg: string) => explain(msg, index);
     const inc = one("Uncaught Error: THREE.WebGLProgram: Can not resolve #include <encodings_fragment>");

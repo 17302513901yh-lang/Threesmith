@@ -74,6 +74,7 @@ describe("strict MCP arguments know the new options", () => {
     const valid: [string, Record<string, unknown>, RegExp][] = [
       ["three_check", { target: missing, a11y: true }, /path not found/],
       ["three_check", { target: missing, shaders: true }, /path not found/],
+      ["three_check", { target: missing, browser: "webkit" }, /path not found/],
       ["three_perf", { target: missing, load: true, budget: { firstFrameMs: 3000, longTaskMs: 200, blockingMs: 600, shaderMs: 500, loadKb: 8000, scriptKb: 900, modelKb: 4000, textureKb: 3000, requests: 60, calls: 200 } }, /path not found/],
       ["three_perf", { target: missing, trace: true, trace_offset: 40, trace_limit: 200 }, /path not found/],
       ["three_perf", { target: missing, idle: true, seconds: 1 }, /path not found/],
@@ -94,6 +95,7 @@ describe("strict MCP arguments know the new options", () => {
     const wrong: [string, Record<string, unknown>, string][] = [
       ["three_check", { target: missing, a11Y: true }, "a11y"],
       ["three_check", { target: missing, shader: true }, "shaders"],
+      ["three_check", { target: missing, browsr: "webkit" }, "browser"],
       ["three_perf", { target: missing, loads: true }, "load"],
       ["three_perf", { target: missing, idel: true }, "idle"],
       ["three_perf", { target: missing, trace: true, trace_limt: 10 }, "trace_limit"],
@@ -117,6 +119,7 @@ describe("strict MCP arguments know the new options", () => {
       ["three_model_view", { file: "barrel.glb", render: true, views: 99 }],
       ["three_gltf", { op: "optimize", file: "barrel.glb", textures: "avif" }],
       ["three_look", { target: missing, overdraw: 0 }],
+      ["three_check", { target: missing, browser: "safari" }],
     ] as const) {
       expect(isError(await c.callTool({ name, arguments: args })), `${name} ${JSON.stringify(args)}`).toBe(true);
     }
@@ -169,6 +172,7 @@ describe("folders, names and links for the new commands", () => {
     for (const args of [
       ["check", missing, "--shaders"],
       ["check", missing, "--a11y"],
+      ["check", missing, "--browser", "webkit"],
       ["perf", missing, "--load"],
       ["perf", missing, "--trace"],
       ["perf", missing, "--idle"],
@@ -198,6 +202,7 @@ describe("folders, names and links for the new commands", () => {
     await expect(cli("perf", dir, "--trace", "--trace-limit", "500")).rejects.toThrow(/--trace-limit/);
     await expect(cli("perf", dir, "--budget", "firstFrameMS=1")).rejects.toThrow(/unknown key "firstFrameMS".*did you mean firstFrameMs/);
     await expect(cli("look", dir, "--overdraw", "0")).rejects.toThrow(/--overdraw/);
+    await expect(cli("check", dir, "--browser", "safari")).rejects.toThrow(/--browser must be one of chromium, firefox, webkit/);
     await expect(cli("ci", dir, "--budget", "loadKb=1")).rejects.toThrow(/--budget needs --check/);
     await expect(cli("model", "render", barrel(dir), "--views", "99")).rejects.toThrow(/--views/);
     await expect(cli("model", "render", barrel(dir), "--out", "x.jpg")).rejects.toThrow(/--out must end in \.png/);
