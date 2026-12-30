@@ -3940,5 +3940,107 @@
   "pitfalls": [
    "Sink the base a little into the ground so it does not seem to float, and keep one node per stone so they can be scattered."
   ]
+ },
+ {
+  "id": "prop.ferris-wheel",
+  "name": "ferris wheel",
+  "description": "A Ferris wheel: a big vertical wheel with rims and spokes on an axle held by a frame, with passenger cabins hanging upright around the rim.",
+  "aliases": [
+   "ferris wheel",
+   "ferris wheels",
+   "ferris-wheel",
+   "reuzerad"
+  ],
+  "extends": "prop",
+  "hints": [
+   "carnival",
+   "fairground",
+   "amusement park",
+   "ride",
+   "cabins",
+   "gondolas"
+  ],
+  "parts": [
+   {
+    "name": "Frame",
+    "role": "structure",
+    "required": true,
+    "aliases": [
+     "frame",
+     "support",
+     "supports",
+     "stand",
+     "base",
+     "legs"
+    ],
+    "note": "The base and the A-frame supports that hold the axle."
+   },
+   {
+    "name": "Wheel",
+    "role": "wheel",
+    "required": true,
+    "count": [
+     1,
+     1
+    ],
+    "moves": [
+     {
+      "kind": "spin",
+      "axis": "z"
+     }
+    ],
+    "pivot": "hub",
+    "aliases": [
+     "wheel",
+     "wheel disc"
+    ],
+    "note": "The wheel with its rims and spokes; its origin is the hub, so it spins about z."
+   },
+   {
+    "name": "Cabin",
+    "role": "gondola",
+    "required": true,
+    "count": [
+     2,
+     16
+    ],
+    "aliases": [
+     "cabin",
+     "cabins",
+     "gondola",
+     "gondolas",
+     "car",
+     "cars"
+    ],
+    "note": "One node per passenger cabin, hanging upright around the rim."
+   }
+  ],
+  "scale": {
+   "length": [
+    1.0,
+    2.5
+   ],
+   "width": [
+    4.0,
+    20.0
+   ],
+   "height": [
+    4.0,
+    20.0
+   ],
+   "source": "general knowledge: park Ferris wheels from small children's rides to large fairground wheels, not a standard",
+   "confidence": "C"
+  },
+  "conventions": [
+   "A Ferris wheel stands on y = 0, its wheel lies in the x-y plane (facing +Z), and its width and height are mostly the wheel diameter."
+  ],
+  "anticipate": [
+   "The Wheel as its own node at the hub, so a spin animation is one rotation about z.",
+   "Cabins as separate nodes, kept upright when the wheel turns."
+  ],
+  "pitfalls": [
+   "A wheel whose node origin is not at the hub wobbles when it turns.",
+   "Cabins that turn with the wheel tip their passengers upside down."
+  ]
  }
 ]
