@@ -322,7 +322,8 @@ export async function openPage(opts: PageOptions & { init?: string[] }): Promise
     const push = () => add({ kind: "request-failed", severity: "error", message: `${r.url().slice(0, MAX_MESSAGE)} (${why})` });
     // Chromium reports a fetch whose body was read through a stream reader (three's FileLoader) as ERR_ABORTED at
     // the end, although the whole response arrived: only a request without a good response failed.
-    if (why !== "net::ERR_ABORTED") return void push();
+    // Firefox and WebKit have their own words for a cancelled request.
+    if (!/^(net::ERR_ABORTED|NS_BINDING_ABORTED|(Load request )?cancell?ed)$/i.test(why)) return void push();
     // a response of 400 or more is already reported by the "response" handler
     void r.response().then((res) => (res ? undefined : push()), push);
   });

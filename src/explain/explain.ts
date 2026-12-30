@@ -71,26 +71,30 @@ const propertyDetail = (index: ApiIndex | undefined, prop: string, cls: string):
   return close.length ? `${cls} has ${close.map((c) => "`" + c + "`").join(", ")}.` : `${cls} has no property like \`${prop}\`; three_api ${cls} lists them.`;
 };
 
+/** Reading one of these properties of undefined or null, as Chromium, Firefox and WebKit say it. */
+const readOfNothing = (names: string): RegExp =>
+  new RegExp(`Cannot read propert(?:y|ies) of (?:undefined|null) \\(reading '(?:${names})'\\)|can't access property "(?:${names})"|(?:undefined|null) is not an object \\(evaluating '[^'\\n]*\\.(?:${names})'\\)`);
+
 const PATTERNS: Pattern[] = [
   {
     id: "export-not-found",
-    re: /does not provide an export named '([\w$]+)'/,
+    re: /(?:does not|doesn't) provide an export named:? '([\w$]+)'|Importing binding name '([\w$]+)' is not found/,
     title: "Import of a name the module does not export",
     cause: "The name is imported from the wrong module (an addon from 'three', a WebGPU class from 'three', or a name that was removed or renamed in this release).",
     fix: "Import it from where it lives (addons: 'three/addons/...', WebGPU and node materials: 'three/webgpu'). Look it up with three_api.",
-    detail: (m, index) => where(index, m[1] ?? ""),
+    detail: (m, index) => where(index, m[1] ?? m[2] ?? ""),
   },
   {
     id: "not-a-constructor",
-    re: /(?:THREE\.)?([A-Z][\w$]*) is not a constructor/,
+    re: /(?:THREE\.)?([A-Z][\w$]*) is not a constructor|undefined is not a constructor \(evaluating 'new (?:THREE\.)?([A-Z][\w$]*)/,
     title: "A three.js class that is not there",
     cause: "The class was removed or renamed (Geometry, Face3, *BufferGeometry), or it is an addon used as THREE.X without importing it.",
     fix: "Use the current name and import addons explicitly. three_api tells whether it exists and where.",
-    detail: (m, index) => where(index, m[1] ?? ""),
+    detail: (m, index) => where(index, m[1] ?? m[2] ?? ""),
   },
   {
     id: "bare-specifier",
-    re: /Failed to resolve module specifier "(three[^"]*)"|Relative references must start with/,
+    re: /Failed to resolve module specifier "(three[^"]*)"|Relative references must start with|The specifier “three[^”]*” was a bare specifier|Module name, 'three[^']*' does not resolve/,
     title: "The browser cannot resolve 'three'",
     cause: "The page uses ES module imports of 'three' without a bundler and without an import map.",
     fix: 'Add <script type="importmap">{"imports":{"three":"<path>/three.module.js","three/addons/":"<path>/examples/jsm/"}}</script> before the module script, or build with Vite.',
@@ -104,21 +108,21 @@ const PATTERNS: Pattern[] = [
   },
   {
     id: "undefined-geometry",
-    re: /Cannot read propert(?:y|ies) of (?:undefined|null) \(reading '(isBufferGeometry|attributes|boundingSphere|index|groups|morphAttributes)'\)/,
+    re: readOfNothing("isBufferGeometry|attributes|boundingSphere|index|groups|morphAttributes"),
     title: "A Mesh without a geometry",
     cause: "A Mesh, Points or Line got undefined as its geometry (a typo, or a geometry from a model that was not loaded yet).",
     fix: "Check the variable you pass to new THREE.Mesh(); for loaded models, create the mesh inside the load callback or after `await loader.loadAsync(url)`.",
   },
   {
     id: "used-before-load",
-    re: /Cannot read propert(?:y|ies) of (?:undefined|null) \(reading '(scene|animations|position|rotation|scale|traverse|add|material|children)'\)/,
+    re: readOfNothing("scene|animations|position|rotation|scale|traverse|add|material|children"),
     title: "An object used before it exists",
     cause: "Most often a model from GLTFLoader used outside its callback: loading is asynchronous, so the variable is still undefined on the first frames.",
     fix: "Use `const gltf = await new GLTFLoader().loadAsync(url)` before starting the loop, or guard the code in the loop until the model is there.",
   },
   {
     id: "html-instead-of-model",
-    re: /Unexpected token '?<'?|JSON\.parse: unexpected character|is not valid JSON|Invalid typed array length|Unsupported asset|glTF versions >=2\.0 are supported|Unexpected end of JSON input/,
+    re: /Unexpected token '?<'?|JSON\.parse: unexpected character|JSON Parse error: Unrecognized token '<'|is not valid JSON|Invalid typed array length|Unsupported asset|glTF versions >=2\.0 are supported|Unexpected end of JSON input/,
     title: "A model or JSON file that is not what it claims to be",
     cause: "The URL returned an HTML page (a 404 page or the dev server's index.html) instead of the .gltf/.glb/.json file.",
     fix: "Fix the path (relative to the HTML page, or put the file in the public/ folder with Vite). The headless check lists failed requests with their URL.",
@@ -363,14 +367,14 @@ const PATTERNS: Pattern[] = [
   },
   {
     id: "needs-update-undefined",
-    re: /Cannot set propert(?:y|ies) of undefined \(setting 'needsUpdate'\)|can't access property "needsUpdate"/,
+    re: /Cannot set propert(?:y|ies) of undefined \(setting 'needsUpdate'\)|can't access property "needsUpdate"|undefined is not an object \(evaluating '[^'\n]*\.needsUpdate =/,
     title: "needsUpdate set on something that does not exist",
     cause: "A ShaderMaterial with `lights: true` but without UniformsLib.lights in its uniforms (three sets needsUpdate on each light uniform), or code flagging a texture/attribute that is not there (material.map, geometry.attributes.color).",
     fix: "uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, { ... }]), or check that the texture/attribute exists before setting needsUpdate.",
   },
   {
     id: "controls-element",
-    re: /Cannot set propert(?:y|ies) of undefined \(setting 'touchAction'\)|can't access property "touchAction"/,
+    re: /Cannot set propert(?:y|ies) of undefined \(setting 'touchAction'\)|can't access property "touchAction"|undefined is not an object \(evaluating '[^'\n]*\.touchAction =/,
     title: "Controls got something that is not an element",
     cause: "Controls were created with `document` (or another non-element) as their DOM element, so setting element.style.touchAction fails.",
     fix: "new OrbitControls( camera, renderer.domElement ).",

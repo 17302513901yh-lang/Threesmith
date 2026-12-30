@@ -248,7 +248,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 
 | Tool | What it does |
 | --- | --- |
-| `three_check` | The page in headless Chromium: errors with causes, shader errors at your line, failed requests, blank frames, screenshot, baselines; `shaders` compiles the source's shaders without a page, `a11y` checks canvas accessibility |
+| `three_check` | The page in headless Chromium, Firefox or WebKit (`browser`): errors with causes, shader errors at your line, failed requests, blank frames, screenshot, baselines; `shaders` compiles the source's shaders without a page, `a11y` checks canvas accessibility |
 | `three_inspect` | The live scene graph, draw calls, GPU memory, and why each object is not visible |
 | `three_look` | The frame as numbers per object: share, place, cut, hidden by what, too dark; claims, an annotated screenshot, and `overdraw` (layers per pixel) |
 | `three_layout` | Is the world built right: what floats, is sunk, cuts through another object, z-fights or is far off its real size, each with the move that fixes it; layout claims (`Crate on Table`, `Robot faces camera`, `Tree height 4..12`) from a spec file for CI |
@@ -364,6 +364,8 @@ CI: `threesmith ci --check dist --compare previous --impact origin/main --junit 
   `check` names the backend the page actually drew with (`WebGPU`, `WebGL 2`, or `WebGL 2 (WebGPU fallback)` with a
   warning) and the adapter, so a pass on the WebGL 2 fallback is never taken for a WebGPU pass. `doctor --env` says
   whether this machine has a WebGPU adapter.
+- **Firefox and WebKit** (`check --browser`) work in GitHub Actions on Linux too; Firefox needs `xvfb-run` there. WebKit
+  is Playwright's build of Safari's engine, not Safari itself, and its adapter is always called `Apple GPU`.
 - Frame times come from software rendering: compare them before and after on the same machine. Draw calls, triangles,
   programs and resource counts are exact.
 - Baselines should be made in the environment that checks them (CI), with the default tolerance.

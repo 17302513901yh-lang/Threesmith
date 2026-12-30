@@ -267,7 +267,7 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
 
     const usesGpu = stats.contexts.some((c) => c.startsWith("webgl") || c === "webgpu");
     const canDraw = !other || usesGpu || (await page.evaluate(`!!document.createElement("canvas").getContext("webgl2")`));
-    if (!canDraw) issues.push({ kind: "no-webgl", severity: "error", message: `${result.browser} has no WebGL 2 on this machine, so this run says nothing about the page. It needs a graphics driver of the system (on Linux without a screen: apt install libgl1-mesa-dri libegl1).` });
+    if (!canDraw) issues.push({ kind: "no-webgl", severity: "error", message: `${result.browser} has no WebGL 2 on this machine, so this run says nothing about the page.${other === "firefox" && process.platform === "linux" && !process.env["DISPLAY"] ? " Firefox on Linux needs a display, also a virtual one: put xvfb-run in front of the command." : " It needs a graphics driver of the system."}` });
     else if (!stats.canvases) issues.push({ kind: "no-canvas", severity: "error", message: "The page has no <canvas>; the scene never attached its renderer." });
     else if (!usesGpu) issues.push({ kind: "no-webgl", severity: "error", message: "A canvas exists but no WebGL/WebGPU context was created on it." });
     if (stats.lost) issues.push({ kind: "context-lost", severity: "error", message: `The WebGL context was lost ${stats.lost} time(s).` });

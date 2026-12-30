@@ -197,6 +197,28 @@ accessibility: 1 canvas(es), 1 finding(s) · motion 0%
 screenshot: ./examples/demo/.threesmith/last.png
 ```
 
+`--browser firefox` or `--browser webkit` (the engine of Safari) opens the page in that
+browser instead of Chromium. Playwright installs it with
+`npx playwright-core install --with-deps webkit`. A page can pass in one browser and fail
+in another, and each browser draws its own pixels, so its baselines are kept apart
+(`.threesmith/baselines/webkit/`):
+
+```sh
+threesmith check examples/demo --root . --browser webkit
+```
+
+```
+Threesmith check: PASS – http://127.0.0.1:5173/examples/demo/index.html
+canvases 1 · contexts webgl2 · frames 112 · three r187
+browser webkit 27.2
+backend WebGL 2 · adapter Apple GPU
+screenshot: ./examples/demo/.threesmith/last.png
+```
+
+Firefox on Linux has WebGL only with a display. Without a screen, put `xvfb-run` in front
+of the command; Playwright's `--with-deps` installs it.
+The other commands that open a page use Chromium, and so does `--webgpu`.
+
 `--shaders` runs no page: it compiles every `ShaderMaterial` and `RawShaderMaterial`
 whose shaders are literal strings with the installed three's chunks, and maps each
 GLSL error to the file and line of the source. On the shader example:
