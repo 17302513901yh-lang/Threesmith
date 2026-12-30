@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -382,6 +382,18 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
     const withWidth = spawnSync("node", ["dist/cli.js", "model", "view", robot, "--width", "40"]);
     expect(withWidth.status).toBe(0);
     expect(withWidth.stdout.toString()).not.toContain("NaN");
+  });
+
+  it("stops quietly when nobody reads its output, as in `model kinds | head -1` (#173)", async () => {
+    const child = spawn(process.execPath, ["dist/cli.js", "model", "kinds"], { stdio: ["ignore", "pipe", "pipe"] });
+    let stderr = "";
+    child.stderr.setEncoding("utf8").on("data", (d: string) => (stderr += d));
+    const closed = new Promise<number | null>((resolve) => child.once("close", resolve));
+    // The reader has gone away, as `head -1` does after its one line: its end of the pipe is closed.
+    child.stdout.destroy();
+    const code = await closed;
+    expect(stderr).toBe("");
+    expect(code).toBe(0);
   });
 });
 void join;
