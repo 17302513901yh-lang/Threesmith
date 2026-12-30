@@ -94,6 +94,7 @@ import { safeName } from "./check/util.js";
 import { compileShaders, formatShaders } from "./check/shaders.js";
 import { LOAD_BUDGET_KEYS, splitBudget } from "./check/load.js";
 import { formatTrace, trace } from "./check/trace.js";
+import { formatIdle, idle } from "./check/idle.js";
 import { formatRateSweep, sweepPlay } from "./check/sweep.js";
 import { feel, formatFeel } from "./check/feel.js";
 import { formatReference, reference } from "./check/reference.js";
@@ -687,13 +688,20 @@ export function buildProgram(): Command {
     .option("--name <name>", "name for the comparison with the last run")
     .option("--no-save", "do not keep this run")
     .option("--load", "also measure the load: time to the first non-blank frame, waits on shader compiles, long tasks, bytes per asset type")
+    .option("--idle", "instead of measuring: leave the page alone, and report frames drawn while no pixel changes")
     .option("--trace", "instead of measuring: list the draw calls of one frame (object, material, program, geometry, state changes) with instancing, merge and redundant-state hints")
     .option("--trace-offset <n>", "with --trace: first draw to list", "0")
     .option("--trace-limit <n>", "with --trace: draws to list (1 to 200)", "40")
     .option("--json", "JSON output")
-    .action(async (target: string, o: { step?: string[]; seconds: string; budget?: string; name?: string; save: boolean; load?: boolean; trace?: boolean; traceOffset: string; traceLimit: string; json?: boolean } & Record<string, string | boolean | undefined>) => {
+    .action(async (target: string, o: { step?: string[]; seconds: string; budget?: string; name?: string; save: boolean; load?: boolean; idle?: boolean; trace?: boolean; traceOffset: string; traceLimit: string; json?: boolean } & Record<string, string | boolean | undefined>) => {
       const seconds = numberBetween("--seconds", o.seconds, PERF_SECONDS.min, PERF_SECONDS.max);
       const steps = stepsFrom(o.step);
+      if (o.idle) {
+        const i = await idle({ ...pageFrom(target, o as never), seconds, ...(steps ? { steps } : {}) });
+        out(o.json ? JSON.stringify(i, null, 2) : formatIdle(i));
+        if (!i.ok) process.exitCode = 1;
+        return;
+      }
       if (o.trace) {
         const t = await trace({ ...pageFrom(target, o as never), ...(steps ? { steps } : {}), offset: wholeNumberBetween("--trace-offset", o.traceOffset, 0, 1_000_000), limit: wholeNumberBetween("--trace-limit", o.traceLimit, 1, 200) });
         out(o.json ? JSON.stringify(t, null, 2) : formatTrace(t));

@@ -86,6 +86,7 @@ export type IssueKind =
   | "context-lost"
   | "blank"
   | "no-frames"
+  | "idle-drawing"
   | "video"
   | "baseline-diff"
   | "baseline-size"
