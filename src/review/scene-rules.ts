@@ -1925,4 +1925,27 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+
+  // ---- raycasting a model ----
+  {
+    id: "raycast-not-recursive",
+    category: "correctness",
+    severity: "warn",
+    title: "intersectObject() on a model with recursive = false",
+    message: "A loaded model (or a Group) holds its meshes as children; intersectObject( object, false ) checks only the group itself, so the ray never hits the model.",
+    fix: "Leave the recursive argument out: raycaster.intersectObject( robot ).",
+    check(ctx, report) {
+      const GROUP = "Group|FBXLoader|ColladaLoader";
+      for (const f of ctx.three) {
+        const text = f.text;
+        const groups = new Set<string>();
+        for (const m of text.matchAll(/(?:const|let|var)\s+([\w$]+)\s*=\s*[^;\n]*?\.\s*scene\b/g)) if (m[1] && m[1] !== "scene") groups.add(m[1]);
+        for (const c of created({ ...ctx, three: [f] }, GROUP)) if (c.name) groups.add(c.name);
+        for (const m of text.matchAll(/new\s+(?:[\w$]+\.)?(?:FBXLoader|ColladaLoader)\s*\([^)]*\)\s*\.\s*load\s*\([^;]*?\(\s*([\w$]+)\s*\)\s*=>/g)) if (m[1]) groups.add(m[1]);
+        for (const m of text.matchAll(/\.\s*intersectObject\s*\(\s*([\w$]+)\s*,\s*false\s*\)/g)) {
+          if (m[1] && groups.has(m[1])) report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];

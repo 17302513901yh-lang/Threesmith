@@ -612,4 +612,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const rock = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial());\nrock.matrixAutoUpdate = false;\nrock.position.set(4, 0, 2);\nscene.add(rock);\n` },
     quiet: { "a.js": `${T}const rock = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial());\nrock.matrixAutoUpdate = false;\nrock.position.set(4, 0, 2);\nrock.updateMatrix();\nscene.add(rock);\n` },
   },
+  {
+    id: "raycast-not-recursive",
+    fire: { "a.js": `${T}import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nnew GLTFLoader().load('/robot.glb', (gltf) => {\n  const robot = gltf.scene;\n  scene.add(robot);\n  addEventListener('click', () => {\n    const hits = raycaster.intersectObject(robot, false);\n    if (hits.length) select(robot);\n  });\n});\n` },
+    quiet: { "a.js": `${T}import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nnew GLTFLoader().load('/robot.glb', (gltf) => {\n  const robot = gltf.scene;\n  scene.add(robot);\n  addEventListener('click', () => {\n    const hits = raycaster.intersectObject(robot);\n    const ground = raycaster.intersectObject(floorMesh, false);\n    if (hits.length) select(robot);\n  });\n});\n` },
+  },
 ];
