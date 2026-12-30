@@ -960,13 +960,23 @@ export const SCENE_RULES: Rule[] = [
     fix: "Use radians: Math.PI / 2 for 90°, or THREE.MathUtils.degToRad( 90 ).",
     check(ctx, report) {
       const deg = String.raw`-?(?:45|90|180|270|360)(?![\d.])`;
+      const degExact = new RegExp(`^\\s*(${deg})\\s*$`);
+      const rad: Record<number, string> = { 45: "Math.PI / 4", 90: "Math.PI / 2", 180: "Math.PI", 270: "Math.PI * 1.5", 360: "Math.PI * 2" };
+      const emit = (f: SourceFile, at: number, d: number) =>
+        report(f, at, { message: `Rotations are in radians; ${d} here is about ${(d / (2 * Math.PI)).toFixed(0)} turns, not ${d} degrees.`, fix: `Use radians: THREE.MathUtils.degToRad( ${d} ) (${rad[d]}).` });
       for (const f of ctx.three) {
         for (const m of f.text.matchAll(new RegExp(String.raw`\.rotation\s*\.\s*[xyz]\s*[-+]?=(?!=)\s*(${deg})|\.rotation\s*\.\s*set\s*\(\s*(?:[^,()]+,\s*){0,2}(${deg})\s*[,)]|\.rotate[XYZ]\s*\(\s*(${deg})\s*\)`, "g"))) {
           // 90 * Math.PI / 180, 180 * (Math.PI / 180), 45 * DEG2RAD: degrees turned into radians right there
           const rest = f.text.slice((m.index ?? 0) + m[0].length - (m[2] !== undefined || m[3] !== undefined ? 1 : 0), (m.index ?? 0) + m[0].length + 4);
           if (/^\s*[*/]/.test(rest)) continue;
-          const d = Math.abs(Number(m[1] ?? m[2] ?? m[3]));
-          report(f, m.index ?? 0, { message: `Rotations are in radians; ${d} here is about ${(d / (2 * Math.PI)).toFixed(0)} turns, not ${d} degrees.`, fix: `Use radians: THREE.MathUtils.degToRad( ${d} ) (${{ 45: "Math.PI / 4", 90: "Math.PI / 2", 180: "Math.PI", 270: "Math.PI * 1.5", 360: "Math.PI * 2" }[d]}).` });
+          emit(f, m.index ?? 0, Math.abs(Number(m[1] ?? m[2] ?? m[3])));
+        }
+        for (const m of f.text.matchAll(/\.(?:setFromAxisAngle|rotateOnAxis|rotateOnWorldAxis)\s*\(/g)) {
+          const a = callArgs(f.text, (m.index ?? 0) + m[0].length - 1);
+          if (!a) continue;
+          const second = splitTop(f.text.slice(a.start, a.end))[1];
+          const hit = second && degExact.exec(second.text);
+          if (hit) emit(f, m.index ?? 0, Math.abs(Number(hit[1])));
         }
       }
     },
