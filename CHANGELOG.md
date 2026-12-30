@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- **Four new models: `giraffe`, `ferris-wheel`, `telescope` and `skateboard`**, each with named parts that move and sizes in metres. Thanks to @mbogdanov for the first three (#353, #355, #358) and to @SuNeK9 for the skateboard, with trucks that tilt and wheels that spin (#361).
+- **`ci --html <file>` writes the receipt as one page that works offline**, with the findings, the scenarios and the screenshots inside it. It reads well on a phone and in dark mode. Thanks to @mbogdanov! (#360)
+
 ## 0.9.0
 
 The largest release made by contributors so far: 68 pull requests from five people. Thank you, all of you!

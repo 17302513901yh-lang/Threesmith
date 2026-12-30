@@ -124,7 +124,7 @@ with the fix and a score to raise.
 </p>
 
 A library of **1000 parametric base models** (furniture, street, storage, nature, buildings, vehicles, props),
-searchable in English or Dutch, plus 110 ready-made kinds from cars to dragons. Each one is a clean `.glb` with UVs,
+searchable in English or Dutch, plus 115 ready-made kinds from cars to dragons. Each one is a clean `.glb` with UVs,
 textures and a node per part, and passes the model lint. Change it by parameter, or copy its spec and make it yours.
 `model render` draws any `.glb` as a turntable contact sheet with your project's three.js, and `gltf optimize`
 resizes its textures and re-encodes them as WebP or KTX2, with bytes and GPU memory per texture before and after.
@@ -159,7 +159,7 @@ the run when the load or the draw calls go over a limit.
 | makes it fast | changes things and hopes | `three_perf` counts draw calls, triangles and programs against a budget and the last run, measures the load and traces one frame's draw calls; `three_leaks` names what is never disposed |
 | upgrades three | merges the "bump three" PR blind | `three_compare` runs your page on both releases and says what changed (console, scene, draw calls, light per object), each change with the migration note that explains it |
 | ships it | builds once, deploys, sees a 404 | `three_build` builds, finds two copies of three, missing assets and sub-path URLs, then opens the built page |
-| needs a 3D model | needs Blender or a placeholder cube | `three_model_build` makes a clean `.glb` from one of 110 kinds or 1000 library models, then shows it as text views and lints it |
+| needs a 3D model | needs Blender or a placeholder cube | `three_model_build` makes a clean `.glb` from one of 115 kinds or 1000 library models, then shows it as text views and lints it |
 | finishes a change | checks the file it touched, not the pages that run it | `three_impact` names what the change touches, which pages and tests run it, and the checks that prove it |
 | does not know the project | reads twenty files | `three_scan` and `three_doctor` give the map and the order to fix things in one call |
 
@@ -171,7 +171,7 @@ the run when the load or the draw calls go over a limit.
 | Reviews three.js code | 165 rules, pinned to that release | no | no | code review |
 | Sees the rendered frame | per object: share, place, hidden, too dark | no | a screenshot | your eyes |
 | Fixes | safe renames only, undoable | no | no | yes |
-| Makes 3D models | 1000 library models and 110 kinds, linted `.glb` | no | no | Blender |
+| Makes 3D models | 1000 library models and 115 kinds, linted `.glb` | no | no | Blender |
 | CI | GitHub Action with a PR receipt | no | no | your own scripts |
 | Runs | locally, MIT | varies | locally | |
 | Does not | judge art direction, or replace a real GPU test | | | |
@@ -235,7 +235,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | `three_migrate` | Upgrade plan per release (r120 to r188) with file:line, what will look different, a WebGPU readiness report and undoable rewrites |
 | `three_impact` | What a change touches in the scene, the pages and tests that run it through the import graph, and the checks that prove it |
 | `three_tsl` | TSL: Fn, uniforms and node slots with their mistakes (`uv().x * 8`, `if` on a node); the node graph and generated shader from the page |
-| `three_explain` | Cause and fix of a console, build or test message (48 kinds) |
+| `three_explain` | Cause and fix of a console, build or test message (60+ kinds) |
 | `three_lessons` | 104 lessons from real three.js and R3F projects by error, words, rule or topic |
 | `three_lesson_add` | Keep a lesson learned here, scrubbed of names, paths and code |
 | `three_rules` | Every review rule with its category, release gating and fix |
@@ -286,7 +286,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | --- | --- |
 | `three_model_brief` | One page before you build a model: nearest kind, parts, real size, rules, order of tools |
 | `three_model_identify` | What a thing is (English or Dutch): parts, pivots, typical size, usual mistakes |
-| `three_model_spec` | The JSON model spec, an example, and the 110 ready-made kinds |
+| `three_model_spec` | The JSON model spec, an example, and the 115 ready-made kinds |
 | `three_model_library` | 1000 ready-made base models (furniture, street, storage, nature, buildings, vehicles, props), searchable in English or Dutch, each with parameters |
 | `three_model_build` | A clean, deterministic `.glb` from a kind, a library id or a spec, linted |
 | `three_model_view` | A `.glb` as text: front, side and top views, parts with sizes, parts that do not touch; `render` draws a turntable picture |
