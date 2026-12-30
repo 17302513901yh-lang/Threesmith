@@ -205,7 +205,9 @@ function parseRuleList(raw: string, flag: string): string[] {
 export function buildProgram(): Command {
   const program = new Command("threesmith")
     .description("Makes coding agents better at three.js: version-pinned API lookup, scored review, headless check.")
-    .version(VERSION);
+    .version(VERSION)
+    // so that `assets search` has a --limit and --json of its own beside those of `assets`
+    .enablePositionalOptions();
 
   program
     .command("api")
@@ -1196,7 +1198,6 @@ export function buildProgram(): Command {
   const assets = program
     .command("assets")
     .description("Check every asset path in the code: missing files, wrong capitals, decoder folders, glTF decoders the code never sets up, huge textures, unused files (search and get find free ones)")
-    // search and get have a --limit and --json of their own
     .enablePositionalOptions()
     .argument("[path]", "project directory", ".")
     .option("--limit <n>", "max problems shown", "50")
