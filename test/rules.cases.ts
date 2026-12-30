@@ -572,4 +572,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const material = new THREE.ShaderMaterial({ fog: true, uniforms: { uTime: { value: 0 } }, vertexShader: vs, fragmentShader: fs });\n` },
     quiet: { "a.js": `${T}const material = new THREE.ShaderMaterial({ fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]), vertexShader: vs, fragmentShader: fs });\n` },
   },
+  {
+    id: "normal-map-srgb",
+    fire: { "a.js": `${T}const normals = new THREE.TextureLoader().load('/wall-normal.jpg');\nnormals.colorSpace = THREE.SRGBColorSpace;\nconst wall = new THREE.MeshStandardMaterial({ normalMap: normals });\n` },
+    quiet: { "a.js": `${T}const color = new THREE.TextureLoader().load('/wall.jpg');\ncolor.colorSpace = THREE.SRGBColorSpace;\nconst normals = new THREE.TextureLoader().load('/wall-normal.jpg');\nconst wall = new THREE.MeshStandardMaterial({ map: color, normalMap: normals });\n` },
+  },
 ];
