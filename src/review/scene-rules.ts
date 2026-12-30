@@ -1560,4 +1560,22 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "physical-only-option",
+    category: "correctness",
+    severity: "warn",
+    title: "MeshStandardMaterial with an option only MeshPhysicalMaterial has",
+    message: "transmission, clearcoat, ior, thickness, sheen, iridescence, attenuationColor, specularIntensity, dispersion and anisotropy belong to MeshPhysicalMaterial; three warns that the property is not on MeshStandardMaterial.",
+    fix: "Use new THREE.MeshPhysicalMaterial({ ... }) instead of MeshStandardMaterial (one word).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/new\s+(?:[\w$]+\.)?MeshStandardMaterial\s*\(/g)) {
+          const a = callArgs(f.text, (m.index ?? 0) + m[0].length - 1);
+          if (!a) continue;
+          const arg = f.text.slice(a.start, a.end);
+          if (/\b(?:transmission|clearcoat|ior|thickness|sheen|iridescence|attenuationColor|specularIntensity|dispersion|anisotropy)\s*:/.test(arg)) report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];

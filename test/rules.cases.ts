@@ -532,4 +532,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}function clearLevel() {\n  scene.children.forEach((child) => scene.remove(child));\n}\n` },
     quiet: { "a.js": `${T}function clearLevel() {\n  scene.clear();\n  [...level.children].forEach((child) => level.remove(child));\n  for (let i = level.children.length - 1; i >= 0; i--) level.remove(level.children[i]);\n}\n` },
   },
+  {
+    id: "physical-only-option",
+    fire: { "a.js": `${T}const glass = new THREE.MeshStandardMaterial({ transmission: 1, roughness: 0 });\n` },
+    quiet: { "a.js": `${T}const glass = new THREE.MeshPhysicalMaterial({ transmission: 1, roughness: 0, ior: 1.5 });\nconst wall = new THREE.MeshStandardMaterial({ roughness: 0.8 });\n` },
+  },
 ];
