@@ -542,4 +542,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const start = mesh.position;\nfunction reset() { mesh.position.copy(start); }\nrenderer.setAnimationLoop(() => { mesh.position.x += 0.1; });\n` },
     quiet: { "a.js": `${T}const start = mesh.position.clone();\nfunction reset() { mesh.position.copy(start); }\nconst p = mesh.position;\np.x += 1;\n` },
   },
+  {
+    id: "alphamap-without-transparent",
+    fire: { "a.js": `${T}const leafAlpha = new THREE.TextureLoader().load('/leaf-alpha.png');\nconst leaf = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha });\n` },
+    quiet: { "a.js": `${T}const leafAlpha = new THREE.TextureLoader().load('/leaf-alpha.png');\nconst leaf = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha, alphaTest: 0.5 });\nconst soft = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha, transparent: true });\nconst hashed = new THREE.MeshStandardMaterial({ alphaMap: leafAlpha, alphaHash: true });\n` },
+  },
 ];
