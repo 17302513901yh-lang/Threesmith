@@ -421,6 +421,30 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
     expect(one.stdout.toString()).not.toContain("memory/unmount-renderer:");
   });
 
+  it("rejects an empty api, search or explain query with exit code 2 (#53)", () => {
+    for (const args of [["api", ""], ["api", " "], ["api", "THREE."]]) {
+      const bad = spawnSync("node", ["dist/cli.js", ...args]);
+      expect(bad.status, args.join("|")).toBe(2);
+      expect(bad.stderr.toString(), args.join("|")).toContain("threesmith: give a name to look up, e.g. Mesh or WebGLRenderer.setSize");
+    }
+    const searchEmpty = spawnSync("node", ["dist/cli.js", "search", ""]);
+    expect(searchEmpty.status).toBe(2);
+    expect(searchEmpty.stderr.toString()).toContain("threesmith: give part of a name to search for, e.g. box");
+
+    for (const args of [["explain", ""], ["explain", "   "]]) {
+      const bad = spawnSync("node", ["dist/cli.js", ...args]);
+      expect(bad.status, args.join("|")).toBe(2);
+      expect(bad.stderr.toString(), args.join("|")).toContain("threesmith: give the error text as an argument or on stdin");
+    }
+    const stdinEmpty = spawnSync("node", ["dist/cli.js", "explain"], { input: "  \n" });
+    expect(stdinEmpty.status).toBe(2);
+    expect(stdinEmpty.stderr.toString()).toContain("threesmith: give the error text as an argument or on stdin");
+
+    const api = spawnSync("node", ["dist/cli.js", "api", "Zzzzzzzzz", "--three", THREE_DIR]);
+    expect(api.status).toBe(1);
+    expect(api.stdout.toString()).toContain("`Zzzzzzzzz` is not exported");
+  });
+
   it("rejects invalid model lint budgets and accepts valid ones", () => {
     const robot = "examples/agent-mistakes/public/models/robot.glb";
     const cases: Array<[string, string]> = [
