@@ -552,4 +552,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const glass = new THREE.MeshStandardMaterial({ color: 0x88ccff, opacity: 0.4 });\n` },
     quiet: { "a.js": `${T}const glass = new THREE.MeshStandardMaterial({ color: 0x88ccff, opacity: 0.4, transparent: true });\nconst solid = new THREE.MeshStandardMaterial({ opacity: 1 });\nconst hashed = new THREE.MeshStandardMaterial({ opacity: 0.5, alphaHash: true });\n` },
   },
+  {
+    id: "extrude-amount-option",
+    fire: { "a.js": `${T}const shape = new THREE.Shape();\nconst geometry = new THREE.ExtrudeGeometry(shape, { amount: 5 });\n` },
+    quiet: { "a.js": `${T}const shape = new THREE.Shape();\nconst geometry = new THREE.ExtrudeGeometry(shape, { depth: 5, bevelEnabled: false });\n` },
+  },
 ];
