@@ -93,7 +93,8 @@ main.js:29 warn [clip-action-unused] clipAction() only creates the action; nothi
 ```
 
 Worth knowing: `--compact` prints one line per finding; `--fail-on <severity>` exits 1
-on findings of that severity or worse.
+on findings of that severity or worse; `--watch` prints the review, waits for a save and prints
+what is new and what is fixed since the last time (ignores `node_modules` and `.threesmith`, Ctrl+C stops).
 
 ## fix
 
