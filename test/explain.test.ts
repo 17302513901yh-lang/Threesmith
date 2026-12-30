@@ -226,4 +226,15 @@ ERROR: 0:120: 'assign' : cannot convert from 'const mediump float' to 'out highp
     expect(ids("hello world")).toEqual([]);
   });
 
+  it("explains BatchedMesh limit errors", () => {
+    for (const msg of [
+      "THREE.BatchedMesh: Maximum item count reached.",
+      "THREE.BatchedMesh: Maximum geometry count reached.",
+      "THREE.BatchedMesh: Reserved space request exceeds the maximum buffer size.",
+      'THREE.BatchedMesh: All geometries must consistently have "index".',
+    ]) expect(ids(msg), msg).toEqual(["batchedmesh-limits"]);
+    expect(explain("BatchedMesh: Maximum item count reached.", index)[0]?.fix).toContain("setInstanceCount");
+    expect(ids("hello world")).toEqual([]);
+  });
+
 });

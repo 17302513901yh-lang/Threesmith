@@ -486,6 +486,14 @@ const PATTERNS: Pattern[] = [
     cause: "A GPU buffer keeps the size it was first uploaded with; writing more points or giving an attribute a new array of a different length does not resize it.",
     fix: "Reserve the largest size once and draw fewer vertices with geometry.setDrawRange(0, count), or call geometry.dispose() and create a new geometry (or attribute) with the new size. Resizing the array of an uploaded attribute is not supported.",
   },
+  {
+    id: "batchedmesh-limits",
+    re: /BatchedMesh: (Maximum item count reached|Maximum geometry count reached|Reserved space request exceeds the maximum buffer size|All geometries must consistently have "index")\./,
+    title: "A BatchedMesh ran past the sizes it was created with",
+    cause: "new BatchedMesh(maxInstanceCount, maxVertexCount, maxIndexCount, material) fixes its capacities up front; adding more instances or geometries than those numbers, requesting more space than the buffer holds, or mixing indexed and non-indexed geometries fails.",
+    fix: "Create the BatchedMesh with larger maxima, count or grow the slots with setInstanceCount(...) and setGeometrySize(...), and make every geometry either indexed or non-indexed (add an index, or call geometry.toNonIndexed()).",
+    detail: (m) => `three says: \`${m[1] ?? ""}\`.`,
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
