@@ -557,4 +557,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const shape = new THREE.Shape();\nconst geometry = new THREE.ExtrudeGeometry(shape, { amount: 5 });\n` },
     quiet: { "a.js": `${T}const shape = new THREE.Shape();\nconst geometry = new THREE.ExtrudeGeometry(shape, { depth: 5, bevelEnabled: false });\n` },
   },
+  {
+    id: "color-string-no-hash",
+    fire: { "a.js": `${T}const material = new THREE.MeshStandardMaterial({ color: 'ff0000' });\n` },
+    quiet: { "a.js": `${T}const material = new THREE.MeshStandardMaterial({ color: '#ff0000' });\nconst other = new THREE.MeshStandardMaterial({ color: 'red' });\nconst third = new THREE.Color(0xff0000);\n` },
+  },
 ];

@@ -1666,4 +1666,21 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "color-string-no-hash",
+    category: "correctness",
+    severity: "warn",
+    title: "Color string without #",
+    message: "THREE.Color reads a string without # or 0x as a CSS colour name, warns Unknown color and leaves the colour white.",
+    fix: "Add #: '#ff0000' (or pass the number 0xff0000).",
+    check(ctx, report) {
+      const v = String.raw`(['"])((?:0[xX][0-9a-fA-F]+)|(?:[0-9a-fA-F]{6}))\1`;
+      const res = [
+        new RegExp(String.raw`\b(?:color|emissive|background)\s*:\s*${v}`, "g"),
+        new RegExp(String.raw`new\s+(?:[\w$]+\.)?Color\s*\(\s*${v}`, "g"),
+        new RegExp(String.raw`\.color\s*\.\s*set\s*\(\s*${v}`, "g"),
+      ];
+      for (const f of ctx.three) for (const re of res) for (const m of f.text.matchAll(re)) report(f, m.index ?? 0);
+    },
+  },
 ];
