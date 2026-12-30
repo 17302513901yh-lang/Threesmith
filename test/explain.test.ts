@@ -179,4 +179,13 @@ ERROR: 0:120: 'assign' : cannot convert from 'const mediump float' to 'out highp
     expect(locateCode(dir, "gl_FragColor = vec4(colr, 1.0);")).toBe("src/shader.js:3");
     expect(locateCode(dir, "x")).toBeUndefined();
   });
+  it("explains readRenderTargetPixels errors", () => {
+    const fmt = explain("WebGLRenderer.readRenderTargetPixels: renderTarget is not in RGBA or implementation defined format.", index);
+    expect(fmt.map((e) => e.id)).toEqual(["render-target-pixels"]);
+    expect(fmt[0]?.fix).toContain("RGBAFormat");
+    expect(ids("THREE.WebGLRenderer.readRenderTargetPixelsAsync: renderTarget is not in RGBA or implementation defined format.")).toEqual(["render-target-pixels"]);
+    expect(ids("THREE.WebGLRenderer.readRenderTargetPixelsAsync: requested read bounds are out of range.")).toEqual(["render-target-pixels"]);
+    expect(ids("hello world")).toEqual([]);
+  });
+
 });

@@ -420,6 +420,14 @@ const PATTERNS: Pattern[] = [
     fix: "Run three_fix (pure renames) and three_review; look the new name up with three_api.",
     detail: (m, index) => (m[1] ? where(index, m[1]) : undefined),
   },
+  {
+    id: "render-target-pixels",
+    re: /(?:THREE\.)?WebGLRenderer\.readRenderTargetPixels(?:Async)?: (renderTarget is not in RGBA or implementation defined format|requested read bounds are out of range)\./,
+    title: "readRenderTargetPixels cannot read the target or the bounds",
+    cause: "The target is not in RGBA (or an implementation format), the array type does not fit its type, or x, y, width and height lie outside the target. GPU picking reads one pixel back and meets both.",
+    fix: "Create the target with format: THREE.RGBAFormat and a type that fits the array (UnsignedByteType with Uint8Array), and keep the read inside the target: renderer.readRenderTargetPixels(target, x, y, width, height, buffer). For picking, read a 1x1 pixel under the pointer inside the canvas bounds.",
+    detail: (m) => `three says: \`${m[1] ?? ""}\`.`,
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
