@@ -351,7 +351,7 @@ export function buildProgram(): Command {
     .option("--webgpu", "also enable WebGPU flags (best effort)")
     .option("--browser <name>", `open the page in ${BROWSERS.join(", ")} (WebKit is the engine of Safari)`, "chromium")
     .option("--inspect", "also read the live scene graph and say why objects are not visible (done anyway when the frame is blank)")
-    .option("--steps <json|file>", 'steps before the screenshot, e.g. \'[{"type":"click","selector":"#start"},{"type":"drag","from":[100,100],"to":[300,120]}]\' (types: wait, click, press, drag, wheel, wait-for)')
+    .option("--steps <json|file>", 'steps before the screenshot, e.g. \'[{"type":"click","selector":"#start"},{"type":"drag","from":[100,100],"to":[300,120]}]\' (types: wait, click, press, drag, wheel, wait-for, xr)')
     .option("--ignore <text...>", "console messages containing this text are ignored")
     .option("--seed <n>", "deterministic clock: seed Math.random and pause time, so waits become fixed frames and every run draws the same pixels")
     .option("--fixed-dt <ms>", "deterministic clock: ms per frame (default 16.67)")

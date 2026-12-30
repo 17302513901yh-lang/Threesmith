@@ -1,10 +1,14 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it, vi } from "vitest";
 import { findChromium } from "../src/check/browser.js";
 import { check, parseSteps } from "../src/check/check.js";
 import { play } from "../src/check/play.js";
 import { parsePlaySteps, stepLabel, type PlayStep } from "../src/check/steps.js";
 import { facing, type XrStep } from "../src/check/xr.js";
+import { createServer } from "../src/mcp/server.js";
 import { review } from "../src/review/review.js";
+import { stopSession } from "../src/session/session.js";
 import { gamePage } from "./run-helpers.js";
 
 const have = !!findChromium();
@@ -132,5 +136,25 @@ describe.skipIf(!have)("xr steps, in the page", () => {
     expect(flat.issues).toEqual([]);
     expect(bad.ok).toBe(false);
     expect(bad.issues.map((i) => i.message).join("\n")).toContain("no hands in XR");
+  }, 60_000);
+
+  it("the server takes them in three_check and three_play, and says why an open page cannot", async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await createServer().connect(b);
+    const c = new Client({ name: "test", version: "0" });
+    await c.connect(a);
+    const call = async (name: string, args: Record<string, unknown>): Promise<string> =>
+      ((await c.callTool({ name, arguments: args })) as { content: { text?: string }[] }).content.map((p) => p.text ?? "").join("\n");
+    const { wait, ...page } = PAGE;
+    try {
+      expect(await call("three_check", { ...page, wait, steps: [ENTER, AIM, PRESS], screenshot: false })).toContain("PASS");
+      expect(await call("three_play", { ...page, wait, steps: [ENTER, AIM, PRESS], expect: ["$('button').userData.presses === 1"], screenshot: false })).toContain("PASS");
+      expect(await call("three_check", { ...page, steps: [{ type: "xr", action: "move", part: "nose" }] })).toContain('step 1 (xr): "part" must be "head", "left" or "right"');
+      await call("three_session", { op: "start", name: "xr-test", target: page.target, root: page.root, wait });
+      expect(await call("three_page", { op: "steps", name: "xr-test", steps: [ENTER] })).toContain("xr steps work in three_play and three_check, not in a page that is open already");
+    } finally {
+      await stopSession("xr-test");
+      await c.close();
+    }
   }, 60_000);
 });
