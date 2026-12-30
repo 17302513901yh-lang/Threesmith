@@ -100,7 +100,19 @@ const ascii = useAscii();
 
 /** --seed and --fixed-dt as clock options, checked like the MCP tools check them (clockSettings throws on bad values). */
 function clockFrom(o: { seed?: string; fixedDt?: string }): { seed?: number; fixedDt?: number } {
-  const c = { ...(o.seed !== undefined ? { seed: Number(o.seed) } : {}), ...(o.fixedDt !== undefined ? { fixedDt: Number(o.fixedDt) } : {}) };
+  let seed: number | undefined;
+  if (o.seed !== undefined) {
+    seed = Number(o.seed);
+    if (o.seed.trim() === "" || !Number.isSafeInteger(seed)) throw new Error(`--seed must be a whole number (got "${o.seed}")`);
+  }
+  let fixedDt: number | undefined;
+  if (o.fixedDt !== undefined) {
+    fixedDt = Number(o.fixedDt);
+    if (o.fixedDt.trim() === "" || !Number.isFinite(fixedDt) || fixedDt <= 0 || fixedDt > 1000) {
+      throw new Error(`--fixed-dt must be more than 0 and at most 1000 ms (got "${o.fixedDt}")`);
+    }
+  }
+  const c = { ...(seed !== undefined ? { seed } : {}), ...(fixedDt !== undefined ? { fixedDt } : {}) };
   clockSettings(c);
   return c;
 }
