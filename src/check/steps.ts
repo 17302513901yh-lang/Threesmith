@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core";
+import { levenshtein } from "../api/lookup.js";
 import type { Step } from "./check.js";
 import { advance, framesFor, settle, virtualDt } from "./clock.js";
 
@@ -76,6 +77,47 @@ export function stepLabel(s: PlayStep): string {
 
 const MAX_MS = 60_000;
 
+/** Common ways of typing a browser key name, and the name Playwright expects. */
+const KEY_ALIASES: Record<string, string> = {
+  up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight",
+  spacebar: "Space", space: "Space", esc: "Escape", ctrl: "Control", control: "Control",
+  return: "Enter", enter: "Enter", shift: "Shift", alt: "Alt", option: "Alt", tab: "Tab",
+  backspace: "Backspace", delete: "Delete", del: "Delete", cmd: "Meta", command: "Meta",
+};
+
+/** Browser key names shown as examples and used for close-match suggestions. */
+const KEY_EXAMPLES = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Escape", "Tab", "Backspace", "Delete", "Shift", "Control", "Alt", "Meta", "KeyW", "KeyA"];
+
+/** Closest browser key name for a mistaken one ("up" -> "ArrowUp"), when one is close. */
+export function suggestKey(key: string): string | undefined {
+  const k = key.trim();
+  if (!k) return undefined;
+  const alias = KEY_ALIASES[k.toLowerCase()];
+  if (alias) return alias;
+  let best: string | undefined;
+  let bestDistance = 3;
+  for (const name of KEY_EXAMPLES) {
+    const d = levenshtein(k.toLowerCase(), name.toLowerCase(), 2);
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = name;
+    }
+  }
+  return best;
+}
+
+/** Error for a key Playwright does not know: names the closest browser key and gives examples. */
+export function keyError(key: string): Error {
+  const hint = suggestKey(key);
+  return new Error(`Unknown key: "${key}".${hint ? ` Did you mean "${hint}"?` : ""} Browser key names look like Space, ArrowUp, ArrowDown, Enter, Escape, Shift, Control or KeyW.`);
+}
+
+/** Turns Playwright's bare `Unknown key` into an error with the closest name and examples. */
+export function keyboardError(key: string, e: unknown): unknown {
+  const msg = String((e as Error)?.message ?? e);
+  return /Unknown key/i.test(msg) ? keyError(key) : e;
+}
+
 /** Waits n animation frames; resolves after `fallbackMs` per frame too, so a page without a loop does not hang. */
 export async function waitFrames(page: Page, n: number): Promise<void> {
   const count = Math.max(1, Math.min(Math.round(n), 10_000));
@@ -99,7 +141,11 @@ export async function runStep(page: Page, step: PlayStep): Promise<unknown> {
       else await page.mouse.click(step.x ?? 0, step.y ?? 0);
       return undefined;
     case "press":
-      await page.keyboard.press(step.key);
+      try {
+        await page.keyboard.press(step.key);
+      } catch (e) {
+        throw keyboardError(step.key, e);
+      }
       return undefined;
     case "drag":
       await page.mouse.move(step.from[0], step.from[1]);
@@ -117,7 +163,11 @@ export async function runStep(page: Page, step: PlayStep): Promise<unknown> {
       await waitFrames(page, step.n);
       return undefined;
     case "hold":
-      await page.keyboard.down(step.key);
+      try {
+        await page.keyboard.down(step.key);
+      } catch (e) {
+        throw keyboardError(step.key, e);
+      }
       try {
         await settle(page, Math.min(step.ms, MAX_MS));
       } finally {
