@@ -230,6 +230,11 @@ export const CASES: RuleCase[] = [
     },
   },
   {
+    id: "camera-fov-radians",
+    fire: { "a.js": `${T}const camera = new THREE.PerspectiveCamera(Math.PI / 3, innerWidth / innerHeight, 0.1, 100);\n` },
+    quiet: { "a.js": `${T}const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);\nconst wide = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(1.2), 1, 0.1, 100);\n` },
+  },
+  {
     id: "camera-aspect-fixed",
     fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst camera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);\nrenderer.render(scene, camera);\n` },
     quiet: { "a.js": `${GL}renderer.setSize(512, 512);\nconst camera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);\nconst cam2 = new THREE.PerspectiveCamera(75, 1, 0.1, 100);\nrenderer.render(scene, camera);\nrenderer.render(scene, cam2);\nfunction resize() { cam2.aspect = innerWidth / innerHeight; }\n` },

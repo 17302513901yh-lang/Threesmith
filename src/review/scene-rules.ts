@@ -571,6 +571,26 @@ export const SCENE_RULES: Rule[] = [
     },
   },
   {
+    id: "camera-fov-radians",
+    category: "correctness",
+    severity: "warn",
+    inCode: true,
+    title: "PerspectiveCamera field of view in radians",
+    message: "PerspectiveCamera takes its field of view in degrees. Math.PI / 3 gives a view of about 1°, so the scene can look empty or enormous.",
+    fix: "Pass 60 for a 60° field of view, or convert radians with THREE.MathUtils.radToDeg( fov ).",
+    check(ctx, report) {
+      for (const c of created(ctx, "PerspectiveCamera")) {
+        const args = callArgs(c.f.text, c.f.text.indexOf("(", c.at));
+        if (!args) continue;
+        const fov = splitTop(c.f.text.slice(args.start, args.end))[0]?.text.trim();
+        if (!fov) continue;
+        const radians = /\bMath\s*\.\s*PI\b/.test(fov) && !/\b(?:180\s*\/|radToDeg\s*\()/.test(fov);
+        const value = Number(fov);
+        if (radians || (Number.isFinite(value) && value < 4)) report(c.f, c.at);
+      }
+    },
+  },
+  {
     id: "camera-aspect-fixed",
     category: "correctness",
     severity: "warn",

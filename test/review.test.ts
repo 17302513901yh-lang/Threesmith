@@ -110,6 +110,24 @@ describe("review", () => {
     expect(hits[1]!.fix).toContain("position.set( 1, 0, 0 )");
   });
 
+  it("flags small literals and unconverted Math.PI only in the PerspectiveCamera field of view", () => {
+    const lines = [
+      "import { PerspectiveCamera, MathUtils } from 'three';",
+      "new PerspectiveCamera(1.2, aspect);",
+      "new PerspectiveCamera(Math.min(angle, Math.PI / 2), aspect);",
+      "new PerspectiveCamera(4, Math.PI, 0.1, 100);",
+      "new PerspectiveCamera(angle * 180 / Math.PI, aspect);",
+      "new PerspectiveCamera(MathUtils.radToDeg(Math.PI / 3), aspect);",
+      "new PerspectiveCamera(2 * zoom, aspect);",
+      "new PerspectiveCamera();",
+    ];
+    const r = reviewFiles({ "a.js": lines.join("\n") });
+    const hits = r.findings.filter((f) => f.rule === "camera-fov-radians");
+    expect(hits.map((f) => f.line)).toEqual([2, 3]);
+    expect(hits[0]!.message).toContain("degrees");
+    expect(hits[0]!.fix).toContain("radToDeg");
+  });
+
   it("reports degrees passed to rotateX/Y/Z on objects and geometries", () => {
     const T = "import * as THREE from 'three';\n";
     const lines = [
@@ -572,6 +590,7 @@ describe("no false alarms on three's own addons", () => {
     expect(r.findings.filter((f) => f.rule === "color-components-255")).toEqual([]);
     expect(r.findings.filter((f) => f.rule === "scale-set-one-number")).toEqual([]);
     expect(r.findings.filter((f) => f.rule === "position-set-vector")).toEqual([]);
+    expect(r.findings.filter((f) => f.rule === "camera-fov-radians")).toEqual([]);
   });
 });
 
