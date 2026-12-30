@@ -420,6 +420,13 @@ const PATTERNS: Pattern[] = [
     fix: "Run three_fix (pure renames) and three_review; look the new name up with three_api.",
     detail: (m, index) => (m[1] ? where(index, m[1]) : undefined),
   },
+  {
+    id: "transform-attach-not-in-scene",
+    re: /TransformControls: The attached 3D object must be a part of the scene graph/,
+    title: "TransformControls attached to an object outside the scene",
+    cause: "controls.attach(mesh) ran before scene.add(mesh), or the mesh was removed from the scene without controls.detach().",
+    fix: "Call scene.add(mesh) before controls.attach(mesh), and call controls.detach() before you remove or delete the mesh.",
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {

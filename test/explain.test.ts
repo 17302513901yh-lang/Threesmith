@@ -179,4 +179,10 @@ ERROR: 0:120: 'assign' : cannot convert from 'const mediump float' to 'out highp
     expect(locateCode(dir, "gl_FragColor = vec4(colr, 1.0);")).toBe("src/shader.js:3");
     expect(locateCode(dir, "x")).toBeUndefined();
   });
+  it("explains TransformControls object outside the scene", () => {
+    expect(ids("TransformControls: The attached 3D object must be a part of the scene graph.")).toEqual(["transform-attach-not-in-scene"]);
+    expect(ids("THREE.TransformControls: The attached 3D object must be a part of the scene graph.")).toEqual(["transform-attach-not-in-scene"]);
+    expect(ids("hello world")).toEqual([]);
+  });
+
 });
