@@ -238,6 +238,27 @@ const PATTERNS: Pattern[] = [
     fix: "geometry.computeVertexNormals(), or use an unlit material (MeshBasicNodeMaterial).",
   },
   {
+    id: "tsl-fn-not-invoked",
+    re: /"Fn\(\)" was declared but not invoked|declared but not invoked\. Try calling it like "Fn\(\)/,
+    title: "A TSL Fn() was declared but never called",
+    cause: "Fn(() => { ... }) builds a shader function and returns it; passing that function into a node without calling it leaves the code inside the function out of the shader.",
+    fix: "Call the function that Fn() returns, as in Fn(() => { ... })(), or pass it to another Fn() instead of using its value as a node.",
+  },
+  {
+    id: "tsl-tovar-void",
+    re: /"\.toVar\(\)" can not be used with void type|toVar\(\)"? can not be used with void type/,
+    title: "toVar() called on a value that has no value",
+    cause: "toVar() stores a node in a shader variable, but the expression it is called on returns nothing (void), such as an assign() statement or a function call that returns no value.",
+    fix: "Call toVar() on an expression that returns a value, and keep assign() calls as statements without toVar().",
+  },
+  {
+    id: "tsl-compute-not-node",
+    re: /"\.compute\(\)" expects a "ComputeNode"|compute\(\)"? expects a "ComputeNode"/,
+    title: "compute() given something that is not a ComputeNode",
+    cause: "renderer.compute() (and computeAsync()) runs a ComputeNode on the GPU; it got a plain node or a value that is not wrapped in Fn(...)().compute() or a compute() helper.",
+    fix: "Pass a ComputeNode: wrap the work in Fn(() => { ... })().compute(count), or use the compute() method on a TSL node that creates one.",
+  },
+  {
     id: "include-not-resolved",
     re: /Can not resolve #include <([\w./]+)>/,
     title: "A shader includes a chunk that does not exist",
