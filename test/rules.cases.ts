@@ -492,4 +492,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
     quiet: { "a.js": `${GL}const scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n  renderer.setSize(window.innerWidth, window.innerHeight);\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
   },
+  {
+    id: "frame-rate-lerp",
+    fire: { "a.js": `${T}renderer.setAnimationLoop(() => {\n  camera.position.lerp(target, 0.1);\n  renderer.render(scene, camera);\n});\n` },
+    quiet: { "a.js": `${T}renderer.setAnimationLoop(() => {\n  camera.position.lerp(target, 1 - Math.exp(-6 * delta));\n  camera.position.x = THREE.MathUtils.damp(camera.position.x, 3, 6, delta);\n  renderer.render(scene, camera);\n});\n` },
+  },
 ];
