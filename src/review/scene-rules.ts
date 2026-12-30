@@ -1066,6 +1066,32 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "renderer-canvas-selector",
+    category: "correctness",
+    severity: "error",
+    title: "String passed as renderer canvas option",
+    message: "The renderer `canvas` option takes an HTMLCanvasElement, not a selector string; passing a string throws at runtime.",
+    fix: "Pass the DOM element instead: new THREE.WebGLRenderer({ canvas: document.querySelector('#scene') }).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/new\s+(?:[\w$]+\.)?(WebGLRenderer|WebGPURenderer)\s*\(\s*\{/g)) {
+          const open = (m.index ?? 0) + m[0].length - 1;
+          const close = closeOf(f.text, open);
+          if (close < 0) continue;
+          const body = f.text.slice(open + 1, close);
+          for (const part of splitTop(body)) {
+            const hit = /^\s*canvas\s*:\s*(['"`])/.exec(part.text);
+            if (!hit) continue;
+            const kind = m[1] ?? "WebGLRenderer";
+            report(f, open + 1 + part.at + hit[0].indexOf("canvas"), {
+              fix: `Pass the DOM element instead: new THREE.${kind}({ canvas: document.querySelector('#scene') }).`,
+            });
+          }
+        }
+      }
+    },
+  },
 
   // ---- renamed options and deprecations ----
   {

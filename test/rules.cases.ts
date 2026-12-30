@@ -366,6 +366,11 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const material = new THREE.MeshBasicMaterial({ color: 0xff8800, roughness: 0.5 });\nconst metal = new THREE.MeshBasicMaterial({ metalness: 0.8 });\nconst glow = new THREE.MeshBasicMaterial({ emissive: 0x222222 });\n` },
     quiet: { "a.js": `${T}const material = new THREE.MeshStandardMaterial({ color: 0xff8800, roughness: 0.5 });\nconst flat = new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true });\n` },
   },
+  {
+    id: "renderer-canvas-selector",
+    fire: { "a.js": `${T}const renderer = new THREE.WebGLRenderer({ canvas: '#scene' });\nconst gpu = new THREE.WebGPURenderer({ canvas: "app" });\n` },
+    quiet: { "a.js": `${T}const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#scene') });\nconst other = new THREE.WebGLRenderer({ canvas });\nconst gpu = new THREE.WebGPURenderer({ canvas: document.getElementById('app') });\n` },
+  },
 
   // ---- color ----
   {
