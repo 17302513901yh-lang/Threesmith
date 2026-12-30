@@ -28,7 +28,7 @@ import { formatOptimize, formatValidation, optimizeGltf, validateGltf } from "..
 import { collect } from "../review/source.js";
 import { formatJournal, formatUndo, readJournal, undoJournal, writeFiles } from "../project/journal.js";
 import { checkTypes, formatTypes } from "../types/types.js";
-import { formatErrors, listSessions, pageOp, startSession, stopSession, type PageOp } from "../session/session.js";
+import { formatErrors, listSessions, pageOp, sessionFolder, startSession, stopSession, type PageOp } from "../session/session.js";
 import { LESSON_TOPICS } from "../lessons/types.js";
 import { findLesson, lessonsForError, lessonsForRule, searchLessons, suggestLessonIds, type LessonHit } from "../lessons/search.js";
 import { formatLesson, formatLessonList } from "../lessons/format.js";
@@ -78,7 +78,7 @@ import { capture, formatCapture } from "../check/capture.js";
 import { formatModelCode, modelCode } from "../model/code.js";
 import { publicDirOf } from "../scan/assets.js";
 import { fileAnimations, formatFileAnimations, formatMixers, formatSweep, mixers, playClip, sweep } from "../check/animation.js";
-import { clearTweaks, formatSave, formatSet, formatTweaks, planSave, projectOf, tuneReset, tuneSet, tweaksOf } from "../tune/tune.js";
+import { formatRead, formatSave, formatSet, formatTweaks, planSave, projectOf, tuneRead, tuneReset, tuneSet, tweaksOf, tweaksSaved } from "../tune/tune.js";
 import { formatOutline, live, outline } from "../tsl/tsl.js";
 import { formatLook, look } from "../check/look.js";
 import { AUTO_CHECKS, CLAIM_SHAPES, formatLayout, layout, LayoutSpecError, parseLayoutSpec, type LayoutRule, type LayoutSpec } from "../check/layout.js";
@@ -1681,14 +1681,14 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Tune values in the live page, then write them into the code",
       description:
-        "Change values in the page three_session keeps running and see the result at once, without a reload, then keep them in the code. op set: object (a name from .name, or camera, renderer, scene, fog), prop (intensity, color, position, rotation, scale, fov, toneMappingExposure, material.roughness, material.color, ...), value (a number, true/false, a colour '#ff8800' or 0xff8800, or [x, y, z]); the camera's projection and the material are updated for you. op list shows the tweaks, op reset puts the old values back. op save finds where each value is set in the source (an assignment, a set() call, a constructor argument such as DirectionalLight(color, intensity) or PerspectiveCamera(fov, ...), a material option) and shows the change (dry run); write: true writes it as one undoable step, and a value the code never sets gets one new line after the object is made. Then three_page op reload and three_look.",
+        "Change values in the page three_session keeps running and see the result at once, without a reload, then keep them in the code. op set: object (a name from .name, or camera, renderer, scene, fog), prop (intensity, color, position, rotation, scale, fov, toneMappingExposure, material.roughness, ...), value (a number, true/false, a colour '#ff8800' or 0xff8800, or [x, y, z]). op read: what changed without this tool since the page loaded (a person dragged an object, a GUI panel, the console), with its place in the code; it joins the tweaks. op list shows the tweaks, op reset puts the old values back. op save finds where each value is set in the source (an assignment, a set() call, a constructor argument such as DirectionalLight(color, intensity), a material option) and shows the change (dry run); write: true writes it as one undoable step. A value the code never sets gets one new line after the object is made; one the code calculates is reported, not overwritten. Then three_page op reload and three_look.",
       inputSchema: {
-        op: z.enum(["set", "list", "save", "reset"]),
+        op: z.enum(["set", "read", "list", "save", "reset"]),
         name: z.string().optional().describe("live page name (default main)"),
-        object: z.string().optional().describe("object name, or camera, renderer, scene, fog"),
+        object: z.string().optional().describe("object name, or camera, renderer, scene, fog (read: only this one)"),
         prop: z.string().optional().describe("property path: intensity, color, position, position.y, material.roughness, fov, toneMappingExposure"),
         value: z.union([z.number(), z.boolean(), z.string(), z.array(z.number())]).optional(),
-        path: z.string().optional().describe("project folder for save (default: the folder the live page runs from)"),
+        path: z.string().optional().describe("project folder for save and read (default: the folder the live page runs from)"),
         write: z.boolean().optional().describe("save: write the changes (default: dry run)"),
       },
       annotations: { ...WRITES, openWorldHint: true },
@@ -1703,11 +1703,16 @@ export function createServer(options: ServerOptions = {}): McpServer {
           const r = await tuneSet(name, a.object, a.prop, a.value);
           return text(formatSet(r));
         }
+        if (a.op === "read") {
+          const r = await tuneRead(name, a.object);
+          const folder = a.path ?? sessionFolder(name);
+          return text(formatRead(r, folder ? planSave(projectRootOf(where(folder)), r.tweaks) : undefined));
+        }
         const root = projectRootOf(where(projectOf(name, a.path)));
         const plan = planSave(root, tweaksOf(name));
         if (!a.write) return text(formatSave(plan, undefined), plan.missing.length > 0 && !plan.edits.length);
         const id = plan.files.length ? writeFiles(root, "three_tune", `tune: ${plan.edits.length} value(s)`, plan.files) : 0;
-        if (id) clearTweaks(name);
+        if (id) await tweaksSaved(name);
         return text(formatSave(plan, id), plan.missing.length > 0);
       }),
   );

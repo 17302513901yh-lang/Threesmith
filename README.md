@@ -268,7 +268,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | --- | --- |
 | `three_session` | A page kept open between calls, headless or your own Chrome (`cdp`) with the real GPU |
 | `three_page` | Drive it without reloading: eval, steps, screenshot, inspect, look, `textures` (colour-space and size mistakes), `diff` |
-| `three_tune` | Change a value live (light, colour, camera, exposure, material), then save it where the code sets it, undoable |
+| `three_tune` | Change a value live (light, colour, camera, exposure, material), or `read` what you changed by hand in the page, then save it where the code sets it, undoable |
 | `three_animation` | Clips of a `.glb`; live mixers and why a clip does not play; play, pose and sweep for feet in the floor |
 
 **build** · assets and the deployed output
