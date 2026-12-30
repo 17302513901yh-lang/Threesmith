@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0
+
+This version was built by @Nitjsefnie. Thank you!
+
+- **`check --browser firefox` and `--browser webkit`**, and `browser` in `three_check`, open the page in that browser. The errors of Firefox and WebKit get the same explanations, and each browser keeps its own baselines. Thanks to @Nitjsefnie! (#365)
+- **Steps for thumbs and controllers: `tap`, `swipe`, `pinch` and `gamepad`**, in `play`, `feel` and every command that takes the same steps. On the paused clock they give the same values every time. Thanks to @Nitjsefnie! (#366)
+- **`perf --idle` measures what a page costs when nothing happens**, and what it goes on doing in a hidden tab. Thanks to @Nitjsefnie! (#363, #364)
+
 ## 0.10.0
 
 - **Four new models: `giraffe`, `ferris-wheel`, `telescope` and `skateboard`**, each with named parts that move and sizes in metres. Thanks to @mbogdanov for the first three (#353, #355, #358) and to @SuNeK9 for the skateboard, with trucks that tilt and wheels that spin (#361).
