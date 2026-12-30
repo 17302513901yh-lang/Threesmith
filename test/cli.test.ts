@@ -179,6 +179,8 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
       [["inspect", dir, "--leak", "abc"], '--leak must be a number of 0 or more (got "abc")'],
       [["inspect", dir, "--nodes", "0"], '--nodes must be a whole number of 1 or more (got "0")'],
       [["play", dir, "--width", "abc"], '--width must be a whole number of 1 or more (got "abc")'],
+      [["play", dir, "--wait", "abc"], '--wait must be a whole number of 1 or more (got "abc")'],
+      [["play", dir, "--wait", "0"], '--wait must be a whole number of 1 or more (got "0")'],
       [["play", dir, "--width", ""], '--width must be a whole number of 1 or more (got "")'],
       [["play", dir, "--height", ""], '--height must be a whole number of 1 or more (got "")'],
       [["compare", dir, "--with", "previous", "--tolerance", "abc"], '--tolerance must be a number from 0 to 1 (got "abc")'],
