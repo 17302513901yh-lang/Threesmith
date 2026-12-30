@@ -53,6 +53,19 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
     expect(readFileSync(good).subarray(0, 4).toString("latin1")).toBe("glTF");
   }, 60_000);
 
+  it("model kinds filters by word and suggests when none match (#210)", () => {
+    const all = spawnSync("node", ["dist/cli.js", "model", "kinds"]);
+    expect(all.status).toBe(0);
+    expect(all.stdout.toString()).toContain("house:");
+    const tree = spawnSync("node", ["dist/cli.js", "model", "kinds", "tree"]);
+    expect(tree.status).toBe(0);
+    expect(tree.stdout.toString()).toMatch(/tree: /);
+    expect(tree.stdout.toString()).not.toContain("house:");
+    const none = spawnSync("node", ["dist/cli.js", "model", "kinds", "saleboat"]);
+    expect(none.status).toBe(1);
+    expect(none.stdout.toString()).toMatch(/No kind matches "saleboat".*Did you mean .*sailboat/);
+  }, 30_000);
+
   it("prints version and exit codes", () => {
     expect(execFileSync("node", ["dist/cli.js", "--version"]).toString().trim()).toMatch(/^\d+\.\d+\.\d+/);
     const dir = project({ "a.js": "import * as THREE from 'three';\nnew THREE.Geometry();\n" });

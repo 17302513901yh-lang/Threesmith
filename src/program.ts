@@ -66,6 +66,7 @@ import {
   checkModelSetup,
   formatIdentify,
   formatKinds,
+  formatKindsMatching,
   formatLint,
   formatModelInfo,
   formatModelNeeds,
@@ -855,8 +856,17 @@ export function buildProgram(): Command {
     .action((o: { short?: boolean }) => out(o.short ? SPEC_CHEAT : `${SPEC_HELP}\n\nExample:\n${JSON.stringify(EXAMPLE_SPEC, null, 1)}`));
   model
     .command("kinds")
-    .description("Every ready-made kind with its parameters")
-    .action(() => out(formatKinds()));
+    .description("Every ready-made kind with its parameters, or only those whose name or description has a word")
+    .argument("[word]", "only kinds whose name or description has this word")
+    .action((word?: string) => {
+      if (word === undefined) {
+        out(formatKinds());
+        return;
+      }
+      const r = formatKindsMatching(word);
+      out(r.text);
+      if (!r.found) process.exitCode = 1;
+    });
   model
     .command("recipes")
     .description("The ready-made recipes, or the full spec of one to edit")
