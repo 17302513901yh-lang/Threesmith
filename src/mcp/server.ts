@@ -1143,7 +1143,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         name: z.string().optional().describe("name of the measurement for the comparison (default: the entry file)"),
         save: z.boolean().optional().describe("keep this run for the next comparison (default true)"),
         load: z.boolean().optional().describe("also measure the load: ms to the first non-blank frame, waits on shader compiles, long tasks, bytes per asset type (model, texture, script, wasm)"),
-        idle: z.boolean().optional().describe("instead of measuring: leave the page alone and compare every frame it draws; a page that keeps drawing the same picture (it drains a phone) gets a finding with the numbers"),
+        idle: z.boolean().optional().describe("instead of measuring: leave the page alone and compare every frame it draws; a page that keeps drawing the same picture (it drains a phone) gets a finding with the numbers, and so does one whose timers or drawing go on in a hidden tab"),
         trace: z.boolean().optional().describe("instead of measuring: the draw calls of one frame in order (three object, material, program, triangles, target, GL state set before it), with hints: same geometry + material (instance), one material on many geometries (merge), program ping-pong, redundant state calls"),
         trace_offset: z.number().int().min(0).optional().describe("trace: first draw to list (default 0)"),
         trace_limit: z.number().int().min(1).max(200).optional().describe(`trace: draws to list (default ${TRACE_LIMIT.short}, ${TRACE_LIMIT.full} on the full tier)`),

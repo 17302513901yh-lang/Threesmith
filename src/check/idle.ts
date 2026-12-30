@@ -10,6 +10,8 @@ import { formatIssues, round } from "./util.js";
  * Finds a page that draws while nothing changes: it leaves the page alone and compares the canvas after every frame
  * that drew with the one before. The comparison runs in the page and sees every frame; screenshots now and then would
  * miss a short movement, or a loop that is back at its start. One pixel that changed is movement.
+ * Then it hides the page for the same time, as another tab in front does, and counts what still runs. Headless Chromium
+ * never hides a page, so this is done in the page: the visibility API says hidden, and animation frames stop.
  */
 
 export interface IdleOptions extends PageOptions {
@@ -17,7 +19,7 @@ export interface IdleOptions extends PageOptions {
   wait?: number;
   /** Steps to run first (open a level, close a dialog); not measured. */
   steps?: PlayStep[];
-  /** Seconds to leave the page alone. Default 5. */
+  /** Seconds to leave the page alone, and again to keep it hidden. Default 5. */
   seconds?: number;
   /** Milliseconds run after the steps before measuring. Default 500. */
   warmupMs?: number;
@@ -37,6 +39,8 @@ export interface IdleRaw {
   /** Pixels that changed at least once, over all canvases that were drawn on. */
   changedPixels: number;
   totalPixels: number;
+  /** What ran while the page was hidden: callbacks of setTimeout and setInterval, and tasks that drew with WebGL. */
+  hidden: { timers: number; frames: number };
 }
 
 export interface IdleResult extends IdleRaw {
@@ -48,9 +52,24 @@ export interface IdleResult extends IdleRaw {
   issues: Issue[];
 }
 
+/** Before the page's scripts, so that timers and frames asked for before the page is hidden are seen too. */
+const IDLE_INIT = `(() => {
+  const w = window;
+  const hidden = () => w.__tsIdle && w.__tsIdle.hidden;
+  const raf = w.requestAnimationFrame.bind(w);
+  w.requestAnimationFrame = (cb) => raf((t) => { if (!hidden()) cb(t); });
+  for (const name of ['setTimeout', 'setInterval']) {
+    const f = w[name];
+    w[name] = function (cb, ...rest) {
+      if (typeof cb !== 'function') return f.call(w, cb, ...rest);
+      return f.call(w, function (...args) { const h = hidden(); if (h) h.timers++; return cb.apply(this, args); }, ...rest);
+    };
+  }
+})();`;
+
 const IDLE_START = `(() => {
   const w = window;
-  const I = (w.__tsIdle = { on: true, ticks: 0, frames: 0, repeated: 0, draws: 0, seen: new Map(), restore: [] });
+  const I = (w.__tsIdle = { on: true, ticks: 0, frames: 0, repeated: 0, draws: 0, seen: new Map(), restore: [], hidden: null });
   const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   // after the code that drew has returned, while the drawing buffer still holds the frame
   const read = (canvas, s) => {
@@ -61,7 +80,12 @@ const IDLE_START = `(() => {
     g.drawImage(canvas, 0, 0);
     s.now = { W, H, px: new Uint32Array(g.getImageData(0, 0, W, H).data.buffer) };
   };
+  let counted = false;
   const drew = (canvas) => {
+    if (I.hidden) {
+      if (!counted) { counted = true; I.hidden.frames++; queueMicrotask(() => { counted = false; }); }
+      return;
+    }
     I.draws++;
     let s = I.seen.get(canvas);
     if (!s) I.seen.set(canvas, (s = { pending: false, now: null, last: null, changed: null, count: 0 }));
@@ -98,7 +122,16 @@ const IDLE_START = `(() => {
   }
   const beat = () => { if (!I.on) return; I.ticks++; tick(); w.requestAnimationFrame(beat); };
   w.requestAnimationFrame(beat);
-  I.stop = () => { tick(); I.on = false; for (const f of I.restore) f(); };
+  I.hide = () => {
+    tick();
+    I.on = false;
+    I.hidden = { timers: 0, frames: 0 };
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    w.dispatchEvent(new Event('blur'));
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  };
+  I.stop = () => { for (const f of I.restore) f(); };
 })()`;
 
 const IDLE_STOP = `(() => {
@@ -107,7 +140,7 @@ const IDLE_STOP = `(() => {
   let changedPixels = 0, totalPixels = 0;
   for (const s of I.seen.values()) if (s.last) { changedPixels += s.count; totalPixels += s.last.px.length; }
   delete window.__tsIdle;
-  return { contexts: [...new Set(window.__ts ? window.__ts.contexts : [])], ticks: I.ticks, frames: I.frames, repeated: I.repeated, draws: I.draws, changedPixels, totalPixels };
+  return { contexts: [...new Set(window.__ts ? window.__ts.contexts : [])], ticks: I.ticks, frames: I.frames, repeated: I.repeated, draws: I.draws, changedPixels, totalPixels, hidden: I.hidden };
 })()`;
 
 /** The finding, if the page draws on and on while nothing changes. Pure: tested without a browser. */
@@ -125,9 +158,23 @@ export function idleIssue(raw: IdleRaw, seconds: number): Issue | undefined {
   };
 }
 
+/** The finding, if the page works on while it is hidden. Pure: tested without a browser. */
+export function hiddenIssue({ hidden }: IdleRaw, seconds: number): Issue | undefined {
+  // A timer that was already waiting, or a last picture for the hidden page, is no work that goes on.
+  if (hidden.timers < Math.max(3, 2 * seconds) && hidden.frames < Math.max(2, seconds)) return undefined;
+  return {
+    kind: "hidden-work",
+    severity: "warn",
+    message:
+      `${hidden.timers} timer callbacks ran and ${hidden.frames} frames were drawn in ${seconds} s while the page was hidden: it works on in a tab nobody sees. ` +
+      `A browser stops requestAnimationFrame in a hidden tab, but only slows setTimeout and setInterval down, to about once a second. ` +
+      `Draw from renderer.setAnimationLoop(), and stop the other timers on 'visibilitychange' while document.hidden is true.`,
+  };
+}
+
 export async function idle(opts: IdleOptions): Promise<IdleResult> {
   const seconds = Math.min(Math.max(opts.seconds ?? 5, PERF_SECONDS.min), PERF_SECONDS.max);
-  const o = await openRunPage(opts);
+  const o = await openRunPage({ ...opts, extraInit: [...(opts.extraInit ?? []), IDLE_INIT] });
   let raw: IdleRaw | undefined;
   try {
     if (o.loaded) {
@@ -137,27 +184,29 @@ export async function idle(opts: IdleOptions): Promise<IdleResult> {
         await settle(o.page, opts.warmupMs ?? 500);
         await o.page.evaluate(IDLE_START);
         await settle(o.page, seconds * 1000);
+        await o.page.evaluate("window.__tsIdle.hide()");
+        await o.page.waitForTimeout(seconds * 1000); // timers run in real time, also with a paused clock
         raw = (await o.page.evaluate(IDLE_STOP)) as IdleRaw;
       }
     }
   } finally {
     await o.close();
   }
-  const issue = raw && idleIssue(raw, seconds);
-  if (issue) o.issues.push(issue);
+  for (const issue of raw ? [idleIssue(raw, seconds), hiddenIssue(raw, seconds)] : []) if (issue) o.issues.push(issue);
   return {
     ok: !!raw && !o.issues.some((i) => i.severity === "error"),
     url: o.url,
     seconds,
     measured: !!raw,
-    ...(raw ?? { contexts: [], ticks: 0, frames: 0, repeated: 0, draws: 0, changedPixels: 0, totalPixels: 0 }),
+    ...(raw ?? { contexts: [], ticks: 0, frames: 0, repeated: 0, draws: 0, changedPixels: 0, totalPixels: 0, hidden: { timers: 0, frames: 0 } }),
     issues: o.issues,
   };
 }
 
 export function formatIdle(r: IdleResult): string {
-  const found = r.issues.some((i) => i.kind === "idle-drawing");
-  const out = [`Threesmith idle: ${!r.ok ? "FAIL" : found ? "DRAWS WHILE NOTHING CHANGES" : "OK"} – ${r.url} (left alone for ${r.seconds} s)`];
+  const found = (kind: Issue["kind"]) => r.issues.some((i) => i.kind === kind);
+  const verdict = !r.ok ? "FAIL" : found("idle-drawing") ? "DRAWS WHILE NOTHING CHANGES" : found("hidden-work") ? "WORKS WHILE HIDDEN" : "OK";
+  const out = [`Threesmith idle: ${verdict} – ${r.url} (left alone for ${r.seconds} s)`];
   if (r.measured) {
     if (r.frames) {
       const share = r.changedPixels ? ` (${round((r.changedPixels / r.totalPixels) * 100, 1)}% of the canvas)` : "";
@@ -165,6 +214,7 @@ export function formatIdle(r: IdleResult): string {
     } else if (r.contexts.includes("webgpu")) out.push("Not measured: the page draws with WebGPU, and only WebGL drawing is seen here.");
     else if (!r.contexts.some((c) => c.includes("webgl"))) out.push("Nothing was drawn: the page has no WebGL canvas.");
     else out.push(r.ok ? "Nothing was drawn: the page draws on demand." : "Nothing was drawn.");
+    out.push(`Hidden for ${r.seconds} s: ${r.hidden.timers} timer callback(s) ran, ${r.hidden.frames} frame(s) drawn`);
   }
   out.push(...formatIssues(r.issues));
   if (r.frames) out.push("note: WebGL is rasterized on the CPU here and each frame is read back, so fewer frames are drawn than on a real screen, which asks for 60 a second or more.");

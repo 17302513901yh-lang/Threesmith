@@ -257,7 +257,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | `three_feel` | One input measured against the same run without it: ms until something is seen, share of the picture, when it is over, shake, flash, sound; claims |
 | `three_reference` | The page against a picture it should look like: a score, what differs in light, colour, framing and detail with the fix, a sheet of both |
 | `three_scenario` | Keep a passing play run as a regression test; `ci` runs them and writes JUnit |
-| `three_perf` | Draw calls, triangles, programs and frame times against a budget and the last run, the cost per object, instancing candidates; `load` measures the load, `idle` finds a page that draws while nothing changes, `trace` lists one frame's draw calls |
+| `three_perf` | Draw calls, triangles, programs and frame times against a budget and the last run, the cost per object, instancing candidates; `load` measures the load, `idle` finds a page that draws while nothing changes or works on in a hidden tab, `trace` lists one frame's draw calls |
 | `three_device` | The page as on a phone, tablet or low-end laptop: texture limits, memory budget, pixel ratio, context loss |
 | `three_leaks` | Repeat a cycle and report what grows, down to GPU resources never disposed |
 | `three_compare` | The same page on two three releases, each change with the migration note that explains it; `bisect` finds the release |
