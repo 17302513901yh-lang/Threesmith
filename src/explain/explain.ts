@@ -508,6 +508,13 @@ const PATTERNS: Pattern[] = [
     cause: "Pointer lock needs a user gesture (a click); it also fails inside an iframe without allow=\"pointer-lock\", or right after the player pressed Escape, when the browser blocks an immediate re-lock.",
     fix: "Call controls.lock() inside a click handler, add allow=\"pointer-lock\" to the iframe, and wait for a new click after Escape before calling lock() again.",
   },
+  {
+    id: "transform-attach-not-in-scene",
+    re: /TransformControls: The attached 3D object must be a part of the scene graph/,
+    title: "TransformControls attached to an object outside the scene",
+    cause: "controls.attach(mesh) ran before scene.add(mesh), or the mesh was removed from the scene without controls.detach().",
+    fix: "Call scene.add(mesh) before controls.attach(mesh), and call controls.detach() before you remove or delete the mesh.",
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
