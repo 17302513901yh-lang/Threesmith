@@ -398,6 +398,14 @@ const PATTERNS: Pattern[] = [
     fix: "Play clips on the model they came from, or rename the tracks to the target's node names (THREE.PropertyBinding.sanitizeNodeName).",
   },
   {
+    id: "binding-missing-part",
+    re: /PropertyBinding: Can not bind to (bones|morphTargetInfluences|material(?:\.(?:materials|map))?)/,
+    title: "An animation track targets a skeleton, morph target or material the node lacks",
+    cause: "The clip was made for another kind of object: it moves bones, morph targets or a material, and the object with that name has none. Often the clip plays on the wrong root, or an export step renamed a node.",
+    fix: "Play the clip on the SkinnedMesh, Mesh or root it was authored for, check that the target node has a skeleton, geometry.morphAttributes or material, or remove/retarget the mismatched track.",
+    detail: (m) => `Track tried to bind to \`${m[1]}\`, which the target node does not have.`,
+  },
+  {
     id: "webgl-unavailable",
     re: /Error creating WebGL context|A WebGL context could not be created/,
     title: "No WebGL context",

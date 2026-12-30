@@ -93,6 +93,12 @@ describe("explain", () => {
     expect(ids("KeyframeTrack: Out of order keys.")).toEqual(["keyframe-track-invalid"]);
     expect(ids('THREE.Sprite: "Raycaster.camera" needs to be set in order to raycast against sprites.')).toEqual(["sprite-raycast-no-camera"]);
     expect(ids('Sprite: "Raycaster.camera" needs to be set in order to raycast against sprites.')).toEqual(["sprite-raycast-no-camera"]);
+    expect(ids("PropertyBinding: Can not bind to bones as node does not have a skeleton.")).toEqual(["binding-missing-part"]);
+    expect(ids("PropertyBinding: Can not bind to morphTargetInfluences because node does not have a geometry.")).toEqual(["binding-missing-part"]);
+    expect(ids("PropertyBinding: Can not bind to morphTargetInfluences because node does not have a geometry.morphAttributes.")).toEqual(["binding-missing-part"]);
+    expect(ids("PropertyBinding: Can not bind to material as node does not have a material.")).toEqual(["binding-missing-part"]);
+    expect(ids("PropertyBinding: Can not bind to material.materials as node.material does not have a materials array.")).toEqual(["binding-missing-part"]);
+    expect(ids("PropertyBinding: Can not bind to material.map as node.material does not have a map.")).toEqual(["binding-missing-part"]);
   });
   it("matches the real browser and runtime texts, as captured from Chromium, V8 and three r187", () => {
     // Captured in headless Chromium (SwiftShader WebGL) and Node 22.
