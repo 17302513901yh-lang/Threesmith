@@ -1214,12 +1214,13 @@ export function createServer(options: ServerOptions = {}): McpServer {
   tool(
     "three_compare",
     {
-      title: "Run the page on two three.js releases and compare",
+      title: "Run the page on two three.js releases, or with WebGL and WebGPU, and compare",
       description:
-        "Run the same page headless on two three.js releases (the installed one and `with`: r186, 0.186.1, next, previous, latest, or a folder with a three package; fetched once from npm into $THREESMITH_HOME/three, node_modules is not changed) with the deterministic clock, and compare by meaning: new and gone console errors and warnings, objects lost, hidden or resized, renderer.info, and the pixels with the luminance per object on screen. Each change carries the migration entry that explains it; one that no entry explains is flagged as a probable regression. `bisect` (\"r160..r188\", or a comma list of releases or folders) halves over the releases to the first one where the page changes (until: break counts only new errors and lost objects; `expect` claims as in three_play: the first release where a claim fails). Needs a page that loads three through an import map, node_modules/three, a CDN three@x URL or a copied build file, not a bundle.",
+        "Run the same page headless on two three.js releases (the installed one and `with`; fetched once from npm into $THREESMITH_HOME/three, node_modules is not changed) with the deterministic clock, and compare by meaning: new and gone console errors and warnings, objects lost, hidden or resized, renderer.info, and the pixels with the luminance per object on screen. Each change carries the migration entry that explains it; one that no entry explains is flagged as a probable regression. `renderer: webgpu` instead of `with` runs one release with WebGLRenderer and with WebGPURenderer (what WebGPU does not support comes with file:line, and a fallback to WebGL 2 is named). `bisect` (\"r160..r188\", or a comma list of releases or folders) halves over the releases to the first one where the page changes (until: break counts only new errors and lost objects; `expect`: where a claim fails). Needs a page that loads three through an import map, node_modules/three, a CDN three@x URL or a copied build file, not a bundle.",
       inputSchema: {
         ...pageParams,
-        with: z.string().optional().describe("the release to compare with: r186, 0.186.1, next, previous, latest, or a folder with a three package (needed without bisect)"),
+        with: z.string().optional().describe("the release to compare with: r186, 0.186.1, next, previous, latest, or a folder with a three package (needed without renderer and bisect)"),
+        renderer: z.enum(["webgpu"]).optional().describe("instead of with: compare WebGLRenderer with WebGPURenderer on the base release (r172 or later)"),
         bisect: z.string().optional().describe("a range, r160..r188, or a comma list of releases or folders: the first release where the page changes, breaks, or a claim fails"),
         until: z.enum(["change", "break"]).optional().describe("with bisect: what counts as bad without expect (default change)"),
         expect: z.array(z.string()).optional().describe("with bisect: claims as in three_play (\"window.x === 1 @ end\"); bad = a claim fails"),
@@ -1244,13 +1245,15 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(a.tolerance !== undefined ? { tolerance: a.tolerance } : {}),
         };
         if (a.bisect) {
+          if (a.renderer) throw new Error("bisect looks for a release: use it without renderer");
           const b = await bisect({ ...shared, range: a.bisect.split(",").map((x) => (x.includes("..") ? x : spec(x.trim()))).join(","), ...(a.until ? { until: a.until } : {}), ...(a.expect?.length ? { expect: a.expect } : {}) });
           return text(formatBisect(b), !b.ok);
         }
-        if (!a.with) throw new Error("three_compare needs `with` (the release to compare with), or `bisect` (a range)");
+        if (!a.with && !a.renderer) throw new Error("three_compare needs `with` (the release to compare with), `renderer` (webgpu), or `bisect` (a range)");
         const r = await compare({
           ...pageOpts(a),
-          with: spec(a.with),
+          ...(a.with ? { with: spec(a.with) } : {}),
+          ...(a.renderer ? { renderer: a.renderer } : {}),
           ...(a.base ? { base: spec(a.base) } : {}),
           ...(a.wait !== undefined ? { wait: a.wait } : {}),
           ...(a.steps ? { steps: parsePlaySteps(a.steps) } : {}),
