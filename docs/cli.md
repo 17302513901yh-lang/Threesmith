@@ -549,6 +549,25 @@ load: first frame with something on it at 259 ms (first draw call 115 ms) · DOM
   largest: /node_modules/three/build/three.core.js 1440.2 KB, /node_modules/three/build/three.module.js 643.5 KB, /examples/demo/main.js 1.4 KB, /examples/demo/index.html 0.4 KB, /favicon.ico 0 KB
 ```
 
+`--idle` leaves the page alone for `--seconds` and compares every frame it draws with
+the one before. A page that draws the same picture again and again gets a finding: on a
+phone that is 60 frames a second, and the battery, for nothing. It does not fail the
+run. The demo has a loop, and its cube stands still:
+
+```sh
+threesmith perf examples/demo --root . --seconds 3 --idle
+```
+
+```
+Threesmith idle: DRAWS WHILE NOTHING CHANGES – http://127.0.0.1:5173/examples/demo/index.html (left alone for 3 s)
+104 frame(s) drawn in 3 s with 520 draw and clear call(s), 0 pixel(s) changed, 103 frame(s) the same as the one before
+▲ [idle-drawing] 104 frames drawn in 3 s, 0 pixels changed: the page draws the same picture again and again, which keeps the GPU awake and drains a phone's battery. Draw on demand: call render() once when the scene is ready, and again only when something changes (the 'change' event of the controls, a resize, a model or texture that finished loading, each frame of an animation while it runs). In React Three Fiber: <Canvas frameloop="demand">.
+note: WebGL is rasterized on the CPU here and each frame is read back, so fewer frames are drawn than on a real screen, which asks for 60 a second or more.
+```
+
+One changed pixel in that time counts as movement, and there is no finding. Use `--step`
+to open the view you want to measure. Only WebGL drawing is seen, not WebGPU.
+
 `--trace` measures nothing over time; it lists the draw calls of one frame, with the
 state changed before each one and hints on what to merge or instance
 (`--trace-offset` and `--trace-limit` page through a long list):

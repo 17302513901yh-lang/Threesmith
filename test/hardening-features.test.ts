@@ -15,6 +15,7 @@ import { perf } from "../src/check/perf.js";
 import { play } from "../src/check/play.js";
 import { compileShaders, formatShaders } from "../src/check/shaders.js";
 import { trace } from "../src/check/trace.js";
+import { idle } from "../src/check/idle.js";
 import { chromiumCoder, formatTextureReport, type TextureReport } from "../src/gltf/textures.js";
 import { createServer, TRACE_LIMIT, type ServerOptions } from "../src/mcp/server.js";
 import { checkData } from "../src/mcp/structured.js";
@@ -75,6 +76,7 @@ describe("strict MCP arguments know the new options", () => {
       ["three_check", { target: missing, shaders: true }, /path not found/],
       ["three_perf", { target: missing, load: true, budget: { firstFrameMs: 3000, longTaskMs: 200, blockingMs: 600, shaderMs: 500, loadKb: 8000, scriptKb: 900, modelKb: 4000, textureKb: 3000, requests: 60, calls: 200 } }, /path not found/],
       ["three_perf", { target: missing, trace: true, trace_offset: 40, trace_limit: 200 }, /path not found/],
+      ["three_perf", { target: missing, idle: true, seconds: 1 }, /path not found/],
       ["three_look", { target: missing, overdraw: true }, /path not found/],
       ["three_look", { target: missing, overdraw: 8, expect: ["overdraw avg <= 2.5"] }, /path not found/],
       ["three_play", { target: missing }, /path not found/],
@@ -93,6 +95,7 @@ describe("strict MCP arguments know the new options", () => {
       ["three_check", { target: missing, a11Y: true }, "a11y"],
       ["three_check", { target: missing, shader: true }, "shaders"],
       ["three_perf", { target: missing, loads: true }, "load"],
+      ["three_perf", { target: missing, idel: true }, "idle"],
       ["three_perf", { target: missing, trace: true, trace_limt: 10 }, "trace_limit"],
       ["three_perf", { target: missing, trace: true, traceOffset: 10 }, "trace_offset"],
       ["three_look", { target: missing, overdaw: true }, "overdraw"],
@@ -168,6 +171,7 @@ describe("folders, names and links for the new commands", () => {
       ["check", missing, "--a11y"],
       ["perf", missing, "--load"],
       ["perf", missing, "--trace"],
+      ["perf", missing, "--idle"],
       ["perf", missing, "--budget", "firstFrameMs=3000"],
       ["look", missing, "--overdraw"],
       ["look", missing, "--overdraw", "8"],
@@ -182,6 +186,7 @@ describe("folders, names and links for the new commands", () => {
     await expect(compileShaders({ path: missing })).rejects.toThrow(/^path not found: /);
     await expect(renderModel(join(missing, "x.glb"))).rejects.toThrow(/no such file/);
     await expect(trace({ target: missing })).rejects.toThrow(/^path not found: /);
+    await expect(idle({ target: missing })).rejects.toThrow(/^path not found: /);
     await expect(look({ target: missing, overdraw: true })).rejects.toThrow(/^path not found: /);
     await expect(perf({ target: missing, load: true })).rejects.toThrow(/^path not found: /);
     await expect(check({ target: missing, a11y: true })).rejects.toThrow(/^path not found: /);
@@ -315,6 +320,7 @@ describe.skipIf(!have)("the page limits hold for the probes on the project's pag
     const runs: [string, () => Promise<unknown>][] = [
       ["perf --load", () => perf({ target: dir, load: true, loadBudget: { firstFrameMs: 5000 }, seconds: 1, save: false, ...limits })],
       ["perf --trace", () => trace({ target: dir, ...limits })],
+      ["perf --idle", () => idle({ target: dir, seconds: 1, ...limits })],
       ["look --overdraw", () => look({ target: dir, overdraw: true, wait: 800, ...limits })],
       ["play", () => play({ target: dir, steps: [{ type: "wait", ms: 800 }], screenshot: false, ...limits })],
     ];
