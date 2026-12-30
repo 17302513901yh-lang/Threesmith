@@ -1320,3 +1320,16 @@ writes outside the project: for an agent that only reads a file in your home fol
 
 `mcp` runs the MCP server on stdio, for Claude Code, Codex, Cursor and the rest. See
 the install table in the [README](../README.md#install-in-your-agent).
+
+## completion
+
+Print a completion script for bash, zsh or fish. The script is built from the installed program, so every command,
+subcommand and option completes without being listed by hand.
+
+```sh
+threesmith completion bash >> ~/.bashrc
+threesmith completion zsh > "${fpath[1]}/_threesmith"
+threesmith completion fish > ~/.config/fish/completions/threesmith.fish
+```
+
+Open a new shell (or source the file) after you write it.

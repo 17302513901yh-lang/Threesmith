@@ -96,6 +96,7 @@ import { feel, formatFeel } from "./check/feel.js";
 import { formatReference, reference } from "./check/reference.js";
 import { formatClients, formatSetup, planSetup } from "./setup/setup.js";
 import type { PerfBudget } from "./check/perf.js";
+import { COMPLETION_SHELLS, completionScript, type CompletionShell } from "./completion.js";
 
 const ascii = useAscii();
 
@@ -1391,6 +1392,17 @@ export function buildProgram(): Command {
       }
       const { serveStdio } = await import("./mcp/server.js");
       await serveStdio(options);
+    });
+
+  program
+    .command("completion")
+    .description("Print a shell completion script for bash, zsh or fish")
+    .argument("<shell>", "bash | zsh | fish")
+    .action((shell: string) => {
+      if (!COMPLETION_SHELLS.includes(shell as CompletionShell)) {
+        throw new Error(`unknown shell "${shell}"; use bash, zsh or fish`);
+      }
+      out(completionScript(program, shell as CompletionShell));
     });
 
   return program;
