@@ -575,7 +575,7 @@ export function buildProgram(): Command {
     .option("--json", "JSON output")
     .action(async (target: string, o: { step?: string[]; watch?: string[]; expect?: string[]; wait: string; save?: string; overwrite?: boolean; json?: boolean } & Record<string, string | boolean | undefined>) => {
       const steps = stepsFrom(o.step);
-      const opts: PlayOptions = { ...pageFrom(target, o as never), wait: Number(o.wait), ...(steps ? { steps } : {}), ...(o.watch ? { watch: o.watch } : {}), ...(o.expect ? { expect: o.expect } : {}), ...clockFrom(o as { seed?: string; fixedDt?: string }) };
+      const opts: PlayOptions = { ...pageFrom(target, o as never), wait: positiveInt("--wait", o.wait), ...(steps ? { steps } : {}), ...(o.watch ? { watch: o.watch } : {}), ...(o.expect ? { expect: o.expect } : {}), ...clockFrom(o as { seed?: string; fixedDt?: string }) };
       if (typeof o["sweep"] === "string") {
         if (o.save) throw new Error("--sweep compares runs; use --save without it to keep one as a scenario");
         const s = await sweepPlay(opts, o["sweep"].split(",").filter((x) => x.trim()).map(Number));
