@@ -1181,4 +1181,28 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "opacity-without-transparent",
+    category: "correctness",
+    severity: "warn",
+    title: "opacity below 1 without transparent: true",
+    message: "Without transparent: true the material is drawn in the opaque pass with blending off, so opacity does nothing.",
+    fix: "Add transparent: true to the material options (or use alphaTest for a cutout, alphaHash: true for a stochastic look).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/new\s+(?:[\w$]+\.)?Mesh\w*Material\s*\(/g)) {
+          const a = callArgs(f.text, (m.index ?? 0) + m[0].length - 1);
+          if (!a) continue;
+          const arg = f.text.slice(a.start, a.end);
+          const op = /\bopacity\s*:\s*([0-9]*\.?[0-9]+)\b/.exec(arg);
+          if (!op) continue;
+          if (!(Number(op[1]) < 1)) continue;
+          if (/\btransparent\s*:\s*true|\balphaHash\s*:\s*true/.test(arg)) continue;
+          const name = assignedName(f.text, m.index ?? 0);
+          if (name && new RegExp(String.raw`\b${esc(name)}\s*\.\s*transparent\s*=\s*true`).test(f.text)) continue;
+          report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];

@@ -451,4 +451,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
     quiet: { "a.js": `${GL}const scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n  renderer.setSize(window.innerWidth, window.innerHeight);\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
   },
+  {
+    id: "opacity-without-transparent",
+    fire: { "a.js": `${T}const glass = new THREE.MeshStandardMaterial({ color: 0x88ccff, opacity: 0.4 });\n` },
+    quiet: { "a.js": `${T}const glass = new THREE.MeshStandardMaterial({ color: 0x88ccff, opacity: 0.4, transparent: true });\nconst solid = new THREE.MeshStandardMaterial({ opacity: 1 });\nconst hashed = new THREE.MeshStandardMaterial({ opacity: 0.5, alphaHash: true });\n` },
+  },
 ];
