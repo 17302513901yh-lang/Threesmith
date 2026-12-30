@@ -94,6 +94,21 @@ describe("explain", () => {
     expect(ids('THREE.Sprite: "Raycaster.camera" needs to be set in order to raycast against sprites.')).toEqual(["sprite-raycast-no-camera"]);
     expect(ids('Sprite: "Raycaster.camera" needs to be set in order to raycast against sprites.')).toEqual(["sprite-raycast-no-camera"]);
   });
+  it("explains a second play() on the same Audio object", () => {
+    const [warning] = explain("Audio: Audio is already playing.", index);
+    expect(warning?.id).toBe("audio-already-playing");
+    expect(warning?.fix).toContain("sound.isPlaying");
+    expect(ids("THREE.Audio: Audio is already playing.")).toEqual(["audio-already-playing"]);
+  });
+  it("explains how to control playback at the audio source", () => {
+    const [warning] = explain("Audio: this Audio has no playback control.", index);
+    expect(warning?.id).toBe("audio-no-playback-control");
+    expect(warning?.fix).toContain("element.play()");
+    expect(ids("THREE.Audio: this Audio has no playback control.")).toEqual(["audio-no-playback-control"]);
+  });
+  it("leaves unrelated audio messages unexplained", () => {
+    expect(formatExplanations(explain("Audio: Could not decode the file.", index))).toContain("No known three.js cause");
+  });
   it("matches the real browser and runtime texts, as captured from Chromium, V8 and three r187", () => {
     // Captured in headless Chromium (SwiftShader WebGL) and Node 22.
     const chromium: [string, string][] = [
