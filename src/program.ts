@@ -16,6 +16,7 @@ import { toAscii, useAscii } from "./ascii.js";
 import { formatSearch, levenshtein, lookup, search } from "./api/lookup.js";
 import { check, formatCheck, parseSteps } from "./check/check.js";
 import { ci } from "./ci.js";
+import { formatCiHtml } from "./ci-html.js";
 import { indexFor } from "./core.js";
 import { formatMarkdown, formatText } from "./review/format.js";
 import { formatFix, fix } from "./review/fix.js";
@@ -958,8 +959,9 @@ export function buildProgram(): Command {
     .option("--budget <list>", "also measure the --check page and fail over a limit: frameMs, calls, triangles, textures, geometries, programs, and the load: firstFrameMs, longTaskMs, blockingMs, shaderMs, loadKb, scriptKb, modelKb, textureKb, requests (e.g. firstFrameMs=3000,loadKb=8000,calls=200)")
     .option("--summary <file>", "append the markdown receipt to this file (use $GITHUB_STEP_SUMMARY)")
     .option("--out <file>", "write the markdown receipt to this file")
+    .option("--html <file>", "write the receipt as one HTML page, with the screenshots inlined")
     .option("--json", "JSON output")
-    .action(async (path: string, o: { three?: string; minScore?: string; failOn: string; check?: string; entry: string; root?: string; baseline?: string; updateBaseline?: boolean; wait: string; disable?: string; scenarios: boolean; compare?: string; impact?: string; junit?: string; sarif?: string; summary?: string; out?: string; json?: boolean; budget?: string }) => {
+    .action(async (path: string, o: { three?: string; minScore?: string; failOn: string; check?: string; entry: string; root?: string; baseline?: string; updateBaseline?: boolean; wait: string; disable?: string; scenarios: boolean; compare?: string; impact?: string; junit?: string; sarif?: string; summary?: string; out?: string; html?: string; json?: boolean; budget?: string }) => {
       existingPath(path);
       const ciBudget = o.budget !== undefined ? splitBudget(budgetFrom(o.budget, [...PERF_BUDGET_KEYS, ...LOAD_BUDGET_KEYS])) : undefined;
       if (ciBudget && !o.check) throw new Error("--budget needs --check <target>: the page to measure");
@@ -991,6 +993,10 @@ export function buildProgram(): Command {
       if (o.out) {
         mkdirSync(dirname(o.out), { recursive: true });
         writeFileSync(o.out, r.markdown + "\n");
+      }
+      if (o.html) {
+        mkdirSync(dirname(o.html), { recursive: true });
+        writeFileSync(o.html, formatCiHtml(r));
       }
       out(o.json ? JSON.stringify({ ok: r.ok, reasons: r.reasons, score: r.review.score, counts: r.review.counts }, null, 2) : r.markdown);
       if (!r.ok) process.exitCode = 1;
