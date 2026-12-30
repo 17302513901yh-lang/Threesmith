@@ -451,4 +451,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${GL}renderer.setSize(window.innerWidth, window.innerHeight);\nconst scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
     quiet: { "a.js": `${GL}const scene = new THREE.Scene();\nconst camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\nfunction onWindowResize() {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n  renderer.setSize(window.innerWidth, window.innerHeight);\n}\nwindow.addEventListener("resize", onWindowResize);\nrenderer.setAnimationLoop(() => renderer.render(scene, camera));\n` },
   },
+  {
+    id: "mixer-milliseconds",
+    fire: { "a.js": `${GL}const mixer = new THREE.AnimationMixer(model);\nrenderer.setAnimationLoop((time) => {\n  mixer.update(time);\n  renderer.render(scene, camera);\n});\n` },
+    quiet: { "a.js": `${GL}const mixer = new THREE.AnimationMixer(model);\nconst timer = new THREE.Timer();\nrenderer.setAnimationLoop((time) => {\n  timer.update(time);\n  mixer.update(timer.getDelta());\n  renderer.render(scene, camera);\n});\n`, "b.jsx": `${R3F}function Rig() {\n  const mixer = new THREE.AnimationMixer(model);\n  useFrame((state, delta) => { mixer.update(delta); });\n  return null;\n}\n` },
+  },
 ];
