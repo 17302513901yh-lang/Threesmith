@@ -402,6 +402,25 @@ describe.skipIf(!existsSync("dist/cli.js"))("built cli", () => {
     expect(ciWarn.status).toBe(1);
   });
 
+  it("rejects an invalid lessons --limit and keeps valid limits working (#36)", () => {
+    for (const value of ["abc", "0", "-3", "1.5"]) {
+      const bad = spawnSync("node", ["dist/cli.js", "lessons", "dispose", "--limit", value]);
+      expect(bad.status, value).toBe(2);
+      expect(bad.stderr.toString(), value).toContain(`threesmith: --limit must be a whole number of 1 or more (got "${value}")`);
+    }
+    const badRule = spawnSync("node", ["dist/cli.js", "lessons", "--rule", "compute-face-normals", "--limit", "abc"]);
+    expect(badRule.status).toBe(2);
+    expect(badRule.stderr.toString()).toContain('threesmith: --limit must be a whole number of 1 or more (got "abc")');
+    const badError = spawnSync("node", ["dist/cli.js", "lessons", "--error", "WebGL: INVALID_OPERATION", "--limit", "0"]);
+    expect(badError.status).toBe(2);
+    expect(badError.stderr.toString()).toContain('threesmith: --limit must be a whole number of 1 or more (got "0")');
+
+    const one = spawnSync("node", ["dist/cli.js", "lessons", "dispose", "--limit", "1"]);
+    expect(one.status).toBe(0);
+    expect(one.stdout.toString()).toContain("memory/dispose:");
+    expect(one.stdout.toString()).not.toContain("memory/unmount-renderer:");
+  });
+
   it("rejects invalid model lint budgets and accepts valid ones", () => {
     const robot = "examples/agent-mistakes/public/models/robot.glb";
     const cases: Array<[string, string]> = [
