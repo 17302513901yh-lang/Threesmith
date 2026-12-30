@@ -479,6 +479,13 @@ const PATTERNS: Pattern[] = [
     fix: "Create the target with format: THREE.RGBAFormat and a type that fits the array (UnsignedByteType with Uint8Array), and keep the read inside the target: renderer.readRenderTargetPixels(target, x, y, width, height, buffer). For picking, read a 1x1 pixel under the pointer inside the canvas bounds.",
     detail: (m) => `three says: \`${m[1] ?? ""}\`.`,
   },
+  {
+    id: "buffer-resized",
+    re: /BufferGeometry: Buffer size too small for points data|WebGLAttributes: The size of the buffer attribute's array buffer does not match the original size/,
+    title: "A geometry buffer changed size after upload",
+    cause: "A GPU buffer keeps the size it was first uploaded with; writing more points or giving an attribute a new array of a different length does not resize it.",
+    fix: "Reserve the largest size once and draw fewer vertices with geometry.setDrawRange(0, count), or call geometry.dispose() and create a new geometry (or attribute) with the new size. Resizing the array of an uploaded attribute is not supported.",
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
