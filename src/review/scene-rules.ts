@@ -1181,4 +1181,24 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+
+  // ---- loader return values ----
+  {
+    id: "loader-return-value",
+    category: "correctness",
+    severity: "error",
+    title: "Loader.load() return value used as the model",
+    message: "GLTFLoader, FBXLoader, OBJLoader, STLLoader, PLYLoader and FontLoader load() return nothing; the model arrives in the callback (or use loadAsync).",
+    fix: "Use the callback: loader.load( '/robot.glb', ( gltf ) => { scene.add( gltf.scene ); } ); or await loader.loadAsync( '/robot.glb' ).",
+    check(ctx, report) {
+      const VOID_LOADERS = "GLTFLoader|FBXLoader|OBJLoader|STLLoader|PLYLoader|FontLoader";
+      for (const f of ctx.three) {
+        const text = f.text;
+        const loaderNames = new Set(created({ ...ctx, three: [f] }, VOID_LOADERS).flatMap((c) => (c.name ? [c.name] : [])));
+        const recv = [...loaderNames].map(esc).concat(String.raw`new\s+(?:[\w$]+\.)?(?:${VOID_LOADERS})\s*\([^)]*\)`).join("|");
+        const re = new RegExp(String.raw`(?:=|\breturn)\s*(?:await\s+)?(?:${recv})\s*\.\s*load\s*\(`, "g");
+        for (const m of text.matchAll(re)) report(f, m.index ?? 0);
+      }
+    },
+  },
 ];
