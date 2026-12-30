@@ -14,6 +14,7 @@ import { dirname } from "node:path";
 import { Command } from "commander";
 import { toAscii, useAscii } from "./ascii.js";
 import { formatSearch, levenshtein, lookup, search } from "./api/lookup.js";
+import { BROWSERS } from "./check/browser.js";
 import { check, formatCheck, parseSteps } from "./check/check.js";
 import { ci } from "./ci.js";
 import { formatCiHtml } from "./ci-html.js";
@@ -348,6 +349,7 @@ export function buildProgram(): Command {
     .option("--update-baseline", "overwrite the baseline with this run")
     .option("--tolerance <ratio>", "share of changed pixels that fails the baseline", "0.005")
     .option("--webgpu", "also enable WebGPU flags (best effort)")
+    .option("--browser <name>", `open the page in ${BROWSERS.join(", ")} (WebKit is the engine of Safari)`, "chromium")
     .option("--inspect", "also read the live scene graph and say why objects are not visible (done anyway when the frame is blank)")
     .option("--steps <json|file>", 'steps before the screenshot, e.g. \'[{"type":"click","selector":"#start"},{"type":"drag","from":[100,100],"to":[300,120]}]\' (types: wait, click, press, drag, wheel, wait-for)')
     .option("--ignore <text...>", "console messages containing this text are ignored")
@@ -356,7 +358,7 @@ export function buildProgram(): Command {
     .option("--a11y", "also check canvas accessibility: a text alternative, motion with prefers-reduced-motion, keyboard reach (never fails the check)")
     .option("--shaders", "no page run: compile every ShaderMaterial / RawShaderMaterial string in the source (target: project folder or a file) with the installed three and map errors to file:line")
     .option("--json", "JSON output")
-    .action(async (target: string, o: { entry: string; root?: string; wait: string; width: string; height: string; baseline?: string; updateBaseline?: boolean; tolerance: string; webgpu?: boolean; inspect?: boolean; steps?: string; ignore?: string[]; seed?: string; fixedDt?: string; shaders?: boolean; a11y?: boolean; json?: boolean }) => {
+    .action(async (target: string, o: { entry: string; root?: string; wait: string; width: string; height: string; baseline?: string; updateBaseline?: boolean; tolerance: string; webgpu?: boolean; browser: string; inspect?: boolean; steps?: string; ignore?: string[]; seed?: string; fixedDt?: string; shaders?: boolean; a11y?: boolean; json?: boolean }) => {
       if (o.shaders) {
         existingPath(target);
         const sr = await compileShaders({ path: target });
@@ -368,7 +370,10 @@ export function buildProgram(): Command {
       const width = positiveInt("--width", o.width);
       const height = positiveInt("--height", o.height);
       const tolerance = numberBetween("--tolerance", o.tolerance, 0, 1);
+      const browser = BROWSERS.find((b) => b === o.browser);
+      if (!browser) throw new Error(`--browser must be one of ${BROWSERS.join(", ")} (got "${o.browser}")`);
       const r = await check({
+        browser,
         ...(o.inspect ? { inspect: true } : {}),
         ...(o.steps ? { steps: parseSteps(o.steps.trim().startsWith("[") ? o.steps : readFileSync(o.steps, "utf8")) } : {}),
         target,

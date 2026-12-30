@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import type { Browser } from "playwright-core";
 
 /** Chromium flags that give a working software WebGL 2 in a headless CI runner. */
 export const WEBGL_ARGS = [
@@ -54,6 +55,21 @@ function findPlaywrightChromium(): string | undefined {
     }
   }
   return undefined;
+}
+
+/** What `check` can open a page in. Every other page tool runs in Chromium. */
+export const BROWSERS = ["chromium", "firefox", "webkit"] as const;
+export type BrowserName = (typeof BROWSERS)[number];
+
+/** Starts headless Firefox or WebKit, as Playwright installs them. */
+export async function launchOther(pw: Awaited<ReturnType<typeof loadPlaywright>>, name: Exclude<BrowserName, "chromium">): Promise<Browser> {
+  try {
+    // headless Firefox refuses every WebGL context without this
+    return await pw[name].launch({ headless: true, ...(name === "firefox" ? { firefoxUserPrefs: { "webgl.force-enabled": true } } : {}) });
+  } catch (e) {
+    const why = /Executable doesn't exist/.test(String(e)) ? "is not installed" : /missing dependencies/.test(String(e)) ? "misses libraries of the system" : undefined;
+    throw why ? new Error(`Playwright's ${name} ${why}. Install it: npx playwright-core install --with-deps ${name}`) : e;
+  }
 }
 
 export async function loadPlaywright(): Promise<typeof import("playwright-core")> {

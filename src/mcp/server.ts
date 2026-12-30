@@ -6,6 +6,7 @@ import { z } from "zod";
 import { breathe, withSignal } from "../abort.js";
 import { levenshtein } from "../api/lookup.js";
 import { formatSearch, lookup, search } from "../api/lookup.js";
+import { BROWSERS } from "../check/browser.js";
 import { check, formatCheck, parseSteps } from "../check/check.js";
 import { formatScene } from "../check/inspect.js";
 import { explain, formatExplanations } from "../explain/explain.js";
@@ -695,6 +696,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         update_baseline: z.boolean().optional(),
         tolerance: z.number().min(0).max(1).optional(),
         webgpu: z.boolean().optional(),
+        browser: z.enum(BROWSERS).optional().describe("open the page in this browser (default chromium); webkit is the engine of Safari. Each browser has its own baselines"),
         inspect: z.boolean().optional().describe("Also read the live scene graph and say why objects are not visible (done anyway when the frame is blank)."),
         steps: stepSchema,
         ignore: z.array(z.string()).optional().describe("console messages containing this text are ignored"),
@@ -725,6 +727,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           ...(a.update_baseline ? { updateBaseline: true } : {}),
           ...(a.tolerance !== undefined ? { tolerance: a.tolerance } : {}),
           ...(a.webgpu ? { webgpu: true } : {}),
+          ...(a.browser ? { browser: a.browser } : {}),
           ...(a.inspect ? { inspect: true } : {}),
           ...(a.steps ? { steps: parseSteps(JSON.stringify(a.steps)) } : {}),
           ...(a.ignore ? { ignore: a.ignore } : {}),
