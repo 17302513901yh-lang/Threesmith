@@ -82,6 +82,8 @@ import {
   viewModel,
 } from "./model/index.js";
 import { formatCompact } from "./review/compact.js";
+import { formatDelta, reviewDelta } from "./review/delta.js";
+import { createWatchRunner, watchFiles } from "./review/watch.js";
 import { join, relative, resolve } from "node:path";
 import { statSync } from "node:fs";
 import { basename } from "node:path";
@@ -224,11 +226,28 @@ export function buildProgram(): Command {
     .option("--min-score <n>", "exit 1 when the score is lower")
     .option("--fail-on <severity>", "exit 1 on findings of this severity or worse: error | warn | info | none", "none")
     .option("--disable <rules>", "comma separated rule ids to skip")
+    .option("--watch", "review again when a saved file changes, with what is new and fixed (Ctrl+C stops)")
     .action(
-      (path: string, o: { three?: string; json?: boolean; markdown?: boolean; sarif?: string; compact?: boolean; limit: string; minScore?: string; failOn: string; disable?: string }) => {
+      (path: string, o: { three?: string; json?: boolean; markdown?: boolean; sarif?: string; compact?: boolean; limit: string; minScore?: string; failOn: string; disable?: string; watch?: boolean }) => {
         existingPath(path);
         const limit = positiveInt("--limit", o.limit);
         const disable = o.disable ? parseRuleList(o.disable, "--disable") : undefined;
+        if (o.watch) {
+          const root = projectRootOf(statSync(path).isDirectory() ? path : join(path, ".."));
+          const run = (first: boolean): void => {
+            const { review: r } = applyFeedback(review({ path, ...(o.three ? { three: o.three } : {}), ...(disable ? { disable } : {}) }));
+            const delta = reviewDelta(root, r);
+            if (first) out(o.json ? JSON.stringify(r, null, 2) : formatText(r, { limit }));
+            else out(formatCompact(r, { headerOnly: true }) + "\n" + formatDelta(delta, { cap: limit }));
+          };
+          run(true);
+          const stop = watchFiles(root, createWatchRunner(() => run(false)));
+          process.on("SIGINT", () => {
+            stop();
+            process.exit(0);
+          });
+          return;
+        }
         const { review: r, learned } = applyFeedback(review({ path, ...(o.three ? { three: o.three } : {}), ...(disable ? { disable } : {}) }));
         const note = formatLearned(learned);
         if (note && !o.json) process.stderr.write(note + "\n");
