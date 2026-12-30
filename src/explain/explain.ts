@@ -420,6 +420,13 @@ const PATTERNS: Pattern[] = [
     fix: "Run three_fix (pure renames) and three_review; look the new name up with three_api.",
     detail: (m, index) => (m[1] ? where(index, m[1]) : undefined),
   },
+  {
+    id: "compute-tangents-failed",
+    re: /computeTangents\(\) failed\. Missing required attributes \(index, position, normal or uv\)/,
+    title: "computeTangents() needs an index, positions, normals and uvs",
+    cause: "BufferGeometry.computeTangents() reads all four attributes: a serialized or hand-built geometry has no index or no normals, or the model has no uvs.",
+    fix: "Give the geometry an index with mergeVertices(geometry) from 'three/addons/utils/BufferGeometryUtils.js', call geometry.computeVertexNormals() for normals, and make sure a uv attribute exists (it must come from the model or the geometry that made it; it cannot be made up).",
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {

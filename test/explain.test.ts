@@ -179,4 +179,9 @@ ERROR: 0:120: 'assign' : cannot convert from 'const mediump float' to 'out highp
     expect(locateCode(dir, "gl_FragColor = vec4(colr, 1.0);")).toBe("src/shader.js:3");
     expect(locateCode(dir, "x")).toBeUndefined();
   });
+  it("explains computeTangents() missing attributes", () => {
+    expect(ids("BufferGeometry: .computeTangents() failed. Missing required attributes (index, position, normal or uv)")).toEqual(["compute-tangents-failed"]);
+    expect(ids("hello world")).toEqual([]);
+  });
+
 });
