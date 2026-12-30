@@ -353,6 +353,11 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const m = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 3 });\n` },
     quiet: { "a.js": `${T}import { LineMaterial } from 'three/addons/lines/LineMaterial.js';\nconst m = new LineMaterial({ linewidth: 3 });\nconst b = new THREE.LineBasicMaterial({ linewidth: 1 });\n` },
   },
+  {
+    id: "renderer-canvas-selector",
+    fire: { "a.js": `${T}const renderer = new THREE.WebGLRenderer({ canvas: '#scene' });\nconst gpu = new THREE.WebGPURenderer({ canvas: "app" });\n` },
+    quiet: { "a.js": `${T}const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#scene') });\nconst other = new THREE.WebGLRenderer({ canvas });\nconst gpu = new THREE.WebGPURenderer({ canvas: document.getElementById('app') });\n` },
+  },
 
   // ---- color ----
   {
