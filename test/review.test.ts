@@ -144,6 +144,11 @@ describe("review", () => {
     expect(ids(reviewFiles({ "a.js": `${T}${quiet}\n` }))).not.toContain("rotation-degrees");
   });
 
+  it("reports a multiline array argument on the lookAt call line", () => {
+    const code = "import * as THREE from 'three';\nconst camera = new THREE.PerspectiveCamera();\ncamera.lookAt(\n  [1, 2, 3],\n);\n";
+    expect(reviewFiles({ "a.js": code }).findings).toMatchObject([{ rule: "lookat-array", line: 3 }]);
+  });
+
   it("resize-no-renderer-size stays quiet for a helper setSize, a composer, R3F and a camera-only helper", () => {
     const T = "import * as THREE from 'three';\nconst renderer = new THREE.WebGLRenderer();\n";
     const cam = "const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\n";
@@ -524,6 +529,7 @@ describe("no false alarms on three's own addons", () => {
     const r = review({ path: "node_modules/three/examples/jsm" });
     expect(r.threeFiles).toBeGreaterThan(100);
     expect(r.findings.filter((f) => f.rule === "unknown-symbol")).toEqual([]);
+    expect(r.findings.filter((f) => f.rule === "lookat-array")).toEqual([]);
     expect(r.findings.filter((f) => f.rule === "color-components-255")).toEqual([]);
     expect(r.findings.filter((f) => f.rule === "scale-set-one-number")).toEqual([]);
   });
