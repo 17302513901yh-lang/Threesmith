@@ -1007,6 +1007,33 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "basic-material-lit-option",
+    category: "correctness",
+    severity: "warn",
+    title: "Lit material option on MeshBasicMaterial",
+    message: "MeshBasicMaterial ignores lights, so `roughness`, `metalness` and `emissive` are not valid options and have no effect.",
+    fix: "Use THREE.MeshStandardMaterial if the surface should react to light, or drop the option from MeshBasicMaterial.",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/new\s+(?:[\w$]+\.)?MeshBasicMaterial\s*\(\s*\{/g)) {
+          const open = (m.index ?? 0) + m[0].length - 1;
+          const close = closeOf(f.text, open);
+          if (close < 0) continue;
+          const body = f.text.slice(open + 1, close);
+          for (const part of splitTop(body)) {
+            const hit = /^\s*(roughness|metalness|emissive)\s*:/.exec(part.text);
+            if (!hit) continue;
+            const opt = hit[1] as string;
+            report(f, open + 1 + part.at + hit[0].indexOf(opt), {
+              message: `MeshBasicMaterial ignores lights and has no \`${opt}\` property; three logs a warning and ignores it.`,
+              fix: `Use THREE.MeshStandardMaterial if you want \`${opt}\` to react to light, or remove \`${opt}\` from MeshBasicMaterial.`,
+            });
+          }
+        }
+      }
+    },
+  },
 
   // ---- renamed options and deprecations ----
   {
