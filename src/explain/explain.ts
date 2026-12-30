@@ -494,6 +494,13 @@ const PATTERNS: Pattern[] = [
     fix: "Create the BatchedMesh with larger maxima, count or grow the slots with setInstanceCount(...) and setGeometrySize(...), and make every geometry either indexed or non-indexed (add an index, or call geometry.toNonIndexed()).",
     detail: (m) => `three says: \`${m[1] ?? ""}\`.`,
   },
+  {
+    id: "compute-tangents-failed",
+    re: /computeTangents\(\) failed\. Missing required attributes \(index, position, normal or uv\)/,
+    title: "computeTangents() needs an index, positions, normals and uvs",
+    cause: "BufferGeometry.computeTangents() reads all four attributes: a serialized or hand-built geometry has no index or no normals, or the model has no uvs.",
+    fix: "Give the geometry an index with mergeVertices(geometry) from 'three/addons/utils/BufferGeometryUtils.js', call geometry.computeVertexNormals() for normals, and make sure a uv attribute exists (it must come from the model or the geometry that made it; it cannot be made up).",
+  },
 ];
 
 export function explain(message: string, index?: ApiIndex): Explanation[] {
