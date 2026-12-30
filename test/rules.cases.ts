@@ -627,4 +627,14 @@ window.addEventListener("click", (e) => {
       "a.js": `${T}const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);\ncamera.near = 0.5;\naddEventListener('wheel', () => {\n  camera.zoom += 0.1;\n  camera.updateProjectionMatrix();\n});\nconst settings = { zoom: 1 };\nsettings.zoom = 2;\n`,
     },
   },
+  // ---- cameras ----
+  {
+    id: "shadow-camera-not-updated",
+    fire: {
+      "a.js": `${T}const sun = new THREE.DirectionalLight();\naddEventListener('click', () => {\n  sun.shadow.camera.left = -50;\n  sun.shadow.camera.right = 50;\n});\n`,
+    },
+    quiet: {
+      "a.js": `${T}const sun = new THREE.DirectionalLight();\nsun.shadow.camera.left = -50;\naddEventListener('click', () => {\n  sun.shadow.camera.right = 50;\n  sun.shadow.camera.updateProjectionMatrix();\n});\n`,
+    },
+  },
 ];
