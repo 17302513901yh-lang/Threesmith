@@ -1181,4 +1181,35 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "video-texture-autoplay",
+    category: "correctness",
+    severity: "warn",
+    title: "VideoTexture auto-plays a video without muted and playsInline",
+    message: "Browsers block a video with sound that starts by itself, and iPhones open it full screen, so the texture stays black.",
+    fix: "Before video.play(): video.muted = true; video.playsInline = true; (or call play() inside a click handler).",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        const text = f.text;
+        for (const m of text.matchAll(/\b(?:const|let|var)\s+([\w$]+)\s*=\s*document\s*\.\s*createElement\s*\(\s*['"]video['"]\s*\)/g)) {
+          const name = m[1] as string;
+          const tex = new RegExp(String.raw`new\s+(?:[\w$]+\.)?VideoTexture\s*\(\s*${esc(name)}\b`).exec(text);
+          if (!tex) continue;
+          const plays = [...text.matchAll(new RegExp(String.raw`\b${esc(name)}\s*\.\s*play\s*\(\s*\)`, "g"))];
+          if (!plays.length) continue;
+          const handlers: { start: number; end: number }[] = [];
+          for (const h of text.matchAll(/addEventListener\s*\(/g)) {
+            const open = (h.index ?? 0) + h[0].length - 1;
+            const close = closeOf(text, open);
+            if (close > 0) handlers.push({ start: open, end: close });
+          }
+          const inHandler = (at: number) => handlers.some((h) => at > h.start && at < h.end);
+          if (!plays.some((p) => !inHandler(p.index ?? 0))) continue;
+          const muted = new RegExp(String.raw`\b${esc(name)}\s*\.\s*muted\s*=\s*true`).test(text) || /setAttribute\s*\(\s*['"]muted['"]/.test(text);
+          const inline = new RegExp(String.raw`\b${esc(name)}\s*\.\s*playsInline\s*=\s*true`).test(text) || /setAttribute\s*\(\s*['"]playsinline['"]/.test(text);
+          if (!muted || !inline) report(f, tex.index ?? 0);
+        }
+      }
+    },
+  },
 ];
