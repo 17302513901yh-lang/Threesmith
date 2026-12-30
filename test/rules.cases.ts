@@ -587,4 +587,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const canvas = document.createElement('canvas');\ncanvas.getContext('2d').fillRect(0, 0, 10, 10);\nconst label = new THREE.CanvasTexture(canvas);\nconst material = new THREE.MeshBasicMaterial({ map: label });\n` },
     quiet: { "a.js": `${T}const canvas = document.createElement('canvas');\ncanvas.getContext('2d').fillRect(0, 0, 10, 10);\nconst label = new THREE.CanvasTexture(canvas);\nlabel.colorSpace = THREE.SRGBColorSpace;\nconst material = new THREE.MeshBasicMaterial({ map: label });\nconst data = new THREE.CanvasTexture(canvas);\nconst m2 = new THREE.MeshBasicMaterial({ roughnessMap: data });\n` },
   },
+  {
+    id: "video-texture-autoplay",
+    fire: { "a.js": `${T}const video = document.createElement('video');\nvideo.src = '/intro.mp4';\nvideo.play();\nconst screen = new THREE.VideoTexture(video);\nscreen.colorSpace = THREE.SRGBColorSpace;\n` },
+    quiet: { "a.js": `${T}const video = document.createElement('video');\nvideo.src = '/intro.mp4';\nvideo.muted = true;\nvideo.playsInline = true;\nvideo.play();\nconst screen = new THREE.VideoTexture(video);\nscreen.colorSpace = THREE.SRGBColorSpace;\n` },
+  },
 ];
