@@ -582,4 +582,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}const tiles = new THREE.TextureLoader().load('/tiles.jpg');\ntiles.colorSpace = THREE.SRGBColorSpace;\ntiles.repeat.set(4, 4);\n` },
     quiet: { "a.js": `${T}const tiles = new THREE.TextureLoader().load('/tiles.jpg');\ntiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;\ntiles.repeat.set(4, 4);\nconst atlas = new THREE.TextureLoader().load('/atlas.jpg');\natlas.repeat.set(0.25, 0.25);\n` },
   },
+  {
+    id: "canvas-texture-color-space",
+    fire: { "a.js": `${T}const canvas = document.createElement('canvas');\ncanvas.getContext('2d').fillRect(0, 0, 10, 10);\nconst label = new THREE.CanvasTexture(canvas);\nconst material = new THREE.MeshBasicMaterial({ map: label });\n` },
+    quiet: { "a.js": `${T}const canvas = document.createElement('canvas');\ncanvas.getContext('2d').fillRect(0, 0, 10, 10);\nconst label = new THREE.CanvasTexture(canvas);\nlabel.colorSpace = THREE.SRGBColorSpace;\nconst material = new THREE.MeshBasicMaterial({ map: label });\nconst data = new THREE.CanvasTexture(canvas);\nconst m2 = new THREE.MeshBasicMaterial({ roughnessMap: data });\n` },
+  },
 ];
