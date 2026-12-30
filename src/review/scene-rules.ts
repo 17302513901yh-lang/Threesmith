@@ -1181,4 +1181,21 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "normal-map-srgb",
+    category: "color",
+    severity: "warn",
+    title: "A data map with SRGBColorSpace",
+    message: "Normal, roughness, metalness, AO, displacement and bump maps hold numbers, not colours; SRGBColorSpace makes three convert them, so lighting looks wrong.",
+    fix: "Leave data maps at THREE.NoColorSpace; only colour maps (map, emissiveMap) get SRGBColorSpace.",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/\b(?:normalMap|roughnessMap|metalnessMap|aoMap|displacementMap|bumpMap)\s*:\s*([\w$]+)/g)) {
+          const e = esc(m[1] as string);
+          const re = new RegExp(String.raw`\b${e}\s*\.\s*colorSpace\s*=\s*(?:THREE\s*\.\s*)?SRGBColorSpace`, "g");
+          for (const c of f.text.matchAll(re)) report(f, c.index ?? 0);
+        }
+      }
+    },
+  },
 ];

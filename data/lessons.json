@@ -359,6 +359,9 @@
       "symptom": "Lighting on a textured model looks wrong: bumps point the wrong way, surfaces are too shiny or too rough.",
       "cause": "Data maps hold numbers, not colors. Marking them SRGBColorSpace makes three convert them, which changes the values.",
       "fix": "Leave normalMap, roughnessMap, metalnessMap, aoMap, displacementMap and alphaMap at NoColorSpace; only color maps get SRGBColorSpace.",
+      "rules": [
+        "normal-map-srgb"
+      ],
       "tags": [
         "normal map",
         "roughness",
