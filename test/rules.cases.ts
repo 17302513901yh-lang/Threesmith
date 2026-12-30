@@ -522,4 +522,9 @@ window.addEventListener("click", (e) => {
     fire: { "a.js": `${T}import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';\nconst composer = new EffectComposer(renderer);\ncomposer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 1, 0.4, 0.8));\ncomposer.addPass(new OutputPass());\n` },
     quiet: { "a.js": `${T}import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';\nconst composer = new EffectComposer(renderer);\ncomposer.addPass(new RenderPass(scene, camera));\ncomposer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 1, 0.4, 0.8));\ncomposer.addPass(new OutputPass());\n` },
   },
+  {
+    id: "screenshot-empty",
+    fire: { "a.js": `${T}const renderer = new THREE.WebGLRenderer();\nbutton.addEventListener('click', () => {\n  const url = renderer.domElement.toDataURL('image/png');\n  save(url);\n});\n` },
+    quiet: { "a.js": `${T}const renderer = new THREE.WebGLRenderer();\nbutton.addEventListener('click', () => {\n  renderer.render(scene, camera);\n  const url = renderer.domElement.toDataURL('image/png');\n  save(url);\n});\n` },
+  },
 ];
