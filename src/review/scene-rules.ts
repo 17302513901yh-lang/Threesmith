@@ -1181,4 +1181,28 @@ export const SCENE_RULES: Rule[] = [
       }
     },
   },
+  {
+    id: "extrude-amount-option",
+    category: "correctness",
+    severity: "warn",
+    title: "ExtrudeGeometry option amount does not exist",
+    message: "ExtrudeGeometry has no amount option (that is the ExtrudeGeometry of other libraries); it reads depth, so the shape gets the default depth of 1.",
+    fix: "Use depth: 5 instead of amount: 5.",
+    check(ctx, report) {
+      for (const f of ctx.three) {
+        for (const m of f.text.matchAll(/new\s+(?:[\w$]+\.)?ExtrudeGeometry\s*\(/g)) {
+          const a = callArgs(f.text, (m.index ?? 0) + m[0].length - 1);
+          if (!a) continue;
+          const parts = splitTop(f.text.slice(a.start, a.end));
+          if (parts.length < 2) continue;
+          const opt = (parts[1]?.text ?? "").trim();
+          if (/\bamount\s*:/.test(opt)) { report(f, m.index ?? 0); continue; }
+          const idm = /^([\w$]+)$/.exec(opt);
+          if (!idm) continue;
+          const decl = new RegExp(String.raw`\b(?:const|let|var)\s+${esc(idm[1] as string)}\s*(?::[^=]{0,60})?=\s*\{([\s\S]*?)\}`).exec(f.text);
+          if (decl && /\bamount\s*:/.test(decl[1] ?? "")) report(f, m.index ?? 0);
+        }
+      }
+    },
+  },
 ];
