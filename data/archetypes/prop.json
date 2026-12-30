@@ -3940,5 +3940,121 @@
   "pitfalls": [
    "Sink the base a little into the ground so it does not seem to float, and keep one node per stone so they can be scattered."
   ]
+ },
+ {
+  "id": "prop.telescope",
+  "name": "telescope",
+  "description": "An optical telescope: a tube with a lens and an eyepiece on a tripod mount that can aim up and down.",
+  "aliases": [
+   "telescope",
+   "telescopes",
+   "spyglass",
+   "monocular",
+   "refractor",
+   "telescoop",
+   "sterrenkijker"
+  ],
+  "extends": "prop",
+  "parts": [
+   {
+    "name": "Tripod",
+    "role": "structure",
+    "required": true,
+    "count": 1,
+    "aliases": [
+     "tripod",
+     "stand"
+    ]
+   },
+   {
+    "name": "Leg",
+    "role": "leg",
+    "required": true,
+    "count": 3,
+    "aliases": [
+     "leg",
+     "legs",
+     "tripod leg"
+    ]
+   },
+   {
+    "name": "Mount",
+    "role": "support",
+    "required": true,
+    "count": 1,
+    "aliases": [
+     "mount",
+     "yoke",
+     "mount head"
+    ]
+   },
+   {
+    "name": "Tube",
+    "role": "body",
+    "required": true,
+    "count": 1,
+    "moves": [
+     {
+      "kind": "pitch",
+      "axis": "x"
+     }
+    ],
+    "pivot": "center",
+    "aliases": [
+     "tube",
+     "barrel",
+     "optical tube",
+     "ota"
+    ]
+   },
+   {
+    "name": "Lens",
+    "role": "lens",
+    "required": false,
+    "count": 1,
+    "aliases": [
+     "lens",
+     "objective",
+     "objective lens"
+    ]
+   },
+   {
+    "name": "Eyepiece",
+    "role": "eyepiece",
+    "required": false,
+    "count": 1,
+    "aliases": [
+     "eyepiece",
+     "ocular"
+    ]
+   }
+  ],
+  "scale": {
+   "length": [
+    0.5,
+    2.2
+   ],
+   "width": [
+    0.4,
+    1.2
+   ],
+   "height": [
+    0.8,
+    2.2
+   ],
+   "source": "general knowledge: small telescopes from a desktop 0.5 m tube on a tripod to a 1.5 m refractor, not a standard",
+   "confidence": "C"
+  },
+  "conventions": [
+   "A telescope stands on its tripod legs on y = 0, its tube aimed towards +Z and up by the tilt angle."
+  ],
+  "anticipate": [
+   "The tube as its own node pivoting at its centre (the x axis) so the mount can aim it.",
+   "Lens at the front and eyepiece at the back of the tube along z."
+  ],
+  "pitfalls": [
+   "A tube whose origin is at one end swings into the ground when aimed up.",
+   "Legs that splay too far look unstable; keep them inside the tripod footprint."
+  ]
  }
 ]
