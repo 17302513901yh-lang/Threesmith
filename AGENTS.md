@@ -43,6 +43,10 @@ node dist/cli.js --help
   translate becomes a TODO comment and a placeholder), `appearance.ts` the measured "will look different" notes, `write.ts` the exact rewrites (`rewrite` in the data, applied
   after the `three_fix` renames; pure, the caller writes through the journal), `format.ts` prints it. Every
   fixture in `test/fixtures/migrate/` has its expected plan in `test/migrate.test.ts`.
+- `src/assets/`: `three_asset_search` (`threesmith assets search` and `get`). `library.ts` asks Poly Haven and ambientCG,
+  picks the files a page needs and says which material property each map belongs in; `unzip.ts` reads the zip files of
+  ambientCG on Node's zlib. Pure but for the network and the kept list: the caller writes through the journal. The
+  tests answer `fetch` from saved answers of both APIs.
 - `src/decoders/decoders.ts`: `three_decoders`. Which models need Draco, KTX2 or meshopt, how the code points each
   loader at its files, the served files hashed against the installed three's `examples/jsm/libs`, and the plan: the
   copies and the code patch (pure; the caller writes through the journal). `test/gltf-helpers.ts` makes the

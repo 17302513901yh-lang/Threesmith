@@ -22,8 +22,9 @@ import { formatRender, renderModel, RENDER_LIMITS } from "../model/render.js";
 import { applyFeedback, formatLearned, recordFeedback } from "../learn/feedback.js";
 import { formatTriage, triage } from "../doctor/triage.js";
 import { formatProjectMap, projectRootOf, scanProject } from "../scan/scan.js";
+import { ASSET_KINDS, ASSET_SOURCES, assetFolder, downloadAsset, formatAssetSearch, formatFreeAsset, freeAsset, searchFreeAssets } from "../assets/library.js";
 import { checkAssets, formatAssets } from "../scan/assets.js";
-import { decoderWrites, decodersBroken, formatDecoders, planDecoders } from "../decoders/decoders.js";
+import { decoderWrites, decodersBroken, formatDecoders, planDecoders, servedFolder } from "../decoders/decoders.js";
 import { formatOptimize, formatValidation, optimizeGltf, validateGltf } from "../gltf/gltf.js";
 import { collect } from "../review/source.js";
 import { formatJournal, formatUndo, readJournal, undoJournal, writeFiles } from "../project/journal.js";
@@ -596,6 +597,42 @@ export function createServer(options: ServerOptions = {}): McpServer {
         const root = projectRootOf(where(path));
         const r = checkAssets(root, collect(root).files);
         return text(formatAssets(r, { limit: limit ?? (tier === "short" ? 20 : 100) }), r.problems.some((p) => p.severity === "error"));
+      }),
+  );
+
+  tool(
+    "three_asset_search",
+    {
+      title: "Find free textures, HDRs and models",
+      description:
+        "Real files instead of an invented texture URL: search Poly Haven and ambientCG, two free CC0 libraries, for textures, HDR environment maps and models. With `query` (English words, e.g. 'wood floor'): one entry per asset with its id, licence, size, page and download address. With `id` (e.g. polyhaven:wood_floor): the files it would save, each texture with the material property it belongs in; write: true downloads them, checks them and saves them in the served folder as one undoable step. Needs the network and sends only the search words or the id; when a source cannot be reached the answer says so. For parametric low-poly models made on this machine use three_model_library.",
+      inputSchema: {
+        query: z.string().optional().describe("what to search for, English words"),
+        id: z.string().optional().describe("one asset from a search, e.g. polyhaven:wood_floor or ambientcg:WoodFloor051"),
+        type: z.enum(ASSET_KINDS).optional().describe("only this kind"),
+        source: z.enum(ASSET_SOURCES).optional().describe("only this library"),
+        resolution: z.string().optional().describe("1k (default), 2k, 4k, ...; 1k is right for most web pages"),
+        limit: z.number().int().min(1).max(20).optional().describe("results per source (default 5)"),
+        out: z.string().optional().describe("with `id`: folder to save in, relative to the project (default: textures/<name>, hdri or models/<name> in the served folder)"),
+        write: z.boolean().optional().describe("with `id`: download and save the files; default false only lists them"),
+        path: pathParam,
+      },
+      annotations: { ...WRITES, openWorldHint: true },
+    },
+    async ({ query, id, type, source, resolution, limit, out, write, path }) =>
+      guard(async () => {
+        if ((query === undefined) === (id === undefined)) return failure("give either `query` (search) or `id` (one asset)");
+        if (id === undefined) {
+          if (write) return failure("`write: true` needs the `id` of an asset from a search");
+          return text(formatAssetSearch(await searchFreeAssets(query!, { ...(type ? { kind: type } : {}), ...(source ? { source } : {}), ...(resolution ? { resolution } : {}), ...(limit ? { limit } : {}) })));
+        }
+        const root = projectRootOf(where(path));
+        const asset = await freeAsset(id, resolution);
+        const dir = out ?? assetFolder(asset, servedFolder(root));
+        if (!write) return text(formatFreeAsset(asset, dir));
+        const files = await downloadAsset(asset);
+        const journal = writeFiles(root, "three_asset_search", `${asset.id} ${asset.resolution}`, files.map((f) => ({ file: `${dir}/${f.name}`, data: f.data })));
+        return text(formatFreeAsset(asset, dir, { files, journal }));
       }),
   );
 

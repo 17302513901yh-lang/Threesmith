@@ -204,7 +204,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 - **Tool sets.** `--tools core` loads 18 tools; add `run`, `live`, `build`, `model` when you need them, or name single
   tools. A tool list the client pays for in every turn stays small. The server instructions only ever name tools
   that are loaded.
-- **Lean mode.** `--lean` offers two tools instead of 48: `three` runs any tool by name
+- **Lean mode.** `--lean` offers two tools instead of 49: `three` runs any tool by name
   (`{"tool": "review", "args": {"only_new": true}}`) and `three_help` gives a tool's parameters when they are needed.
   Same tools, same results, same read-only refusals; the tool list drops from about 26,900 to about 3,000 tokens
   (estimated at 4 characters per token; `threesmith mcp --stats` prints the numbers for your options).
@@ -219,7 +219,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
   with `three_lesson_add` come back under the same error. `three_dream` looks back at past sessions and proposes
   project hints and lesson changes, each with its evidence. Only hashes, counters and scrubbed text, on this machine.
 
-## The 48 tools
+## The 49 tools
 
 **core** · read files, answer, fix
 
@@ -276,6 +276,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | Tool | What it does |
 | --- | --- |
 | `three_assets` | Every asset path resolved like the dev server and the host: missing files, wrong capitals, decoders, huge textures |
+| `three_asset_search` | Free CC0 textures, HDRs and models at Poly Haven and ambientCG: licence, size and address, then saved in the project with the material slot of each map, undoable |
 | `three_decoders` | Draco, KTX2 and meshopt wired with the decoder files of the installed three, undoable |
 | `three_gltf` | Khronos validation, and gltf-transform optimisation with before-and-after numbers, textures resized and re-encoded as WebP or KTX2 (optional packages) |
 | `three_build` | Run the build, check the output (copies of three, bytes per three import, assets, sub-path URLs) and open the built page |
