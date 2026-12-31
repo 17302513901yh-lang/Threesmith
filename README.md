@@ -253,7 +253,7 @@ the doctor, fix in its order) and `threesmith-<skill>` for each skill (`debug`, 
 | `three_look` | The frame as numbers per object: share, place, cut, hidden by what, too dark; claims, an annotated screenshot, and `overdraw` (layers per pixel) |
 | `three_layout` | Is the world built right: what floats, is sunk, cuts through another object, z-fights or is far off its real size, each with the move that fixes it; layout claims (`Crate on Table`, `Robot faces camera`, `Tree height 4..12`) from a spec file for CI |
 | `three_capture` | Frames 1/fps apart on a virtual clock: a contact sheet, still scenes and pops, an `.mp4` with ffmpeg |
-| `three_play` | Steps (click, press, drag, touch, gamepad, frames, until), watched values and claims judged frame by frame, raycasts timed; `seed` makes runs repeatable, `sweep` finds what depends on the frame rate |
+| `three_play` | Steps (click, press, drag, touch, gamepad, an emulated XR headset, frames, until), watched values and claims judged frame by frame, raycasts timed; `seed` makes runs repeatable, `sweep` finds what depends on the frame rate |
 | `three_feel` | One input measured against the same run without it: ms until something is seen, share of the picture, when it is over, shake, flash, sound; claims |
 | `three_reference` | The page against a picture it should look like: a score, what differs in light, colour, framing and detail with the fix, a sheet of both |
 | `three_scenario` | Keep a passing play run as a regression test; `ci` runs them and writes JUnit |
@@ -380,6 +380,9 @@ CI: `threesmith ci --check dist --compare previous --impact origin/main --junit 
   `functions` (MIT) for `optimize`, with `draco3dgltf` (Google Draco, Apache-2.0) for Draco and `meshoptimizer` (MIT)
   for meshopt and simplification. Threesmith does not bundle them; their licences apply when you install them.
   `optimize` also resizes textures (`texture_max`, `texture_pot`) and re-encodes them as WebP in headless Chromium or as KTX2 with a `toktx`/`basisu` binary on PATH, with the file bytes and estimated GPU memory per texture.
+
+- **Optional package for `xr` steps**: `iwer` (Meta's Immersive Web Emulation Runtime, MIT), the emulated headset, loaded
+  only when a run has such a step.
 
 ## FAQ
 

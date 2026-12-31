@@ -4,7 +4,7 @@ One real example and its output for each command, in the order of `threesmith --
 Run from the repository root, after `npm ci && npm run build`; `node dist/cli.js` is
 the same as `threesmith`.
 
-Four projects are used, so every reader can repeat each command:
+Five projects are used, so every reader can repeat each command:
 
 - `examples/agent-mistakes` — a small project full of typical mistakes. The commands
   that diagnose a project run on it, so you see real findings.
@@ -14,6 +14,7 @@ Four projects are used, so every reader can repeat each command:
   (`layout` runs on it; `examples/layout-mistakes-fixed` is the same scene fixed).
 - `examples/game-mistakes` — a small game with a clean console that answers late, runs at the speed of
   the screen and does not look like its picture (`reference`, `feel`, `play --sweep`; see [games.md](games.md)).
+- `examples/xr-button` — a button that a controller presses in VR (`play` with a headset).
 
 The outputs below are real, run against three r187. Long outputs are cut to the first
 10 to 15 lines, marked with `...`. Ports (`127.0.0.1:5173`) and frame timings change
@@ -523,6 +524,39 @@ The page gets real touch and pointer events, and opens as on a device with a tou
 the page unless the canvas has `touch-action: none`. The buttons are A, B, X, Y, LB, RB, LT, RT, Back, Start, LS, RS, Up,
 Down, Left and Right, in the standard mapping. The gamepad connects just before its first step. `check --steps` has none
 of these.
+
+### A headset
+
+`play`, `check` and every other command that takes steps can put on an emulated headset with two controllers, a Quest 3.
+It needs the optional package `iwer` (`npm install -D iwer`).
+
+```sh
+threesmith play examples/xr-button --root . --step '[{"type":"xr","action":"enter"},{"type":"xr","action":"move","part":"right","position":[0.4,1,-0.3],"look":[0,1.4,-1.5]},{"type":"xr","action":"press"}]' --expect "$('button').userData.presses === 1 @ end"
+```
+
+```
+Threesmith play: PASS – http://127.0.0.1:5173/examples/xr-button/index.html
+3 steps in 1599 ms, 60 frames · three r187 · last frame 4 draw calls, 28 triangles
+steps:
+    1 xr enter  @27ms f2
+    2 xr move right 0.4,1,-0.3 looking at 0,1.4,-1.5  @1035ms f42
+    3 xr press right trigger 100ms  @1281ms f49
+claims: all 1 hold
+  ok   $('button').userData.presses === 1 @ end  -> held ($('button').userData.presses was 1)
+...
+screenshot: examples/xr-button/.threesmith/play.png
+```
+
+| Step | What it does |
+| --- | --- |
+| `{"type":"xr","action":"enter"}` | clicks the button of three's `VRButton`, `ARButton` or `XRButton`, or `"selector":"#vr"`, and waits until the session draws |
+| `{"type":"xr","action":"move","part":"head","position":[0,1.6,-1],"look":[0,1.4,-3]}` | puts the `head`, or the `left` or `right` controller, at a place and turns it to a point; what you leave out stays |
+| `{"type":"xr","action":"press","hand":"right","button":"trigger","ms":100}` | holds the `trigger` or the `squeeze` of a controller, then lets go; these are the defaults |
+| `{"type":"xr","action":"exit"}` | ends the session |
+
+Places are in metres from the floor where the session starts: x to the right, y up, -z ahead. An error that is only
+thrown in XR is reported like any other. In such a run the page sees the browser of a Quest (`navigator.userAgent`).
+A page that is open already (`three_page`) takes no `xr` step: the headset has to be there before the page loads.
 
 ## scenario
 
