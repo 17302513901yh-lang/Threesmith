@@ -4,8 +4,11 @@ import { blankness, diff } from "./diff.js";
 import { decodePng, encodePng } from "./png.js";
 import type { Explanation } from "../explain/explain.js";
 import { PageStuckError, openPage } from "./page.js";
+import type { BrowserName } from "./browser.js";
 import { assertFileName, assertNoLinks, insideDir } from "../project/names.js";
+import { inputNeeds } from "./input.js";
 import { runStep } from "./steps.js";
+import { checkXrStep, type XrStep } from "./xr.js";
 import { settle } from "./clock.js";
 import { formatIssues } from "./util.js";
 import { A11Y_INIT, a11yProbe, formatA11y, type A11yReport } from "./a11y.js";
@@ -23,8 +26,10 @@ export interface CheckOptions {
   height?: number;
   /** Milliseconds to let the scene run before the screenshot. Default 2000. */
   wait?: number;
-  /** Also try WebGPU (best effort). */
+  /** Also try WebGPU (best effort, Chromium only). */
   webgpu?: boolean;
+  /** The browser to open the page in. Default chromium. */
+  browser?: BrowserName;
   /** Baseline name; compares to .threesmith/baselines/<name>.png. */
   baseline?: string;
   updateBaseline?: boolean;
@@ -34,7 +39,7 @@ export interface CheckOptions {
   threshold?: number;
   /** Where baselines and diffs live. Default <folder>/.threesmith. */
   stateDir?: string;
-  /** Steps to run (click, press, drag, wheel, wait) after the scene has started and before the screenshot. */
+  /** Steps to run (click, press, drag, wheel, wait, xr) after the scene has started and before the screenshot. */
   steps?: Step[];
   /** Read the live scene graph and diagnose why objects are not visible. Done anyway when the frame is blank. */
   inspect?: boolean;
@@ -62,15 +67,23 @@ export type Step =
   | { type: "press"; key: string }
   | { type: "drag"; from: [number, number]; to: [number, number] }
   | { type: "wheel"; deltaY: number }
-  | { type: "wait-for"; selector: string; timeout?: number };
+  | { type: "wait-for"; selector: string; timeout?: number }
+  | XrStep;
 
 export function parseSteps(input: string): Step[] {
   const data = JSON.parse(input) as unknown;
   if (!Array.isArray(data)) throw new Error("steps must be a JSON array");
-  const types = new Set(["wait", "click", "press", "drag", "wheel", "wait-for"]);
-  for (const s of data) {
+  const types = new Set(["wait", "click", "press", "drag", "wheel", "wait-for", "xr"]);
+  for (const [i, s] of data.entries()) {
     if (!s || typeof s !== "object" || !types.has((s as { type?: string }).type ?? "")) {
       throw new Error(`unknown step ${JSON.stringify(s)}; types: ${[...types].join(", ")}`);
+    }
+    if ((s as { type: string }).type === "xr") {
+      try {
+        checkXrStep(s);
+      } catch (e) {
+        throw new Error(`step ${i + 1} (xr): ${(e as Error).message}`);
+      }
     }
   }
   return data as Step[];
@@ -86,6 +99,8 @@ export type IssueKind =
   | "context-lost"
   | "blank"
   | "no-frames"
+  | "idle-drawing"
+  | "hidden-work"
   | "video"
   | "baseline-diff"
   | "baseline-size"
@@ -127,6 +142,8 @@ export interface CheckResult {
     /** The GPU behind it: the WebGL renderer string or the WebGPU adapter (vendor, architecture), or null. */
     adapter: string | null;
   };
+  /** The browser and its version ("firefox 162.0.1"), when it is not Chromium. */
+  browser?: string;
   screenshot?: string;
   scene?: SceneReport;
   baseline?: { name: string; status: "created" | "updated" | "match" | "diff" | "size" | "missing"; ratio?: number; diffImage?: string };
@@ -203,7 +220,10 @@ export const INIT = `(() => {
 
 export async function check(opts: CheckOptions): Promise<CheckResult> {
   if (opts.baseline !== undefined) assertFileName(opts.baseline, "the baseline name");
-  const opened = await openPage({ ...opts, init: [INIT, INSPECT_INIT, ...(opts.a11y ? [A11Y_INIT] : [])] });
+  const other = opts.browser === "chromium" ? undefined : opts.browser;
+  if (other && opts.webgpu) throw new Error(`webgpu works in Chromium only, not in ${other}: leave one of the two out`);
+  const needs = await inputNeeds(opts.steps ?? []);
+  const opened = await openPage({ ...opts, init: [INIT, INSPECT_INIT, ...(opts.a11y ? [A11Y_INIT] : []), ...needs.init] });
   const { page, url, issues } = opened;
   const stateDir = opened.stateDir;
   const result: CheckResult = {
@@ -212,6 +232,7 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
     issues,
     stats: { canvases: 0, contexts: [], frames: 0, threeRevision: null, dominantColor: 0, webgpuAdapter: null, backend: "none", adapter: null },
   };
+  if (other) result.browser = `${other} ${opened.browser.version()}`;
   try {
     if (!opened.loaded) return result;
     await settle(page, opts.wait ?? 2000);
@@ -257,7 +278,9 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
     }
 
     const usesGpu = stats.contexts.some((c) => c.startsWith("webgl") || c === "webgpu");
-    if (!stats.canvases) issues.push({ kind: "no-canvas", severity: "error", message: "The page has no <canvas>; the scene never attached its renderer." });
+    const canDraw = !other || usesGpu || (await page.evaluate(`!!document.createElement("canvas").getContext("webgl2")`));
+    if (!canDraw) issues.push({ kind: "no-webgl", severity: "error", message: `${result.browser} has no WebGL 2 on this machine, so this run says nothing about the page.${other === "firefox" && process.platform === "linux" && !process.env["DISPLAY"] ? " Firefox on Linux needs a display, also a virtual one: put xvfb-run in front of the command." : " It needs a graphics driver of the system."}` });
+    else if (!stats.canvases) issues.push({ kind: "no-canvas", severity: "error", message: "The page has no <canvas>; the scene never attached its renderer." });
     else if (!usesGpu) issues.push({ kind: "no-webgl", severity: "error", message: "A canvas exists but no WebGL/WebGPU context was created on it." });
     if (stats.lost) issues.push({ kind: "context-lost", severity: "error", message: `The WebGL context was lost ${stats.lost} time(s).` });
     if (stats.canvases && stats.frames === 0 && !issues.some((i) => i.kind === "page-error")) {
@@ -315,7 +338,9 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
     }
 
     if (opts.baseline) {
-      const file = insideDir(join(stateDir, "baselines"), "the baseline", `${opts.baseline}.png`);
+      // each browser draws its own pixels, so each has its own baselines
+      const own = other ? [other] : [];
+      const file = insideDir(join(stateDir, "baselines", ...own), "the baseline", `${opts.baseline}.png`);
       assertNoLinks(stateDir, file, "the baseline");
       const baseline: NonNullable<CheckResult["baseline"]> = { name: opts.baseline, status: "match" };
       result.baseline = baseline;
@@ -338,7 +363,7 @@ export async function check(opts: CheckOptions): Promise<CheckResult> {
           issues.push({ kind: "baseline-size", severity: "error", message: `Screenshot is ${img.width}x${img.height}, baseline is ${expected.width}x${expected.height}.` });
         } else if (d.ratio > (opts.tolerance ?? 0.005)) {
           baseline.status = "diff";
-          const diffPath = insideDir(join(stateDir, "diff"), "the baseline diff", `${opts.baseline}.png`);
+          const diffPath = insideDir(join(stateDir, "diff", ...own), "the baseline diff", `${opts.baseline}.png`);
           assertNoLinks(stateDir, diffPath, "the baseline diff");
           mkdirSync(dirname(diffPath), { recursive: true });
           if (d.image) writeFileSync(diffPath, encodePng(d.image));
@@ -388,6 +413,7 @@ export function formatCheck(r: CheckResult): string {
   const out = [`Threesmith check: ${r.ok ? "PASS" : "FAIL"} – ${r.url}`];
   const s = r.stats;
   out.push(`canvases ${s.canvases} · contexts ${s.contexts.join(",") || "none"} · frames ${s.frames} · three ${s.threeRevision ? "r" + s.threeRevision : "?"}`);
+  if (r.browser) out.push(`browser ${r.browser}`);
   out.push(`backend ${formatBackend(s.backend)}${s.adapter ? ` · adapter ${s.adapter}` : ""}`);
   out.push(...formatIssues(r.issues));
   if (r.scene) out.push("", formatScene(r.scene, { maxNodes: 40 }));

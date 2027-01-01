@@ -15,6 +15,7 @@ import { perf } from "../src/check/perf.js";
 import { play } from "../src/check/play.js";
 import { compileShaders, formatShaders } from "../src/check/shaders.js";
 import { trace } from "../src/check/trace.js";
+import { idle } from "../src/check/idle.js";
 import { chromiumCoder, formatTextureReport, type TextureReport } from "../src/gltf/textures.js";
 import { createServer, TRACE_LIMIT, type ServerOptions } from "../src/mcp/server.js";
 import { checkData } from "../src/mcp/structured.js";
@@ -73,13 +74,16 @@ describe("strict MCP arguments know the new options", () => {
     const valid: [string, Record<string, unknown>, RegExp][] = [
       ["three_check", { target: missing, a11y: true }, /path not found/],
       ["three_check", { target: missing, shaders: true }, /path not found/],
+      ["three_check", { target: missing, browser: "webkit" }, /path not found/],
       ["three_perf", { target: missing, load: true, budget: { firstFrameMs: 3000, longTaskMs: 200, blockingMs: 600, shaderMs: 500, loadKb: 8000, scriptKb: 900, modelKb: 4000, textureKb: 3000, requests: 60, calls: 200 } }, /path not found/],
       ["three_perf", { target: missing, trace: true, trace_offset: 40, trace_limit: 200 }, /path not found/],
+      ["three_perf", { target: missing, idle: true, seconds: 1 }, /path not found/],
       ["three_look", { target: missing, overdraw: true }, /path not found/],
       ["three_look", { target: missing, overdraw: 8, expect: ["overdraw avg <= 2.5"] }, /path not found/],
       ["three_play", { target: missing }, /path not found/],
       ["three_model_view", { file: "barrel.glb", render: true, views: 4, size: 128, elevation: 10 }, /Threesmith model render: |model render failed: /],
       ["three_gltf", { op: "optimize", file: "barrel.glb", textures: "keep", texture_max: 256, texture_pot: true, texture_quality: 0.8, texture_fallback: true }, /optimi|install/i],
+      ["three_asset_search", { id: "wood_floor", type: "texture", source: "polyhaven", resolution: "2k", limit: 3, out: "textures", write: true }, /an asset id looks like/],
       ["three_build", { build: false, check: false }, /./],
       ["three_model_spec", { kind: "car", spec: true, page: 1 }, /page 1 of/],
       ["three_model_inspect", { file: "barrel.glb" }, /barrel/],
@@ -92,7 +96,9 @@ describe("strict MCP arguments know the new options", () => {
     const wrong: [string, Record<string, unknown>, string][] = [
       ["three_check", { target: missing, a11Y: true }, "a11y"],
       ["three_check", { target: missing, shader: true }, "shaders"],
+      ["three_check", { target: missing, browsr: "webkit" }, "browser"],
       ["three_perf", { target: missing, loads: true }, "load"],
+      ["three_perf", { target: missing, idel: true }, "idle"],
       ["three_perf", { target: missing, trace: true, trace_limt: 10 }, "trace_limit"],
       ["three_perf", { target: missing, trace: true, traceOffset: 10 }, "trace_offset"],
       ["three_look", { target: missing, overdaw: true }, "overdraw"],
@@ -101,6 +107,7 @@ describe("strict MCP arguments know the new options", () => {
       ["three_gltf", { op: "optimize", file: "barrel.glb", texture: "webp" }, "textures"],
       ["three_gltf", { op: "optimize", file: "barrel.glb", textureMax: 256 }, "texture_max"],
       ["three_gltf", { op: "optimize", file: "barrel.glb", texture_fallbak: true }, "texture_fallback"],
+      ["three_asset_search", { query: "wood", sorce: "polyhaven" }, "source"],
       ["three_model_spec", { kind: "car", spec: true, pages: 2 }, "page"],
     ];
     for (const [name, args, right] of wrong) {
@@ -114,6 +121,8 @@ describe("strict MCP arguments know the new options", () => {
       ["three_model_view", { file: "barrel.glb", render: true, views: 99 }],
       ["three_gltf", { op: "optimize", file: "barrel.glb", textures: "avif" }],
       ["three_look", { target: missing, overdraw: 0 }],
+      ["three_asset_search", { query: "wood", limit: 21 }],
+      ["three_check", { target: missing, browser: "safari" }],
     ] as const) {
       expect(isError(await c.callTool({ name, arguments: args })), `${name} ${JSON.stringify(args)}`).toBe(true);
     }
@@ -166,8 +175,10 @@ describe("folders, names and links for the new commands", () => {
     for (const args of [
       ["check", missing, "--shaders"],
       ["check", missing, "--a11y"],
+      ["check", missing, "--browser", "webkit"],
       ["perf", missing, "--load"],
       ["perf", missing, "--trace"],
+      ["perf", missing, "--idle"],
       ["perf", missing, "--budget", "firstFrameMs=3000"],
       ["look", missing, "--overdraw"],
       ["look", missing, "--overdraw", "8"],
@@ -182,6 +193,7 @@ describe("folders, names and links for the new commands", () => {
     await expect(compileShaders({ path: missing })).rejects.toThrow(/^path not found: /);
     await expect(renderModel(join(missing, "x.glb"))).rejects.toThrow(/no such file/);
     await expect(trace({ target: missing })).rejects.toThrow(/^path not found: /);
+    await expect(idle({ target: missing })).rejects.toThrow(/^path not found: /);
     await expect(look({ target: missing, overdraw: true })).rejects.toThrow(/^path not found: /);
     await expect(perf({ target: missing, load: true })).rejects.toThrow(/^path not found: /);
     await expect(check({ target: missing, a11y: true })).rejects.toThrow(/^path not found: /);
@@ -193,6 +205,7 @@ describe("folders, names and links for the new commands", () => {
     await expect(cli("perf", dir, "--trace", "--trace-limit", "500")).rejects.toThrow(/--trace-limit/);
     await expect(cli("perf", dir, "--budget", "firstFrameMS=1")).rejects.toThrow(/unknown key "firstFrameMS".*did you mean firstFrameMs/);
     await expect(cli("look", dir, "--overdraw", "0")).rejects.toThrow(/--overdraw/);
+    await expect(cli("check", dir, "--browser", "safari")).rejects.toThrow(/--browser must be one of chromium, firefox, webkit/);
     await expect(cli("ci", dir, "--budget", "loadKb=1")).rejects.toThrow(/--budget needs --check/);
     await expect(cli("model", "render", barrel(dir), "--views", "99")).rejects.toThrow(/--views/);
     await expect(cli("model", "render", barrel(dir), "--out", "x.jpg")).rejects.toThrow(/--out must end in \.png/);
@@ -315,6 +328,7 @@ describe.skipIf(!have)("the page limits hold for the probes on the project's pag
     const runs: [string, () => Promise<unknown>][] = [
       ["perf --load", () => perf({ target: dir, load: true, loadBudget: { firstFrameMs: 5000 }, seconds: 1, save: false, ...limits })],
       ["perf --trace", () => trace({ target: dir, ...limits })],
+      ["perf --idle", () => idle({ target: dir, seconds: 1, ...limits })],
       ["look --overdraw", () => look({ target: dir, overdraw: true, wait: 800, ...limits })],
       ["play", () => play({ target: dir, steps: [{ type: "wait", ms: 800 }], screenshot: false, ...limits })],
     ];
